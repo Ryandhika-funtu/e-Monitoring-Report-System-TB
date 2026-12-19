@@ -15,7 +15,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=8.0">
+  <link rel="stylesheet" href="style.css?v=9.0">
 </head>
 <body>
 <datalist id="order-list"></datalist>
@@ -67,7 +67,7 @@
         <input id="setupPass2" type="password" placeholder="Ulangi password" autocomplete="new-password">
         <button type="button" class="eye" onclick="togglePass('setupPass2', this)">Lihat</button>
       </div>
-      <button class="btn-green" id="setupBtn" onclick="setupAccount()">Simpan dan masuk <span id="setupSpin" style="display:none" class="spinner"></span></button>
+      <button class="btn-primary" id="setupBtn" onclick="setupAccount()">Simpan dan masuk <span id="setupSpin" style="display:none" class="spinner"></span></button>
       <div><button type="button" class="link" onclick="backToEmpId()">Ubah Emp ID</button></div>
     </div>
 
@@ -99,6 +99,10 @@
           <button class="nav-btn active" id="tabDashboard" onclick="switchTab('dashboard')">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             Daily Report
+          </button>
+          <button class="nav-btn" id="tabAnalytics" onclick="switchTab('analytics')">
+            <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            Analytics
           </button>
           <button class="nav-btn" id="tabParking" onclick="switchTab('parking')">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.2-1.1.7l-1.2 3.1c-.1.4 0 .8.4 1l6.1 3.1-3.1 3.1-2.5-.5c-.4-.1-.8.1-1 .4l-.8 1.4 3.4 1.8 1.8 3.4 1.4-.8c.3-.2.5-.6.4-1l-.5-2.5 3.1-3.1 3.1 6.1c.2.4.6.5 1 .4l3.1-1.2c.5-.2.8-.6.7-1.1z"/></svg>
@@ -165,7 +169,7 @@
 
           <div class="app-actions">
             <span id="lastSyncLabel" class="sync-badge">Last Sync GS Data: Belum ada</span>
-            <button id="btnMassUpdate" class="btn-topbar btn-orange" onclick="massUpdateGS()">
+            <button id="btnMassUpdate" class="btn-topbar btn-topbar-quiet" onclick="massUpdateGS()">
               <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
               Sync GSheet <span id="massSpin" style="display:none" class="spinner"></span>
             </button>
@@ -174,6 +178,77 @@
 
         <div class="app-content">
 
+
+      <div id="viewAnalytics" style="display:none;">
+        <div class="anl-head">
+          <div>
+            <h2 class="section-title">Analytics</h2>
+            <span class="section-hint" id="anlStatus">Memuat data...</span>
+          </div>
+          <div class="anl-tools">
+            <div class="seg" id="anlPeriodSeg" role="group" aria-label="Periode">
+              <button type="button" class="on" data-p="daily" onclick="setAnlPeriod('daily')">Harian</button>
+              <button type="button" data-p="weekly" onclick="setAnlPeriod('weekly')">Mingguan</button>
+              <button type="button" data-p="monthly" onclick="setAnlPeriod('monthly')">Bulanan</button>
+            </div>
+            <button type="button" class="btn-small btn-secondary" onclick="loadAnalytics(true)">Refresh</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid kpi-grid-6" id="anlKpis"></div>
+
+        <div class="anl-grid anl-grid-2-1">
+          <div class="section-card">
+            <h3 class="anl-h">Tren portofolio<small>Persentase task closed seluruh proyek dan jumlah task yang di-close per periode</small></h3>
+            <div class="anl-chart" style="height:300px;"><canvas id="anlChartTrend"></canvas><div class="anl-empty" id="anlTrendEmpty">Belum ada riwayat harian. Pastikan pemicu backupDailyToHistory aktif.</div></div>
+          </div>
+          <div class="section-card">
+            <h3 class="anl-h">Insight</h3>
+            <ul class="ins-list" id="anlInsights"></ul>
+          </div>
+        </div>
+
+        <div class="anl-grid anl-grid-1-1">
+          <div class="section-card" id="anlLoadCard">
+            <h3 class="anl-h">Beban per proyek<small>12 proyek dengan sisa task terbanyak</small></h3>
+            <div class="anl-chart" id="anlChartLoadWrap" style="height:300px;"><canvas id="anlChartLoad"></canvas></div>
+          </div>
+          <div class="section-card">
+            <h3 class="anl-h">Status Jobcard dan MDR<small>Open, pending, progress, dan closed di seluruh proyek</small></h3>
+            <div class="anl-chart" style="height:300px;"><canvas id="anlChartStatus"></canvas></div>
+          </div>
+        </div>
+
+        <div class="anl-grid anl-grid-3">
+          <div class="section-card">
+            <h3 class="anl-h">Penutupan per fase<small>Persentase jobcard closed pada tiap fase</small></h3>
+            <div class="anl-chart" style="height:300px;"><canvas id="anlChartPhase"></canvas></div>
+          </div>
+          <div class="section-card">
+            <h3 class="anl-h">Status material<small>Sebaran Define Material Status</small></h3>
+            <div class="anl-chart" style="height:300px;"><canvas id="anlChartMat"></canvas><div class="anl-empty" id="anlMatEmpty">Belum ada data material.</div></div>
+          </div>
+          <div class="section-card">
+            <h3 class="anl-h">Tren material ready<small>Persentase item material ready per periode</small></h3>
+            <div class="anl-chart" style="height:300px;"><canvas id="anlChartMatTrend"></canvas><div class="anl-empty" id="anlMatTrendNote">Riwayat material direkam otomatis sekali sehari. Grafik tampil setelah ada minimal dua titik data.</div></div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-toolbar">
+            <div>
+              <h2 class="section-title">Semua proyek</h2>
+              <span class="section-hint" id="anlCount"></span>
+            </div>
+            <div class="seg" id="anlFilterSeg" role="group" aria-label="Filter status">
+              <button type="button" class="on" data-f="all" onclick="setAnlFilter('all')">Semua</button>
+              <button type="button" data-f="attention" onclick="setAnlFilter('attention')">Perlu perhatian</button>
+              <button type="button" data-f="good" onclick="setAnlFilter('good')">On track</button>
+            </div>
+          </div>
+          <div class="table-container"><table><thead id="anlTableHead"></thead><tbody id="anlTableBody"></tbody></table></div>
+        </div>
+      </div>
 
       <div id="viewDashboard">
         <div class="kpi-grid" id="dashKpis"></div>
@@ -237,7 +312,7 @@
             </h2>
             <span style="font-size: 11px; color: #64748b;">Wide-Body Hangar 1 & Hangar 3 • Auto-refreshed every 1 minute</span>
           </div>
-          <button class="btn-small" style="background: var(--gmf-navy); color:white; font-weight:600; display:inline-flex; align-items:center; gap:6px;" onclick="refreshParkingLayout(true)">
+          <button class="btn-small btn-secondary" style="font-weight:600; display:inline-flex; align-items:center; gap:6px" onclick="refreshParkingLayout(true)">
             <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             Refresh Layout
           </button>
@@ -384,7 +459,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
       <div id="materialChartContainer" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #1d5fa8; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
         <div class="header-bar" style="margin-bottom: 10px; border-bottom: 2px dashed #ccc; padding-bottom: 10px;">
           <div class="logoTitle" id="chartTitle" style="font-size: 16px; margin: 0; color: #1d5fa8;">MATERIAL STATUS: </div>
-          <button class="btn-small" style="background:#b91c1c; margin:0;" onclick="closeChart()"> Close Chart</button>
+          <button class="btn-small btn-ghost" style="margin:0" onclick="closeChart()"> Close Chart</button>
         </div>
         <p style="font-size: 11px; color: #888; margin-top: 0; margin-bottom: 5px;"><i> Hint: Click on any colored bar below to view detailed breakdown.</i></p>
         <div style="position: relative; height: 120px; width: 100%;"><canvas id="mrmChart"></canvas></div>
@@ -396,8 +471,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
 
       <div style="margin-bottom: 10px; display: flex; justify-content: flex-end;">
         <div id="defineMaterialWrapper" style="display:none; flex-direction:column; align-items:flex-end;">
-          <button id="btnCheckMissing" class="btn-small" style="background:#b45309; margin:0; margin-bottom:5px;" onclick="checkMissingPricesUI()"> Check Missing Prices <span id="missingSpin" style="display:none" class="spinner"></span></button>
-          <button class="btn-small" style="background:#9b59b6; margin:0;" onclick="showDefineMaterialStatusModal()"> Define Material Color</button>
+          <button id="btnCheckMissing" class="btn-small btn-secondary" style="margin:0; margin-bottom:5px" onclick="checkMissingPricesUI()"> Check Missing Prices <span id="missingSpin" style="display:none" class="spinner"></span></button>
+          <button class="btn-small btn-secondary" style="margin:0" onclick="showDefineMaterialStatusModal()"> Define Material Color</button>
         </div>
       </div>
 
@@ -422,7 +497,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
       <div id="trackingChartContainer" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #1d5fa8; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
         <div class="header-bar" style="margin-bottom: 10px; border-bottom: 2px dashed #ccc; padding-bottom: 10px;">
           <div class="logoTitle" id="trkChartTitle" style="font-size: 16px; margin: 0; color: #1d5fa8;">OUTSTANDING TRACKING CHART</div>
-          <button class="btn-small" style="background:#b91c1c; margin:0;" onclick="closeTrackingChart()"> Close Chart</button>
+          <button class="btn-small btn-ghost" style="margin:0" onclick="closeTrackingChart()"> Close Chart</button>
         </div>
         <p style="font-size: 11px; color: #888; margin-top: 0; margin-bottom: 15px;"><i> Hint: Menampilkan distribusi Raw Status & Area untuk Task yang belum CLOSED. Hover pada bar chart untuk melihat jumlah detail.</i></p>
         
@@ -446,7 +521,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
 
       <div style="margin-bottom: 10px; display: flex; justify-content: flex-end;">
         <div id="defineStatusWrapper" style="display:none; flex-direction:column; align-items:flex-end;">
-          <button id="defineStatusBtn" class="btn-small" style="background:#9b59b6; margin:0;" onclick="showDefineStatusModal()"> Define Tracking Status</button>
+          <button id="defineStatusBtn" class="btn-small btn-secondary" style="margin:0" onclick="showDefineStatusModal()"> Define Tracking Status</button>
           <span id="defineNotif" style="color:#b91c1c; font-size:10px; font-weight:bold; margin-top:4px; display:none; background:#ffebeb; padding:2px 6px; border-radius:4px; border:1px solid #b91c1c;">
              <span id="undefinedCountText">0</span> Unmapped!
           </span>
@@ -525,10 +600,10 @@ function tarikDataLayout(iframe, isHardRefresh) {
                 <div style="display:flex; gap:10px; align-items:center;">
                     <div style="background:#f1f5f9; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; display:flex; align-items:center; gap:8px;">
                         <label style="font-size:11px; font-weight:bold; color:#334155; margin:0;">Versi:</label>
-                        <select id="g_revision_dropdown" onchange="loadGanttRevisionVersion()" style="padding:4px; font-size:12px; font-weight:bold; color:#8e44ad; border:1px solid #ccc; border-radius:4px; cursor:pointer;">
+                        <select id="g_revision_dropdown" onchange="loadGanttRevisionVersion()" style="padding:4px; font-size:12px; font-weight:bold; color:#6b5b95; border:1px solid #ccc; border-radius:4px; cursor:pointer;">
                             </select>
                     </div>
-                    <button class="btn-small" style="background:#6c757d; margin:0;" onclick="cancelInput()"> Back</button>
+                    <button class="btn-small btn-ghost" style="margin:0" onclick="cancelInput()"> Back</button>
                 </div>
             </div>
 
@@ -540,7 +615,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
                 
                 <div class="form-group col-span-4"><label>Customer</label><input type="text" id="g_customer" readonly></div>
                 <div class="form-group col-span-4"><label>Revision</label><input type="text" id="g_revision" readonly></div>
-                <div class="form-group col-span-4"><label style="color:#d35400;">WO Number (Manual)</label><input type="text" id="g_wo" style="border:1px solid #d35400; background:#fffcf2;" placeholder="Ketik WO Manual"></div>
+                <div class="form-group col-span-4"><label style="color:#a8681f;">WO Number (Manual)</label><input type="text" id="g_wo" style="border:1px solid #a8681f; background:#fffcf2;" placeholder="Ketik WO Manual"></div>
                 
                 <div class="form-section-title">Schedule Information</div>
                 <div class="form-group col-span-4"><label>Date Start</label><input type="date" id="g_start" onchange="updateGanttBoundaries()"></div>
@@ -557,7 +632,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
                 
                 <div id="ganttCustomDateWarning" class="form-group col-span-12" style="display:none; background:#fff3cd; color:#856404; padding:10px 15px; border-left:5px solid #ffeeba; border-radius:4px; align-items:center; justify-content:space-between; margin-top:-10px; margin-bottom:15px;">
                     <div><strong> Custom Date Applied</strong><br><span style="font-size:11px;">Tanggal Gantt Chart ini telah dimodifikasi secara manual (berbeda dari jadwal asli di WIP TB).</span></div>
-                    <button type="button" class="btn-small" style="background:#b45309; margin:0; font-weight:bold; color:#fff; border:none;" onclick="resetGanttDates()"> Reset to Original</button>
+                    <button type="button" class="btn-small btn-secondary" style="margin:0; border:none" onclick="resetGanttDates()"> Reset to Original</button>
                 </div>
             </div>
 
@@ -579,21 +654,21 @@ function tarikDataLayout(iframe, isHardRefresh) {
 
             <hr style="margin:20px 0; border:1px dashed #ccc;">
 
-            <h3 style="color:#2c3e50;">Maintenance Milestone</h3>
+            <h3 style="color:#1f3a5f;">Maintenance Milestone</h3>
             <div id="ganttMilestoneContainer"></div>
-            <button class="btn-small" style="background:#27ae60; color:white; margin-bottom:30px;" onclick="addGanttRow('milestone')">+ Add Milestone</button>
+            <button class="btn-small btn-secondary" style="margin-bottom:30px" onclick="addGanttRow('milestone')">+ Add Milestone</button>
 
-            <h3 style="color:#2c3e50;">Phase</h3>
+            <h3 style="color:#1f3a5f;">Phase</h3>
             <div id="ganttPhaseContainer"></div>
-            <button class="btn-small" style="background:#2980b9; color:white; margin-bottom:30px;" onclick="addGanttRow('phase')">+ Add Phase</button>
+            <button class="btn-small btn-secondary" style="margin-bottom:30px" onclick="addGanttRow('phase')">+ Add Phase</button>
 
-            <h3 style="color:#2c3e50;">Highlight & Jobcards</h3>
+            <h3 style="color:#1f3a5f;">Highlight & Jobcards</h3>
             <div id="ganttHighlightContainer"></div>
-            <button class="btn-small" style="background:#8e44ad; color:white; margin-bottom:30px;" onclick="addGanttHighlight()">+ Add Highlight Card</button>
+            <button class="btn-small btn-secondary" style="margin-bottom:30px" onclick="addGanttHighlight()">+ Add Highlight Card</button>
 
             <hr style="margin:30px 0; border:1px dashed #ccc;">
 
-            <h3 style="color:#2c3e50;">Signatures</h3>
+            <h3 style="color:#1f3a5f;">Signatures</h3>
             <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 20px; background:#f9f9f9; padding:15px; border-radius:8px;">
                 <div><label>Project Leader</label><input type="text" id="g_signLeader" style="width:100%;"></div>
                 <div><label>Project Owner</label><input type="text" id="g_signOwner" disabled class="disabled-input" style="width:100%; background-color:#e9ecef;"></div>
@@ -601,8 +676,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
             </div>
 
             <div style="margin-top: 25px; display: flex; gap: 15px;">
-                <button class="btn-green" id="btnSaveGantt" onclick="saveGanttData()" style="padding:15px; font-size:15px; margin:0;"> SAVE & DOWNLOAD GANTT PDF <span id="ganttSpin" style="display:none" class="spinner"></span></button>
-                <button type="button" onclick="cancelInput()" style="background:#b91c1c; padding:15px; font-size:15px; margin:0;"> CANCEL</button>
+                <button class="btn-primary" id="btnSaveGantt" onclick="saveGanttData()" style="padding:15px; font-size:15px; margin:0"> SAVE & DOWNLOAD GANTT PDF <span id="ganttSpin" style="display:none" class="spinner"></span></button>
+                <button class="btn-small btn-ghost" type="button" onclick="cancelInput()" style="padding:15px; font-size:15px; margin:0"> CANCEL</button>
             </div>
         </div>
     </div>
@@ -653,7 +728,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
         <div style="margin-bottom: 20px;">
           <div style="font-size: 12px; font-weight: bold; color: #1d5fa8; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
             <span> DATA FILTERS</span>
-            <button class="btn-small" style="background:#b91c1c; color:white; margin:0; padding:4px 10px;" onclick="repClearAllFilters()"> CLEAR ALL FILTERS</button>
+            <button class="btn-small btn-secondary" style="margin:0; padding:4px 10px" onclick="repClearAllFilters()"> CLEAR ALL FILTERS</button>
           </div>
           
           <div style="margin-bottom: 15px;">
@@ -675,9 +750,9 @@ function tarikDataLayout(iframe, isHardRefresh) {
             </table>
           </div>
           <div id="repPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd;">
-             <button class="btn-small" id="btnPrevPage" onclick="repPrevPage()" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
+             <button class="btn-small btn-secondary" id="btnPrevPage" onclick="repPrevPage()" style="margin:0">&laquo; Prev</button>
              <span id="repPageInfo" style="font-size:12px; font-weight:bold; color:#1d5fa8;">Page 1 of 1</span>
-             <button class="btn-small" id="btnNextPage" onclick="repNextPage()" style="margin:0; background:#1d5fa8; font-weight:bold;">Next &raquo;</button>
+             <button class="btn-small btn-secondary" id="btnNextPage" onclick="repNextPage()" style="margin:0">Next &raquo;</button>
           </div>
         </div>
 
@@ -687,12 +762,12 @@ function tarikDataLayout(iframe, isHardRefresh) {
     <div id="viewTvDashboard" style="display:none; padding: 20px;">
       
       <div class="tv-header-sticky">
-        <div class="logoTitle" style="font-size: 22px; margin: 0; color: #2c3e50; font-weight: bold; letter-spacing: 1px;">
+        <div class="logoTitle" style="font-size: 22px; margin: 0; color: #1f3a5f; font-weight: bold; letter-spacing: 1px;">
           LIVE AIRCRAFT PROGRESS DASHBOARD
         </div>
         <div style="display: flex; gap: 10px;">
-          <button id="btnTvScroll" class="btn-small btn-green" onclick="toggleTvScroll()"> Start Auto-Scroll</button>
-          <button class="btn-small" style="background:#34495e; color:white;" onclick="toggleFullScreen()"> Fullscreen</button>
+          <button id="btnTvScroll" class="btn-small btn-secondary" onclick="toggleTvScroll()"> Start Auto-Scroll</button>
+          <button class="btn-small btn-secondary"  onclick="toggleFullScreen()"> Fullscreen</button>
         </div>
       </div>
       
@@ -712,20 +787,20 @@ function tarikDataLayout(iframe, isHardRefresh) {
         <div class="user-greeting" id="inputGreeting"></div>
       </div>
       <div style="display:flex; gap:10px;">
-        <button class="btn-small" style="background:#6c757d;" onclick="cancelInput()"> Back</button>
+        <button class="btn-small btn-ghost"  onclick="cancelInput()"> Back</button>
       </div>
     </div>
     <input type="hidden" id="editRowIndex" value="">
     <div class="form-grid" id="mainFormGrid"></div>
     <input type="hidden" id="Join Text">
     <div style="margin-top: 25px;">
-      <button class="btn-green" id="saveBtn" onclick="saveReport()" style="padding:15px; font-size:16px;"> SAVE REPORT <span id="saveSpin" style="display:none" class="spinner"></span></button>
-      <button type="button" onclick="cancelInput()" style="background:#b91c1c; padding:12px; font-size:15px; margin-top: 10px;"> CANCEL</button>
+      <button class="btn-primary" id="saveBtn" onclick="saveReport()" style="padding:15px; font-size:16px"> SAVE REPORT <span id="saveSpin" style="display:none" class="spinner"></span></button>
+      <button class="btn-small btn-ghost" type="button" onclick="cancelInput()" style="padding:12px; font-size:15px; margin-top: 10px"> CANCEL</button>
     </div>
     <div style="margin-top: 30px; border-top: 2px dashed #ccc; padding-top: 20px;">
       <div class="logoTitle" style="font-size: 15px;">AUTO SUMMARY (LIVE PREVIEW)</div>
       <textarea id="summaryText" rows="22" style="font-family: monospace; resize: vertical; background: #f9f9f9;" readonly></textarea>
-      <button class="btn-small" style="background:#1d5fa8;" onclick="copySummary()"> Copy to Clipboard</button>
+      <button class="btn-small btn-secondary"  onclick="copySummary()"> Copy to Clipboard</button>
     </div>
     <div class="copyright-container">
       <div class="copyright-text">© 2026 Created by IGNPRPP</div><br>
@@ -739,8 +814,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
         <div class="user-greeting" id="dmGreeting"></div>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
-        <button class="btn-small" id="btnEditDm" style="background:#b45309; display:none; margin:0;" onclick="enableEditModeDm()"> Edit</button>
-        <button class="btn-small" style="background:#6c757d; margin:0;" onclick="cancelInput()"> Back</button>
+        <button class="btn-small btn-row" id="btnEditDm" style="display:none; margin:0" onclick="enableEditModeDm()"> Edit</button>
+        <button class="btn-small btn-ghost" style="margin:0" onclick="cancelInput()"> Back</button>
       </div>
     </div>
     
@@ -755,7 +830,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
           <label>Day</label>
           <div style="display:flex; gap:5px; align-items:center;">
               <select id="dm_day" onchange="handleDmDropdownChange(false, 'day')" style="flex:1; margin:0; padding:8px; border:1px solid #ccc; border-radius:4px;"></select>
-              <button type="button" class="btn-small" id="btnCopyToday" onclick="copyDmToToday()" style="background:#1abc9c; display:none; padding:4px 8px; margin:0; font-weight:bold;" title="Copy data ini ke Hari Ini"> Copy</button>
+              <button type="button" class="btn-small btn-secondary" id="btnCopyToday" onclick="copyDmToToday()" style="display:none; padding:4px 8px; margin:0" title="Copy data ini ke Hari Ini"> Copy</button>
           </div>
       </div>
       
@@ -829,7 +904,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
 
       <div class="form-section-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 5px;">
         <span>Job Daily Menu</span>
-        <button type="button" id="btnAddJobRow" class="btn-small btn-green" onclick="addJobRow(false)" style="padding: 2px 0; margin: 0; width: 30px; font-size: 16px; font-weight: bold;" title="Add Job Row">+</button>
+        <button type="button" id="btnAddJobRow" class="btn-small btn-secondary" onclick="addJobRow(false)" style="padding: 2px 0; margin: 0; width: 30px; font-size: 16px" title="Add Job Row">+</button>
       </div>
       
       <div class="form-group col-span-12">
@@ -856,15 +931,15 @@ function tarikDataLayout(iframe, isHardRefresh) {
     
     <div id="dmSaveActionWrapper" style="margin-top: 25px; display: flex; gap: 15px; align-items: stretch;">
       
-  <button class="btn-green" id="btnSaveDm" onclick="saveDailyMenu()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; border-radius: 4px; border: none;">
+  <button class="btn-primary" id="btnSaveDm" onclick="saveDailyMenu()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; border-radius: 4px; border: none">
      SAVE & DOWNLOAD PDF <span id="saveDmSpin" style="display: none;" class="spinner"></span>
   </button>
   
-  <button type="button" id="btnExportPdfOnly" onclick="exportDailyMenuPdf()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; background: #3498db; color: white; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box;">
+  <button class="btn-secondary" type="button" id="btnExportPdfOnly" onclick="exportDailyMenuPdf()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box">
      EXPORT PDF
   </button>
   
-  <button type="button" onclick="cancelInput()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; background: #b91c1c; color: white; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box;">
+  <button class="btn-small btn-ghost" type="button" onclick="cancelInput()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box">
      CANCEL
   </button>
 
@@ -875,7 +950,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
     <div class="modal-box modal-box-lg">
       <div class="header-bar">
           <h3 style="margin:0; color:#1d5fa8;"> UPDATE MRM DATA</h3>
-          <button class="btn-small" style="background:#b91c1c;" onclick="closeMrmModal()">×</button>
+          <button class="btn-small btn-x"  onclick="closeMrmModal()">×</button>
       </div>
       <div class="form-grid" style="margin-top: 15px;">
           <div class="form-group col-span-4"><label>Revision</label><input type="text" id="mrmRev" readonly></div>
@@ -929,7 +1004,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
           <input type="file" id="mrmExcelFile" accept=".xlsx, .xls" style="display:none" onchange="updateFileName(this, 'fileNameLabel')">
       </div>
       
-      <button id="btnProcessMrm" class="btn-green" style="margin-top:20px; display:none;" onclick="processMrmUpdate()"> PROCESS UPDATE MRM <span id="mrmSpin" style="display:none" class="spinner"></span></button>
+      <button id="btnProcessMrm" class="btn-primary" style="margin-top:20px; display:none" onclick="processMrmUpdate()"> PROCESS UPDATE MRM <span id="mrmSpin" style="display:none" class="spinner"></span></button>
     </div>
   </div>
 
@@ -937,7 +1012,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
     <div class="modal-box modal-box-lg">
       <div class="header-bar">
           <h3 style="margin:0; color:#1d5fa8;"> UPDATE TRACKING DATA</h3>
-          <button class="btn-small" style="background:#b91c1c;" onclick="closeTrackingModal()">×</button>
+          <button class="btn-small btn-x"  onclick="closeTrackingModal()">×</button>
       </div>
       <div class="form-grid" style="margin-top: 15px;">
           <div class="form-group col-span-4"><label>Revision</label><input type="text" id="trkRev" readonly></div>
@@ -1016,44 +1091,55 @@ function tarikDataLayout(iframe, isHardRefresh) {
             </div>
           </div>
       </div>
-      <button id="btnProcessTracking" class="btn-green" style="margin-top:20px; display:none;" onclick="processTrackingUpdate()"> PROCESS UPDATE TRACKING <span id="trkSpin" style="display:none" class="spinner"></span></button>
+      <button id="btnProcessTracking" class="btn-primary" style="margin-top:20px; display:none" onclick="processTrackingUpdate()"> PROCESS UPDATE TRACKING <span id="trkSpin" style="display:none" class="spinner"></span></button>
     </div>
   </div>
 
-  <div id="showTrackingModal" class="modal-overlay" style="display:none; z-index:9000;">
-    <div class="modal-box" style="width: 95%; max-width: 1200px; height: 90vh; max-height: 90vh; display: flex; flex-direction: column;">
-      <div class="header-bar" style="flex-shrink:0;">
-          <h3 id="showTrackingTitle" style="margin:0; color:#1d5fa8;">TRACKING DETAILS</h3>
-          <button class="btn-small" style="background:#b91c1c;" onclick="closeShowTracking()"> Close</button>
-      </div>
-      <div class="top-nav" style="margin-top: 15px; flex-shrink:0;">
-        <button class="nav-btn active" id="tabTrkJc" onclick="switchTrackingTab('jc')">JOBCARD Data</button>
-        <button class="nav-btn" id="tabTrkMdr" onclick="switchTrackingTab('mdr')">MDR Data</button>
-      </div>
-      <div id="viewTrkJc" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column;">
-        <div class="table-container" style="flex-grow: 1; max-height:none; overflow:auto;">
-          <table style="min-width: 1200px; font-size:11px; table-layout: fixed; word-wrap: break-word;">
-            <thead id="headTrkJc"></thead>
-            <tbody id="bodyTrkJc"></tbody>
-          </table>
+  <div id="showTrackingModal" class="modal-overlay dm-overlay" style="display:none;">
+    <div class="dm-modal" role="dialog" aria-modal="true" aria-labelledby="showTrackingTitle">
+      <header class="dm-header">
+        <div>
+          <h3 id="showTrackingTitle" class="dm-title">Detail Tracking</h3>
+          <div class="dm-meta" id="trkMeta"></div>
         </div>
-        <div id="trkJcPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
-           <button class="btn-small" id="btnPrevTrkJc" onclick="trkPrevPage('TrkJc')" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
-           <span id="trkJcPageInfo" style="font-size:12px; font-weight:bold; color:#1d5fa8;">Page 1 of 1</span>
-           <button class="btn-small" id="btnNextTrkJc" onclick="trkNextPage('TrkJc')" style="margin:0; background:#1d5fa8; font-weight:bold;">Next &raquo;</button>
+        <button type="button" class="btn-x" onclick="closeShowTracking()" aria-label="Tutup">&times;</button>
+      </header>
+      <div class="dm-tabs" role="tablist">
+        <button type="button" class="dm-tab active" id="tabTrkJc" role="tab" onclick="switchTrackingTab('jc')">JOBCARD <span class="dm-badge" id="trkCntJc">0</span></button>
+        <button type="button" class="dm-tab" id="tabTrkMdr" role="tab" onclick="switchTrackingTab('mdr')">MDR <span class="dm-badge" id="trkCntMdr">0</span></button>
+      </div>
+      <div class="dm-pane" id="viewTrkJc" style="display:flex;">
+        <div class="dm-summary" id="trkSumJc"></div>
+        <div class="dm-toolbar">
+          <input type="search" class="dm-search" id="trkSearchJc" placeholder="Cari di semua kolom" oninput="dmSearch('TrkJc', this.value)" aria-label="Cari">
+          <button type="button" class="btn-small btn-secondary" onclick="dmReset('TrkJc')">Reset filter</button>
+          <span class="dm-shown" id="trkShownJc"></span>
+        </div>
+        <div class="dm-scroll"><table class="dm-table"><thead id="headTrkJc"></thead><tbody id="bodyTrkJc"></tbody></table></div>
+        <div class="dm-pagination" id="trkJcPagination" style="display:none;">
+          <span class="dm-range"></span>
+          <div class="dm-pager">
+            <button type="button" class="btn-small btn-secondary" id="btnPrevTrkJc" onclick="dmPage('TrkJc', -1)">Sebelumnya</button>
+            <span id="trkJcPageInfo">Halaman 1 dari 1</span>
+            <button type="button" class="btn-small btn-secondary" id="btnNextTrkJc" onclick="dmPage('TrkJc', 1)">Berikutnya</button>
+          </div>
         </div>
       </div>
-      <div id="viewTrkMdr" style="display:none; flex-grow: 1; overflow: hidden; flex-direction: column;">
-        <div class="table-container" style="flex-grow: 1; max-height:none; overflow:auto;">
-          <table style="min-width: 1200px; font-size:11px; table-layout: fixed; word-wrap: break-word;">
-            <thead id="headTrkMdr"></thead>
-            <tbody id="bodyTrkMdr"></tbody>
-          </table>
+      <div class="dm-pane" id="viewTrkMdr" style="display:none;">
+        <div class="dm-summary" id="trkSumMdr"></div>
+        <div class="dm-toolbar">
+          <input type="search" class="dm-search" id="trkSearchMdr" placeholder="Cari di semua kolom" oninput="dmSearch('TrkMdr', this.value)" aria-label="Cari">
+          <button type="button" class="btn-small btn-secondary" onclick="dmReset('TrkMdr')">Reset filter</button>
+          <span class="dm-shown" id="trkShownMdr"></span>
         </div>
-        <div id="trkMdrPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
-           <button class="btn-small" id="btnPrevTrkMdr" onclick="trkPrevPage('TrkMdr')" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
-           <span id="trkMdrPageInfo" style="font-size:12px; font-weight:bold; color:#b45309;">Page 1 of 1</span>
-           <button class="btn-small" id="btnNextTrkMdr" onclick="trkNextPage('TrkMdr')" style="margin:0; background:#1d5fa8; font-weight:bold;">Next &raquo;</button>
+        <div class="dm-scroll"><table class="dm-table"><thead id="headTrkMdr"></thead><tbody id="bodyTrkMdr"></tbody></table></div>
+        <div class="dm-pagination" id="trkMdrPagination" style="display:none;">
+          <span class="dm-range"></span>
+          <div class="dm-pager">
+            <button type="button" class="btn-small btn-secondary" id="btnPrevTrkMdr" onclick="dmPage('TrkMdr', -1)">Sebelumnya</button>
+            <span id="trkMdrPageInfo">Halaman 1 dari 1</span>
+            <button type="button" class="btn-small btn-secondary" id="btnNextTrkMdr" onclick="dmPage('TrkMdr', 1)">Berikutnya</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1063,12 +1149,12 @@ function tarikDataLayout(iframe, isHardRefresh) {
       <div class="modal-box modal-box-lg" style="width:750px; max-width:95%; display:flex; flex-direction:column; height:85vh;">
           <div class="header-bar">
               <h3 style="margin:0; color:#b45309;"> REKONSILIASI HARGA MATERIAL (NO ACTION)</h3>
-              <button class="btn-small" style="background:#b91c1c;" onclick="document.getElementById('missingPricesModal').style.display='none'">×</button>
+              <button class="btn-small btn-x"  onclick="document.getElementById('missingPricesModal').style.display='none'">×</button>
           </div>
           
           <div style="display:flex; gap:10px; margin-top:10px;">
               <div style="flex:1; background:#fff8e1; border:1px dashed #b45309; padding:12px; border-radius:6px; text-align:center; cursor:pointer;" onclick="downloadMissingPricesExcel()">
-                  <strong style="color:#d35400; font-size:12px;">Download Data Missing (Excel)</strong>
+                  <strong style="color:#a8681f; font-size:12px;">Download Data Missing (Excel)</strong>
               </div>
               <div style="flex:1; background:#f8fafc; border:1px dashed #1d5fa8; padding:12px; border-radius:6px; text-align:center; cursor:pointer;" onclick="document.getElementById('missingExcelFile').click()">
                   <strong style="color:#1d5fa8; font-size:12px;">Upload File Perbaikan Excel Disini</strong>
@@ -1091,7 +1177,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
               </table>
           </div>
           
-          <button class="btn-green" id="btnSaveMissingPrices" style="margin-top:12px; padding:12px; font-size:14px;" onclick="saveMissingPricesInline()"> SIMPAN PERUBAHAN HARGA <span id="saveMissingSpin" style="display:none;" class="spinner"></span></button>
+          <button class="btn-primary" id="btnSaveMissingPrices" style="margin-top:12px; padding:12px; font-size:14px" onclick="saveMissingPricesInline()"> SIMPAN PERUBAHAN HARGA <span id="saveMissingSpin" style="display:none;" class="spinner"></span></button>
       </div>
   </div>
 
@@ -1099,8 +1185,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
 z-index:9500;">
     <div class="modal-box" style="width: 550px; max-width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="header-bar" style="flex-shrink:0;">
-          <h3 style="margin:0; color:#9b59b6;"> DEFINE TRACKING STATUS</h3>
-          <button class="btn-small" style="background:#b91c1c;" onclick="closeDefineStatusModal()">×</button>
+          <h3 style="margin:0; color:#7a6aa8;"> DEFINE TRACKING STATUS</h3>
+          <button class="btn-small btn-x"  onclick="closeDefineStatusModal()">×</button>
       </div>
       <p style="font-size:12px; color:#555; flex-shrink:0; margin-bottom: 10px;">Pilih Defined Status baku pada kolom di sebelah kanan.</p>
       <div style="flex-grow: 1; overflow-y: auto; overflow-x: hidden; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 10px; background: #fff;">
@@ -1115,7 +1201,7 @@ z-index:9500;">
           <tbody id="defineStatusBody" style="font-size: 12px;"></tbody>
         </table>
       </div>
-      <button class="btn-green" id="btnSaveMapping" style="margin-top:10px; flex-shrink:0;" onclick="saveDefineStatus()"> Save & Update All Data <span id="mapSpin" style="display:none" class="spinner"></span></button>
+      <button class="btn-primary" id="btnSaveMapping" style="margin-top:10px; flex-shrink:0" onclick="saveDefineStatus()"> Save & Update All Data <span id="mapSpin" style="display:none" class="spinner"></span></button>
     </div>
   </div>
 
@@ -1124,8 +1210,8 @@ z-index:9500;">
       <h3 style="margin-top:0; color:#b91c1c;"> Warning</h3>
       <p style="font-size:14px; color:#555;">Are you sure you want to leave this page? Unsaved changes will be lost.</p>
       <div style="display:flex; gap:10px; margin-top:20px;">
-        <button onclick="closeModal()" style="background:#6c757d; margin:0; width:100%;">No, Stay</button>
-        <button onclick="confirmCancel()" style="background:#b91c1c; margin:0; width:100%;">Yes, Leave</button>
+        <button class="btn-small btn-ghost" onclick="closeModal()" style="margin:0; width:100%">No, Stay</button>
+        <button class="btn-primary" onclick="confirmCancel()" style="margin:0; width:100%">Yes, Leave</button>
       </div>
     </div>
   </div>
@@ -1136,8 +1222,8 @@ z-index:9500;">
       <p style="font-size: 14px; color: #555;">Proses ini akan menarik ulang <b>SEMUA</b> data dari link Google Sheet yang tersimpan (Material & Tracking).</p>
       <p style="font-size: 13px; color: #b91c1c; font-weight:bold; background:#ffeeba; padding:8px; border-radius:5px;">Proses ini mungkin memakan waktu 1-2 menit. Lanjutkan?</p>
       <div style="margin-top: 25px; display: flex; justify-content: space-around;">
-        <button class="btn-small" style="background:#b91c1c; width:45%;" onclick="closeSyncModal()">Batal</button>
-        <button class="btn-small btn-green" style="width:45%;" onclick="proceedMassUpdate()">Lanjutkan</button>
+        <button class="btn-small btn-ghost" style="width:45%" onclick="closeSyncModal()">Batal</button>
+        <button class="btn-small btn-primary" style="width:45%" onclick="proceedMassUpdate()">Lanjutkan</button>
       </div>
     </div>
   </div>
@@ -1150,8 +1236,8 @@ z-index:9500;">
       <input type="hidden" id="deleteAcReg">
       <input type="hidden" id="deleteRev">
       <div style="display:flex; gap:10px; margin-top:20px;">
-        <button onclick="closeDeleteModal()" style="background:#6c757d; margin:0; width:100%;">Cancel</button>
-        <button onclick="executeDelete()" style="background:#b91c1c; margin:0; width:100%;">Yes, Delete</button>
+        <button class="btn-small btn-ghost" onclick="closeDeleteModal()" style="margin:0; width:100%">Cancel</button>
+        <button class="btn-danger" onclick="executeDelete()" style="margin:0; width:100%">Yes, Delete</button>
       </div>
     </div>
   </div>
@@ -1161,7 +1247,7 @@ z-index:9500;">
       <h3 id="alertTitle" style="margin-top:0; color:#1d5fa8;"> Notification</h3>
       <p id="alertMessage" style="font-size:14px; color:#555; line-height: 1.5;"></p>
       <div style="display:flex; justify-content:center; margin-top:20px;">
-        <button id="alertBtn" onclick="closeAlertModal()" style="margin:0; width:auto; padding: 10px 30px; background:#1d5fa8;">OK</button>
+        <button class="btn-small btn-primary" id="alertBtn" onclick="closeAlertModal()" style="margin:0; width:auto; padding: 10px 30px">OK</button>
       </div>
     </div>
   </div>
@@ -1171,7 +1257,7 @@ z-index:9500;">
       <h3 style="margin-top:0; color:#b45309;"> Forgot Password / Help</h3>
       <p style="font-size:14px; color:#555; line-height: 1.5;">WhatsApp admin at <b>wa.me/+6281318427266</b> for any problem.</p>
       <div style="display:flex; justify-content:center; margin-top:20px;">
-        <button onclick="closeForgotPassModal()" style="background:#6c757d; margin:0; width:auto; padding: 10px 30px;">Close</button>
+        <button class="btn-small btn-ghost" onclick="closeForgotPassModal()" style="margin:0; width:auto; padding: 10px 30px">Close</button>
       </div>
     </div>
   </div>
@@ -1186,7 +1272,7 @@ z-index:9500;">
           <tbody id="adminTableBody"></tbody>
         </table>
       </div>
-      <button onclick="closeAdminPanel()" style="background:#6c757d; margin-top:15px;">Close</button>
+      <button class="btn-small btn-ghost" onclick="closeAdminPanel()" style="margin-top:15px">Close</button>
     </div>
   </div>
 
@@ -1199,7 +1285,7 @@ z-index:9500;">
           <tbody id="logTableBody"></tbody>
         </table>
       </div>
-      <button onclick="closeLogPanel()" style="background:#6c757d; margin-top:15px;">Close</button>
+      <button class="btn-small btn-ghost" onclick="closeLogPanel()" style="margin-top:15px">Close</button>
     </div>
   </div>
 
@@ -1211,23 +1297,30 @@ z-index:9500;">
   </datalist>
 
 
-  <div id="showMaterialModal" class="modal-overlay" style="display:none; z-index:9000;">
-    <div class="modal-box" style="width: 95%; max-width: 1200px; height: 90vh; max-height: 90vh; display: flex; flex-direction: column;">
-      <div class="header-bar" style="flex-shrink:0;">
-          <h3 id="showMaterialTitle" style="margin:0; color:#1d5fa8;">MATERIAL DETAILS</h3>
-          <button class="btn-small" style="background:#b91c1c;" onclick="closeShowMaterial()"> Close</button>
-      </div>
-      <div id="viewMrmDetail" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; margin-top:15px;">
-        <div class="table-container" style="flex-grow: 1; max-height:none; overflow:auto;">
-          <table style="min-width: 1200px; font-size:11px; table-layout: fixed; word-wrap: break-word;">
-            <thead id="headMrmDetail"></thead>
-            <tbody id="bodyMrmDetail"></tbody>
-          </table>
+  <div id="showMaterialModal" class="modal-overlay dm-overlay" style="display:none;">
+    <div class="dm-modal" role="dialog" aria-modal="true" aria-labelledby="showMaterialTitle">
+      <header class="dm-header">
+        <div>
+          <h3 id="showMaterialTitle" class="dm-title">Detail Material</h3>
+          <div class="dm-meta" id="mrmMeta"></div>
         </div>
-        <div id="mrmPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
-           <button class="btn-small" id="btnPrevMrm" onclick="mrmPrevPage()" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
-           <span id="mrmPageInfo" style="font-size:12px; font-weight:bold; color:#1d5fa8;">Page 1 of 1</span>
-           <button class="btn-small" id="btnNextMrm" onclick="mrmNextPage()" style="margin:0; background:#1d5fa8; font-weight:bold;">Next &raquo;</button>
+        <button type="button" class="btn-x" onclick="closeShowMaterial()" aria-label="Tutup">&times;</button>
+      </header>
+      <div class="dm-pane" id="viewMrmDetail">
+        <div class="dm-summary" id="mrmSum"></div>
+        <div class="dm-toolbar">
+          <input type="search" class="dm-search" id="mrmSearch" placeholder="Cari di semua kolom" oninput="dmSearch('Mrm', this.value)" aria-label="Cari">
+          <button type="button" class="btn-small btn-secondary" onclick="dmReset('Mrm')">Reset filter</button>
+          <span class="dm-shown" id="mrmShown"></span>
+        </div>
+        <div class="dm-scroll"><table class="dm-table"><thead id="headMrmDetail"></thead><tbody id="bodyMrmDetail"></tbody></table></div>
+        <div class="dm-pagination" id="mrmPagination" style="display:none;">
+          <span class="dm-range"></span>
+          <div class="dm-pager">
+            <button type="button" class="btn-small btn-secondary" id="btnPrevMrm" onclick="dmPage('Mrm', -1)">Sebelumnya</button>
+            <span id="mrmPageInfo">Halaman 1 dari 1</span>
+            <button type="button" class="btn-small btn-secondary" id="btnNextMrm" onclick="dmPage('Mrm', 1)">Berikutnya</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1236,8 +1329,8 @@ z-index:9500;">
   <div id="defineMaterialStatusModal" class="modal-overlay" style="display:none; z-index:9500;">
     <div class="modal-box" style="width: 550px; max-width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="header-bar" style="flex-shrink:0;">
-          <h3 style="margin:0; color:#9b59b6;"> DEFINE MATERIAL COLOR</h3>
-          <button class="btn-small" style="background:#b91c1c;" onclick="closeDefineMaterialStatusModal()">×</button>
+          <h3 style="margin:0; color:#7a6aa8;"> DEFINE MATERIAL COLOR</h3>
+          <button class="btn-small btn-x"  onclick="closeDefineMaterialStatusModal()">×</button>
       </div>
       <p style="font-size:12px; color:#555; flex-shrink:0; margin-bottom: 10px;">Pilih warna untuk menyorot row berdasarkan Defined Material Status.</p>
       <div style="flex-grow: 1; overflow-y: auto; overflow-x: hidden; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 10px; background: #fff;">
@@ -1251,17 +1344,17 @@ z-index:9500;">
           <tbody id="defineMaterialBody" style="font-size: 12px;"></tbody>
         </table>
       </div>
-      <button class="btn-green" id="btnSaveMatMapping" style="margin-top:10px; flex-shrink:0;" onclick="saveDefineMaterialStatus()"> Save Mapping <span id="mapMatSpin" style="display:none" class="spinner"></span></button>
+      <button class="btn-primary" id="btnSaveMatMapping" style="margin-top:10px; flex-shrink:0" onclick="saveDefineMaterialStatus()"> Save Mapping <span id="mapMatSpin" style="display:none" class="spinner"></span></button>
     </div>
   </div>
   
   <div id="toastRoot" role="status" aria-live="polite"></div>
-  <script src="app.js?v=8.0"></script>
+  <script src="app.js?v=9.0"></script>
 
   
   <div id="colorPalettePopover"></div>
   <div id="loadingOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:9999; justify-content:center; align-items:center; flex-direction:column; color:#fff; backdrop-filter: blur(2px);">
-    <div class="spinner" style="width:50px; height:50px; border-width:5px; border-top-color:#2ecc71; margin-bottom:15px;"></div>
+    <div class="spinner" style="width:50px; height:50px; border-width:5px; border-top-color:#3f8f5f; margin-bottom:15px;"></div>
     <h3 style="margin:0; font-family:sans-serif; text-shadow: 1px 1px 3px rgba(0,0,0,0.8); letter-spacing: 1px;">Please wait...</h3>
     <p style="margin-top:5px; font-size:12px; color:#ddd;">Loading Orders Data</p>
   </div>
@@ -1271,8 +1364,8 @@ z-index:9500;">
       <h3 style="margin-top:0; color:#b91c1c;"> Delete Daily Menu</h3>
       <p style="font-size:14px; color:#555;">Are you sure you want to delete this Daily Menu record? This action cannot be undone.</p>
       <div style="display:flex; gap:10px; margin-top:20px;">
-        <button onclick="document.getElementById('deleteDmModal').style.display='none'" style="background:#6c757d; margin:0; width:100%;">Cancel</button>
-        <button onclick="executeDeleteDm()" style="background:#b91c1c; margin:0; width:100%;">Yes, Delete</button>
+        <button class="btn-small btn-ghost" onclick="document.getElementById('deleteDmModal').style.display='none'" style="margin:0; width:100%">Cancel</button>
+        <button class="btn-danger" onclick="executeDeleteDm()" style="margin:0; width:100%">Yes, Delete</button>
       </div>
     </div>
   </div>
@@ -1445,22 +1538,22 @@ z-index:9500;">
 
 <div id="ganttConfirmModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:99999; justify-content:center; align-items:center;">
   <div style="background:white; padding:25px; border-radius:10px; width:450px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#8e44ad;"> Konfirmasi Penyimpanan</h3>
+    <h3 style="margin-top:0; color:#6b5b95;"> Konfirmasi Penyimpanan</h3>
     <p style="font-size:14px; color:#555; margin-bottom:10px;">Pilih metode penyimpanan untuk data Gantt Chart ini:</p>
-    <p style="font-size:12px; color:#e74c3c; font-weight:bold; background:#ffebeb; padding:8px; border-radius:6px; margin-bottom:20px;">Pastikan jadwal task tidak ada yang meleset keluar dari kalender sebelum Anda menyimpan!</p>
+    <p style="font-size:12px; color:#b4443b; font-weight:bold; background:#ffebeb; padding:8px; border-radius:6px; margin-bottom:20px;">Pastikan jadwal task tidak ada yang meleset keluar dari kalender sebelum Anda menyimpan!</p>
     
     <div style="display:flex; flex-direction:column; gap:12px;">
-      <button onclick="proceedSaveGantt(false)" style="background:#3498db; color:white; border:none; padding:12px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:14px; display:flex; flex-direction:column; align-items:center; transition:0.2s;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+      <button class="btn-secondary" onclick="proceedSaveGantt(false)" style="border:none; padding:12px; border-radius:6px; cursor:pointer; font-size:14px; display:flex; flex-direction:column; align-items:center; transition:0.2s" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
         <span>UPDATE VERSI SEKARANG</span>
         <span style="font-size:11px; font-weight:normal; opacity:0.9;">(Menimpa data <span id="ganttConfirmTextCurrent">0 x Revision</span>)</span>
       </button>
       
-      <button onclick="proceedSaveGantt(true)" style="background:#2ecc71; color:white; border:none; padding:12px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:14px; display:flex; flex-direction:column; align-items:center; transition:0.2s;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+      <button class="btn-primary" onclick="proceedSaveGantt(true)" style="border:none; padding:12px; border-radius:6px; cursor:pointer; font-size:14px; display:flex; flex-direction:column; align-items:center; transition:0.2s" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
         <span>BUAT REVISI BARU</span>
         <span style="font-size:11px; font-weight:normal; opacity:0.9;">(Simpan sejarah baru sebagai <span id="ganttConfirmTextNew">1 x Revision</span>)</span>
       </button>
       
-      <button onclick="document.getElementById('ganttConfirmModal').style.display='none'" style="background:#95a5a6; color:white; border:none; padding:10px; border-radius:6px; cursor:pointer; font-weight:bold; margin-top:5px;">BATAL</button>
+      <button class="btn-small btn-ghost" onclick="document.getElementById('ganttConfirmModal').style.display='none'" style="border:none; padding:10px; border-radius:6px; cursor:pointer; margin-top:5px">BATAL</button>
     </div>
   </div>
 </div>
@@ -1494,9 +1587,9 @@ z-index:9500;">
             </div>
             
             <div style="display: flex; align-items: center; gap: 8px; margin-left: 10px;">
-                <button onclick="toggleDarkMode()" style="background:#334155; color:white; border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" title="Toggle Dark Mode">◐</button>
+                <button class="btn-secondary" onclick="toggleDarkMode()" style="border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1)" title="Toggle Dark Mode">◐</button>
 
-                <button onclick="closeTVDashboard()" style="background:#EF4444; color:white; border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" title="Close Dashboard">×</button>
+                <button class="btn-small btn-x" onclick="closeTVDashboard()" style="border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1)" title="Close Dashboard">×</button>
             </div>
         </div>
     </div>
@@ -1553,7 +1646,7 @@ z-index:9500;">
                     
                     <div class="card-title" style="margin: 15px 0 5px 0; font-size:11px; color:#c2410c; letter-spacing: 0.5px;"> TOTAL COST AVOIDANCE</div>
                     <div style="background:#fffcf5; border:1px solid #fde68a; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);">
-                        <div id="tv-cost-total" style="font-size:24px; font-weight:900; color:#d35400; text-align:center; border-bottom:1px dashed #fde68a; padding-bottom:6px; font-family:'Inter', sans-serif;">$ 0.00</div>
+                        <div id="tv-cost-total" style="font-size:24px; font-weight:900; color:#a8681f; text-align:center; border-bottom:1px dashed #fde68a; padding-bottom:6px; font-family:'Inter', sans-serif;">$ 0.00</div>
                         <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:#475569; font-family:'Inter', sans-serif;">
                             <span>Routine JC: <span id="tv-cost-jc" style="color:#2563EB;">$ 0.00</span></span>
                             <span>MDR: <span id="tv-cost-mdr" style="color:#d97706;">$ 0.00</span></span>
