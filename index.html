@@ -15,7 +15,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=9.5">
+  <link rel="stylesheet" href="style.css?v=10.0">
 </head>
 <body>
 <datalist id="order-list"></datalist>
@@ -804,25 +804,86 @@ function tarikDataLayout(iframe, isHardRefresh) {
       <div class="section-card">
         <div class="section-toolbar">
           <div>
-            <h2 class="section-title">Manage Admins & Users</h2>
-            <span class="section-hint">Kelola hak akses dan reset password pengguna</span>
+            <h2 class="section-title">Admin Panel: Kelola Pengguna</h2>
+            <span class="section-hint" id="admSummary">Memuat data pengguna...</span>
           </div>
-          <button class="btn-small btn-secondary" onclick="loadAdminData()">Refresh Data</button>
+          <button class="btn-small btn-secondary" id="admRefreshBtn" onclick="loadAdminData(true)">Refresh Data</button>
         </div>
-        <input type="text" id="adminSearchInput" onkeyup="filterAdminTable()" placeholder="Search EmpID, Name, or Role..." style="margin-bottom: 12px; width: 100%; border: 1px solid #1d5fa8; padding: 10px; border-radius: 6px; box-sizing: border-box;">
-        <div class="table-container" style="max-height: 60vh; text-align:left;">
-          <table style="min-width: 100%;">
+        <div class="adm-filters">
+          <input type="text" id="adminSearchInput" class="adm-search" placeholder="Cari Emp ID, nama, atau role..." autocomplete="off">
+          <select id="admFilter" class="adm-select" title="Filter otorisasi">
+            <option value="ALL">Semua pengguna</option>
+            <option value="ADMIN">Admin</option>
+            <option value="EDIT">Edit</option>
+            <option value="VIEW">View only</option>
+            <option value="INACTIVE">Belum aktivasi</option>
+          </select>
+          <label class="adm-size">Tampilkan
+            <select id="admPageSize" class="adm-select">
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+            baris
+          </label>
+        </div>
+        <div class="table-container" style="text-align:left;">
+          <table class="adm-table" style="min-width: 980px;">
             <thead>
               <tr>
-                <th>EmpID</th>
-                <th>Name</th>
+                <th style="width:48px;">No</th>
+                <th>Emp ID</th>
+                <th>Nama</th>
                 <th>Role</th>
-                <th>Admin Status</th>
-                <th style="text-align:center;">Action</th>
+                <th>Otorisasi</th>
+                <th>Cakupan Hangar</th>
+                <th>Status Akun</th>
+                <th>Login Terakhir</th>
+                <th style="text-align:center; width:250px;">Aksi</th>
               </tr>
             </thead>
             <tbody id="adminTableBody"></tbody>
           </table>
+        </div>
+        <div class="adm-pager">
+          <span id="admPageInfo" class="section-hint"></span>
+          <div class="adm-pages" id="admPages"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="admAccessModal" class="modal-overlay" style="display:none;">
+      <div class="modal-box" style="max-width:440px; text-align:left;">
+        <h3 style="margin-top:0;">Ubah Akses Pengguna</h3>
+        <p class="section-hint" id="admAccessWho" style="margin:0 0 14px;"></p>
+        <label class="adm-label" for="admAccessLevel">Otorisasi</label>
+        <select id="admAccessLevel" class="adm-select adm-full" onchange="admSyncScope()">
+          <option value="VIEW">View only (hanya melihat)</option>
+          <option value="EDIT">Edit (boleh mengubah data)</option>
+          <option value="ADMIN">Admin (semua akses dan kelola pengguna)</option>
+        </select>
+        <label class="adm-label" for="admAccessScope">Cakupan hangar</label>
+        <select id="admAccessScope" class="adm-select adm-full">
+          <option value="HANGAR 1">Hangar 1 saja</option>
+          <option value="HANGAR 3">Hangar 3 saja</option>
+          <option value="ALL">Hangar 1 dan Hangar 3</option>
+        </select>
+        <p class="section-hint" id="admAccessHint" style="margin:10px 0 0;"></p>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+          <button class="btn-small btn-ghost" onclick="admCloseModals()" style="margin:0; width:100%">Batal</button>
+          <button class="btn-small btn-primary" id="admAccessSave" onclick="admSaveAccess()" style="margin:0; width:100%">Simpan</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="admResetModal" class="modal-overlay" style="display:none;">
+      <div class="modal-box">
+        <h3 style="margin-top:0; color:#b91c1c;">Reset Password</h3>
+        <p style="font-size:14px; color:#555;" id="admResetWho"></p>
+        <p class="section-hint">Password lama dihapus. Pengguna membuat password baru saat login berikutnya.</p>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+          <button class="btn-small btn-ghost" onclick="admCloseModals()" style="margin:0; width:100%">Batal</button>
+          <button class="btn-danger" id="admResetGo" onclick="admConfirmReset()" style="margin:0; width:100%">Ya, Reset</button>
         </div>
       </div>
     </div>
@@ -1390,7 +1451,7 @@ z-index:9500;">
   </div>
   
   <div id="toastRoot" role="status" aria-live="polite"></div>
-  <script src="app.js?v=9.5"></script>
+  <script src="app.js?v=10.0"></script>
 
   
   <div id="colorPalettePopover"></div>
