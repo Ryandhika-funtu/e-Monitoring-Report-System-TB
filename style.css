@@ -801,3 +801,4 @@ button.dm-tab.active .dm-badge { background: var(--navy); border-color: var(--na
 .dm-table tbody td.dm-lock { background: #fff; font-weight: 600; color: var(--navy); }
 .dm-table .dm-lock-last { border-right: 1px solid #cbd5e1; box-shadow: 4px 0 6px -4px rgba(15,23,42,.18); }
 .gantt-ro input:disabled, .gantt-ro select:disabled, .gantt-ro textarea:disabled { border-color:#cbd5e1 !important; box-shadow:none !important; background:#f3f5f9 !important; color:#1f2937 !important; -webkit-text-fill-color:#1f2937; }
+.anl-busy .anl-kpis,.anl-busy .anl-grid,.anl-busy #anlTableBody{opacity:.45;transition:opacity .15s}
