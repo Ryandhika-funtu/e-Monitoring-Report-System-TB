@@ -397,9 +397,13 @@ function updateGreetings() {
   document.getElementById("inputGreeting").innerText = `Welcome, ${currentUser} (${currentRole} - ${currentHangar})${adminBadge}`;
   
   if(isSuperAdmin) {
-    document.getElementById("adminBtn").style.display = "flex";
-    document.getElementById("viewLogsBtn").style.display = "flex";
+    if(document.getElementById("tabAdmin")) document.getElementById("tabAdmin").style.display = "flex";
+    if(document.getElementById("adminBtn")) document.getElementById("adminBtn").style.display = "none";
+    if(document.getElementById("viewLogsBtn")) document.getElementById("viewLogsBtn").style.display = "flex";
+  } else {
+    if(document.getElementById("tabAdmin")) document.getElementById("tabAdmin").style.display = "none";
   }
+
   
   if(isViewOnly) {
     if(document.getElementById("btnAddAircraft")) document.getElementById("btnAddAircraft").style.display = "none";
@@ -545,15 +549,16 @@ function switchTab(tabName) {
   }
 
   // Matikan semua tombol dan sembunyikan semua halaman
-  ['tabDashboard', 'tabAnalytics', 'tabParking', 'tabMaterial', 'tabTracking', 'tabDaily', 'tabReporting', 'tabGantt', 'tabTv'].forEach(t => {
+  ['tabDashboard', 'tabAnalytics', 'tabParking', 'tabMaterial', 'tabTracking', 'tabDaily', 'tabReporting', 'tabGantt', 'tabTv', 'tabAdmin'].forEach(t => {
       let el = document.getElementById(t);
       if(el) el.classList.remove('active');
   });
 
-  ['viewDashboard', 'viewAnalytics', 'viewParking', 'viewMaterial', 'viewTracking', 'viewDaily', 'viewReporting', 'viewGantt', 'viewTvDashboard'].forEach(v => {
+  ['viewDashboard', 'viewAnalytics', 'viewParking', 'viewMaterial', 'viewTracking', 'viewDaily', 'viewReporting', 'viewGantt', 'viewTvDashboard', 'viewAdmin'].forEach(v => {
       let el = document.getElementById(v);
       if(el) el.style.display = 'none';
   });
+
 
   let defineWrapper = document.getElementById('defineStatusWrapper');
   let defineNotif = document.getElementById('defineNotif');
@@ -644,8 +649,16 @@ function switchTab(tabName) {
     document.getElementById('viewTvDashboard').style.display = 'block';
     if(defineMatWrapper) defineMatWrapper.style.display = 'none';
     renderTvDashboard();
+
+  } else if(tabName === 'admin') {
+    if(!isSuperAdmin) { showToast("Akses Ditolak: Hanya Admin yang dapat membuka menu ini."); return; }
+    if(document.getElementById('tabAdmin')) document.getElementById('tabAdmin').classList.add('active');
+    if(document.getElementById('viewAdmin')) document.getElementById('viewAdmin').style.display = 'block';
+    if(defineMatWrapper) defineMatWrapper.style.display = 'none';
+    loadAdminData();
   }
 }
+
 
 function showMainWorkspace() {
   document.getElementById("inputPage").style.display = "none";
@@ -2285,14 +2298,18 @@ function searchAdminUsers() {
        selectHtml = `<span style="color:#999; font-style:italic; font-size:11px;">Master Admin</span>`;
     } else {
        selectHtml = `
-        <select onchange="changeAccess('${jsq(u.empid)}', this.value)" style="padding:4px; border-radius:4px; font-size:11px; cursor:pointer; width:100%; max-width:120px;">
-          <option value="ADMIN" ${currentStatus==='ADMIN'?'selected':''}>Make Admin</option>
-          <option value="EDIT_ALL" ${currentStatus==='EDIT_ALL'?'selected':''}>Make Edit (All Hangar)</option>
-          <option value="EDIT" ${currentStatus==='EDIT'?'selected':''}>Make Edit User</option>
-          <option value="VIEW" ${currentStatus==='VIEW'?'selected':''}>Make View Only</option>
-        </select>
+        <div style="display:flex; gap:4px; justify-content:center; align-items:center; flex-wrap:wrap;">
+          <select onchange="changeAccess('${jsq(u.empid)}', this.value)" style="padding:4px; border-radius:4px; font-size:11px; cursor:pointer; max-width:125px;">
+            <option value="ADMIN" ${currentStatus==='ADMIN'?'selected':''}>Make Admin</option>
+            <option value="EDIT_ALL" ${currentStatus==='EDIT_ALL'?'selected':''}>Make Edit (All Hangar)</option>
+            <option value="EDIT" ${currentStatus==='EDIT'?'selected':''}>Make Edit User</option>
+            <option value="VIEW" ${currentStatus==='VIEW'?'selected':''}>Make View Only</option>
+          </select>
+          <button class="btn-small btn-row btn-row-danger" onclick="resetPasswordAdmin('${jsq(u.empid)}', '${jsq(u.name)}')" title="Reset password user">Reset PW</button>
+        </div>
        `;
     }
+
 
     rowsHtml += `<tr>
       <td>${esc(u.empid)}</td>
@@ -2313,6 +2330,16 @@ function changeAccess(id, level) {
     if(res.status) loadAdminData(); 
   }).changeUserAccessLevel(id, level, currentEmpid);
 }
+
+function resetPasswordAdmin(id, name) {
+  if (!confirm(`Reset password untuk ${id} - ${name}?\nUser harus membuat password baru saat login berikutnya.`)) return;
+  showToast(" Memproses reset password...");
+  google.script.run.withSuccessHandler(res => {
+    showToast(res.msg);
+    if (res.status) loadAdminData();
+  }).resetUserPassword(id, currentEmpid);
+}
+
 
 function filterAdminTable() {
   try {
