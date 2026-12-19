@@ -1,17 +1,31 @@
-<style>
 /* ==========================================
-   1. BASE & TYPOGRAPHY
+   1. BASE & TYPOGRAPHY (e-Surveillance Theme)
    ========================================== */
-body { 
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background: linear-gradient(135deg, #3B75B4, #71B15A); 
-  height: 100vh; 
-  display: flex; 
-  align-items: center; 
-  justify-content: center; 
-  margin: 0; 
-  overflow: hidden;
+:root {
+  --gmf-navy: #002240;
+  --gmf-navy-light: #0a365c;
+  --gmf-orange: #e8542b;
+  --gmf-bg: #f4f6f9;
+  --gmf-card: #ffffff;
+  --gmf-border: #e2e8f0;
+  --gmf-text: #1e293b;
+  --gmf-muted: #64748b;
 }
+
+body { 
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background: var(--gmf-bg);
+  color: var(--gmf-text);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
 
 @keyframes fade { 
   from { opacity: 0; transform: translateY(25px); } 
@@ -22,24 +36,50 @@ body {
    2. LAYOUT & CARDS
    ========================================== */
 .card { 
-  background: white; 
-  width: 90%;
-  max-width: 360px; 
-  padding: 35px; 
-  border-radius: 12px;
-  box-shadow: 0 20px 45px rgba(0,0,0,0.25); 
-  animation: fade 0.5s ease-out; 
+  background: var(--gmf-card);
+  width: 100%;
+  max-width: 400px;
+  padding: 28px;
+  border-radius: 14px;
+  border: 1px solid var(--gmf-border);
+  border-top: 5px solid var(--gmf-navy);
+  box-shadow: 0 10px 25px rgba(0, 34, 64, 0.08);
+  animation: fade 0.4s ease-out;
   box-sizing: border-box;
 }
 
 .wide-card { 
-  width: 98%; /* Diperlebar menjadi 98% (atau bisa diisi 100%) */
-  max-width: none; /* Menghilangkan batas maksimal agar full menyesuaikan layar */
-  height: 95vh; 
-  max-height: 95vh; 
-  overflow-y: auto;
+  width: 100%;
+  max-width: 1440px;
+  min-height: calc(100vh - 24px);
+  height: auto;
+  max-height: none;
+  padding: 20px;
+  border-top: 5px solid var(--gmf-navy);
+  overflow-y: visible;
   box-sizing: border-box;
 }
+
+@media (max-width: 768px) {
+  .wide-card {
+    padding: 12px;
+    border-radius: 10px;
+  }
+  .header-bar {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+  .top-nav {
+    gap: 6px;
+    padding-bottom: 8px;
+  }
+  .nav-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+}
+
 
 .header-bar { 
   display: flex; 
@@ -169,9 +209,11 @@ body {
 }
 
 .nav-btn.active { 
-  background: #3B75B4; 
-  color: white; 
+  background: var(--gmf-navy);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 34, 64, 0.25);
 }
+
 
 /* ==========================================
    5. FORM ELEMENTS
@@ -238,21 +280,22 @@ input[type="number"]::-webkit-outer-spin-button {
    ========================================== */
 button { 
   width: 100%; 
-  padding: 11px; 
+  padding: 11px 14px; 
   border: none;
-  background: #3B75B4; 
+  background: var(--gmf-navy); 
   color: white; 
-  border-radius: 6px; 
+  border-radius: 8px; 
   cursor: pointer; 
-  font-size: 14px; 
+  font-size: 13px; 
   margin-top: 5px; 
-  font-weight: bold; 
-  transition: background 0.3s ease;
+  font-weight: 600; 
+  transition: background 0.2s ease, transform 0.1s ease;
 }
 
 button:hover { 
-  background: #2c5f98; 
+  background: var(--gmf-navy-light); 
 }
+
 
 button:disabled { 
   opacity: 0.7;
@@ -1061,5 +1104,3 @@ input:disabled, select:disabled, textarea:disabled {
 #tvDashboardPage.dark-mode-aktif iframe {
     filter: invert(1) hue-rotate(180deg);
 }
-
-</style>
