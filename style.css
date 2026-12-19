@@ -571,3 +571,13 @@ th.sortable:hover { color: var(--navy); background: #eef2f8; }
 #tvDashboardPage.dark-mode-aktif img, #tvDashboardPage.dark-mode-aktif canvas, #tvDashboardPage.dark-mode-aktif .tv-gmf-logo, #tvDashboardPage.dark-mode-aktif iframe { filter: invert(1) hue-rotate(180deg); }
 
 .tv-card-header { background: var(--navy-2); }
+
+/* Kontak admin + QR di sidebar (di atas garis Admin Panel) */
+.sidebar-contact { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 14px 12px; text-align: center; }
+.sidebar-contact-text { margin: 0; font-size: 11px; line-height: 1.45; color: rgba(255, 255, 255, .72); }
+.sidebar-qr-link { display: block; line-height: 0; }
+.sidebar-qr { width: 84px; height: 84px; padding: 5px; background: #fff; border-radius: 8px; }
+.sidebar-contact-url { font-size: 11px; font-weight: 600; color: #fff; text-decoration: none; opacity: .9; }
+.sidebar-contact-url:hover { text-decoration: underline; opacity: 1; }
+.sidebar-copy { margin-top: 2px; font-size: 10px; color: rgba(255, 255, 255, .45); letter-spacing: .02em; }
+@media (max-width: 900px), (max-height: 760px) { .sidebar-contact { display: none; } }
