@@ -1,1 +1,1065 @@
-a
+<style>
+/* ==========================================
+   1. BASE & TYPOGRAPHY
+   ========================================== */
+body { 
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #3B75B4, #71B15A); 
+  height: 100vh; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  margin: 0; 
+  overflow: hidden;
+}
+
+@keyframes fade { 
+  from { opacity: 0; transform: translateY(25px); } 
+  to { opacity: 1; transform: translateY(0); } 
+}
+
+/* ==========================================
+   2. LAYOUT & CARDS
+   ========================================== */
+.card { 
+  background: white; 
+  width: 90%;
+  max-width: 360px; 
+  padding: 35px; 
+  border-radius: 12px;
+  box-shadow: 0 20px 45px rgba(0,0,0,0.25); 
+  animation: fade 0.5s ease-out; 
+  box-sizing: border-box;
+}
+
+.wide-card { 
+  width: 98%; /* Diperlebar menjadi 98% (atau bisa diisi 100%) */
+  max-width: none; /* Menghilangkan batas maksimal agar full menyesuaikan layar */
+  height: 95vh; 
+  max-height: 95vh; 
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.header-bar { 
+  display: flex; 
+  justify-content: space-between; 
+  align-items: flex-start; 
+  margin-bottom: 10px; 
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.copyright-container { 
+  margin-top: 25px; 
+  padding-top: 15px; 
+  border-top: 1px dashed #ddd;
+  text-align: center; 
+}
+
+.copyright-text { 
+  font-size: 11px;
+  color: #888; 
+  font-weight: bold;
+  letter-spacing: 0.5px;
+}
+
+.qr-container { 
+  display: flex; 
+  flex-direction: column; 
+  align-items: center; 
+  justify-content: center;
+  padding: 0 10px;
+}
+
+.qr-instruction { 
+  font-size: 11px; 
+  color: #555; 
+  margin: 0 auto 10px auto; 
+  font-weight: bold;
+  line-height: 1.4;
+  width: 100%; /* Default: Melebar satu baris di Dashboard */
+}
+
+/* Khusus untuk halaman Login agar teks rapi ke bawah */
+.qr-login {
+  max-width: 280px;
+}
+
+.qr-image { 
+  width: 55px; 
+  height: 55px; 
+  border: 1px solid #ccc; 
+  border-radius: 6px; 
+  padding: 3px; 
+  background: white;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1); 
+  transition: transform 0.2s; 
+}
+
+.qr-image:hover {
+  transform: scale(1.05); 
+}
+
+.qr-url { 
+  font-size: 11px;
+  color: #3B75B4; 
+  margin: 10px 0 0 0; 
+  font-weight: bold;
+  letter-spacing: 0.5px;
+}
+
+/* ==========================================
+   3. BRANDING & TEXT
+   ========================================== */
+.logoBox { 
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.logoImg { 
+  width: 110px; 
+  margin-bottom: 8px; 
+  border-radius: 50%; 
+  object-fit: cover; 
+  background: white;
+}
+
+.logoTitle { 
+  font-size: 18px;
+  font-weight: bold; 
+  color: #3B75B4;
+  margin-bottom: 5px;
+}
+
+.user-greeting { 
+  font-size: 13px; 
+  font-weight: bold;
+  color: #5a8e48; 
+  background: #eef5eb;
+  padding: 4px 10px; 
+  border-radius: 20px;
+  display: inline-block;
+}
+
+/* ==========================================
+   4. NAVIGATION TABS
+   ========================================== */
+.top-nav { 
+  display: flex;
+  gap: 10px; 
+  margin-bottom: 15px;
+  border-bottom: 2px solid #eee;
+  padding-bottom: 10px;
+}
+
+.nav-btn { 
+  background: transparent; 
+  color: #555; 
+  font-weight: bold;
+  border: none;
+  padding: 8px 15px; 
+  cursor: pointer; 
+  border-radius: 5px;
+  transition: all 0.3s ease;
+}
+
+.nav-btn:hover { 
+  background: #e0e0e0;
+}
+
+.nav-btn.active { 
+  background: #3B75B4; 
+  color: white; 
+}
+
+/* ==========================================
+   5. FORM ELEMENTS
+   ========================================== */
+input, select, textarea { 
+  width: 100%;
+  padding: 9px; 
+  margin: 4px 0; 
+  border-radius: 6px;
+  border: 1px solid #ccc; 
+  box-sizing: border-box; 
+  font-size: 13px;
+}
+
+input[readonly] { 
+  background-color: #f1f1f1; 
+  color: #555; 
+  font-weight: bold; 
+  cursor: not-allowed;
+}
+
+input[type="number"]::-webkit-inner-spin-button, 
+input[type="number"]::-webkit-outer-spin-button { 
+  -webkit-appearance: none;
+  margin: 0; 
+}
+
+.passwordBox { 
+  position: relative; 
+}
+
+.eye { 
+  position: absolute; 
+  right: 10px; 
+  top: 13px; 
+  cursor: pointer;
+}
+
+.link { 
+  text-align: center; 
+  margin-top: 15px; 
+  color: #71B15A; 
+  cursor: pointer; 
+  font-size: 14px;
+}
+
+.file-drop-area { 
+  border: 2px dashed #3B75B4; 
+  border-radius: 6px; 
+  padding: 20px; 
+  text-align: center; 
+  background: #f9f9f9; 
+  margin-top: 10px;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+
+.file-drop-area:hover { 
+  background: #eef5eb;
+}
+
+/* ==========================================
+   6. BUTTONS
+   ========================================== */
+button { 
+  width: 100%; 
+  padding: 11px; 
+  border: none;
+  background: #3B75B4; 
+  color: white; 
+  border-radius: 6px; 
+  cursor: pointer; 
+  font-size: 14px; 
+  margin-top: 5px; 
+  font-weight: bold; 
+  transition: background 0.3s ease;
+}
+
+button:hover { 
+  background: #2c5f98; 
+}
+
+button:disabled { 
+  opacity: 0.7;
+  cursor: not-allowed; 
+}
+
+.btn-green { background: #71B15A; }
+.btn-green:hover { background: #5a8e48; }
+
+.btn-small { 
+  width: auto; 
+  padding: 6px 12px; 
+  font-size: 13px;
+  margin: 0 4px;
+  /* Tambahan untuk menyamakan tinggi dan center text */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px; 
+  box-sizing: border-box;
+}
+
+.hl-btn { 
+  width: 30px; 
+  padding: 8px 0; 
+  font-size: 16px; 
+  font-weight: bold; 
+  background: #71B15A;
+  margin-top: 0;
+}
+
+.hl-btn.remove { background: #dc3545; }
+
+/* ==========================================
+   7. TABLES & GRID
+   ========================================== */
+table { 
+  width: 100%;
+  border-collapse: collapse; 
+  margin-top: 10px; 
+  font-size: 13px; 
+  min-width: 800px;
+}
+
+th, td { 
+  padding: 10px; 
+  border-bottom: 1px solid #ddd;
+  text-align: left; 
+}
+
+th { 
+  background-color: #f2f2f2; 
+  color: #3B75B4; 
+  position: sticky; 
+  top: 0; 
+  z-index: 1;
+}
+
+th.sortable { 
+  cursor: pointer; 
+  user-select: none; 
+  transition: background 0.2s;
+}
+
+th.sortable:hover { 
+  background-color: #e0e0e0;
+}
+
+.table-container { 
+  overflow-x: auto; 
+  max-height: 60vh;
+}
+
+.sort-icon { 
+  font-size: 11px; 
+  margin-left: 5px; 
+  color: #71B15A;
+  display: inline-block;
+}
+
+.form-grid { 
+  display: grid; 
+  grid-template-columns: repeat(12, 1fr); 
+  gap: 10px 20px;
+}
+
+.form-group { grid-column: span 12; }
+
+.form-section-title { 
+  grid-column: span 12; 
+  margin-top: 15px; 
+  margin-bottom: 5px; 
+  color: #3B75B4; 
+  font-size: 15px; 
+  font-weight: bold;
+  border-bottom: 2px solid #eee; 
+  padding-bottom: 5px;
+}
+
+.form-group label { 
+  font-size: 11px; 
+  font-weight: bold; 
+  color: #555;
+  text-transform: uppercase;
+}
+
+.hl-row { 
+  display: flex; 
+  gap: 5px; 
+  align-items: center; 
+  margin-bottom: 4px;
+}
+
+.hl-row input { flex: 1; }
+.hl-row select { width: 80px; }
+
+/* Grid Responsive Breakpoints */
+.col-span-3 { grid-column: span 3 !important; }
+.col-span-6 { grid-column: span 6 !important; }
+.col-span-12 { grid-column: span 12 !important; }
+
+@media (min-width: 768px) { 
+  .form-group { grid-column: span 6; } 
+}
+
+@media (min-width: 1024px) {
+  .form-group { grid-column: span 4; }
+}
+
+/* ==========================================
+   8. MODALS & LOADERS
+   ========================================== */
+.modal-overlay { 
+  position: fixed; 
+  top: 0;
+  left: 0; 
+  width: 100%; 
+  height: 100%; 
+  background: rgba(0,0,0,0.6); 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  z-index: 10000;
+  animation: fade 0.2s;
+}
+
+.modal-box { 
+  background: white; 
+  padding: 25px; 
+  border-radius: 10px; 
+  width: 90%; 
+  max-width: 300px; 
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3); 
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal-box-lg { 
+  max-width: 600px; 
+  text-align: left;
+}
+
+.spinner { 
+  width: 18px; 
+  height: 18px;
+  border: 3px solid rgba(255,255,255,0.4); 
+  border-top: 3px solid white; 
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite; 
+  display: inline-block; 
+  margin-left: 8px; 
+  vertical-align: middle;
+}
+
+@keyframes spin { 
+  0% { transform: rotate(0deg); } 
+  100% { transform: rotate(360deg); } 
+}
+
+/* --- CUSTOM COLOR PICKER STYLE --- */
+
+.color-swatch-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px; 
+  border: 2px solid #ddd;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.color-swatch-btn:hover {
+  border-color: #999;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+}
+
+#colorPalettePopover {
+  position: absolute;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  padding: 10px;
+  display: none;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  z-index: 10001;
+  pointer-events: auto;
+}
+
+.palette-choice {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: transform 0.1s;
+  border: 1px solid rgba(0,0,0,0.1);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.palette-choice:hover {
+  transform: scale(1.1);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+.check-icon {
+  width: 16px;
+  height: 16px;
+  fill: white;
+  display: none;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5));
+}
+
+.palette-choice.selected .check-icon,
+.color-swatch-btn.has-color .check-icon {
+  display: block;
+}
+
+/* --- DAILY MENU CUSTOM STYLES --- */
+.avail-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 5px;
+}
+.avail-row input[type="number"] {
+  width: 70px;
+  margin: 0;
+}
+.avail-row select {
+  flex: 1;
+  margin: 0;
+}
+
+#dm_job_container td {
+  padding: 4px;
+  vertical-align: top; /* Agar isian sejajar di atas jika ada baris yang tinggi */
+}
+#dm_job_container input, #dm_job_container select, #dm_job_container textarea {
+  margin: 0;
+  width: 100%;
+  font-size: 11px;
+  padding: 6px;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+#dm_job_container textarea {
+  resize: vertical;
+  /* Mengizinkan ditarik ke bawah jika teks sangat panjang */
+  line-height: 1.3;
+}
+
+/* --- REPORTING FILTER CHECKLIST STYLES --- */
+.rep-filter-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.rep-filter-btn {
+  background: white !important; 
+  border: 1px solid #ccc !important; 
+  padding: 4px 8px !important;
+  font-size: 11px !important; 
+  border-radius: 4px !important; 
+  cursor: pointer; 
+  color: #333 !important;
+  display: flex !important; 
+  justify-content: space-between; 
+  align-items: center; 
+  gap: 5px;
+}
+
+.rep-filter-dropdown {
+  display: none; 
+  position: absolute; 
+  top: 100%; 
+  left: 0;
+  background: white !important; 
+  min-width: max-content !important; /* Mengikuti teks terpanjang */
+  max-width: 300px !important;       /* Batas maksimal agar tidak kegedean */
+  max-height: 250px; 
+  overflow-y: auto;
+  border: 1px solid #ccc !important; 
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2) !important;
+  z-index: 1000; 
+  border-radius: 4px; 
+  padding: 5px; 
+  margin-top: 2px;
+}
+.rep-filter-dropdown.show { display: block !important; }
+
+/* KUNCI UTAMA: Centang Sejajar */
+.rep-filter-item {
+  display: flex !important;           /* Gunakan flex agar bisa align-items */
+  align-items: center !important;     /* Memaksa semua item di tengah secara vertikal */
+  padding: 4px 10px !important; 
+  font-size: 11px !important; 
+  cursor: pointer;
+  white-space: nowrap;                /* Cegah teks meluber ke bawah */
+}
+
+.rep-filter-item:hover { background: #f2f2f2 !important; }
+
+.rep-filter-item input { 
+  margin: 0 8px 0 0 !important;      /* Reset margin luar agar tidak mendorong ke atas/bawah */
+  cursor: pointer;
+  width: 13px !important;
+  height: 13px !important;
+  flex-shrink: 0;                    /* Kotak centang tidak boleh gepeng */
+}
+
+.rep-filter-actions {
+  display: flex !important; 
+  justify-content: space-between; 
+  padding: 6px;
+  border-bottom: 1px solid #eee; 
+  margin-bottom: 4px; 
+  position: sticky; 
+  top: -5px; 
+  background: white;
+}
+
+/* Tambahan untuk mengecilkan teks Select All dan Clear */
+.rep-filter-actions span {
+  font-size: 10px !important;
+  color: #3B75B4 !important; /* Warna biru agar terlihat bisa diklik */
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.rep-filter-actions span:hover {
+  text-decoration: underline;
+}
+
+/* KUNCI KEDUA: Filter Turun ke Bawah (No Scroll) */
+#repFilterContainer {
+  display: flex !important; 
+  flex-wrap: wrap !important;        /* Memaksa tombol turun jika penuh */
+  gap: 8px !important; 
+  margin-top: 10px;
+  width: 100% !important;
+  overflow-x: visible !important;    /* Matikan scroll horizontal */
+}
+
+/* --- WARNA HIGHLIGHT UNTUK FILTER YANG SEDANG AKTIF --- */
+.rep-filter-btn.active-filter {
+  background-color: #f39c12 !important; /* Warna orange agar mencolok */
+  color: white !important;              /* Teks jadi putih */
+  border-color: #e67e22 !important;     /* Border menyesuaikan */
+  font-weight: bold !important;         /* Teks jadi tebal */
+  box-shadow: 0 0 8px rgba(243, 156, 18, 0.4) !important; /* Efek menyala */
+}
+
+/* =========================================
+   EFEK MENYALA UNTUK TARGET RTS SOURCE
+   ========================================= */
+#g_rtsChoice {
+    border: 2px solid #f39c12 !important;
+    background-color: #fdfae6 !important;
+    font-weight: bold !important;
+    color: #d35400 !important;
+    animation: glowRTS 1.2s infinite alternate;
+}
+
+@keyframes glowRTS {
+    from {
+        box-shadow: 0 0 4px rgba(243, 156, 18, 0.4);
+    }
+    to {
+        box-shadow: 0 0 14px rgba(243, 156, 18, 1);
+    }
+}
+
+/* ==========================================
+   TV DASHBOARD CARD STYLES (NO LAG)
+   ========================================== */
+#viewTvDashboard {
+  background: #eef2f5;
+  min-height: 90vh;
+  border-radius: 8px;
+  /* PENTING AGAR BISA SCROLL SAAT FULLSCREEN */
+  overflow-y: auto; 
+  height: 100%;
+}
+
+/* Memastikan padding & background aman saat mode layar penuh */
+#viewTvDashboard:fullscreen {
+  padding: 30px !important;
+  border-radius: 0;
+  background: #eef2f5;
+}
+#viewTvDashboard:-webkit-full-screen {
+  padding: 30px !important;
+  border-radius: 0;
+  background: #eef2f5;
+}
+
+/* ==========================================
+   HEADER MENEMPEL (STICKY) DI TV DASHBOARD
+   ========================================== */
+.tv-header-sticky {
+  position: sticky;
+  top: -20px; /* Mengimbangi padding bawaan kotak utama */
+  z-index: 100; /* Memastikan posisinya selalu di atas kartu */
+  background: #eef2f5; /* Warna solid agar kartu yang lewat di bawah tidak tembus pandang */
+  padding: 20px 0 10px 0; 
+  border-bottom: 2px dashed #ccc;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+/* Penyesuaian saat mode layar penuh (Fullscreen) karena padding berubah jadi 30px */
+#viewTvDashboard:fullscreen .tv-header-sticky { top: -30px; padding-top: 30px; }
+#viewTvDashboard:-webkit-full-screen .tv-header-sticky { top: -30px; padding-top: 30px; }
+
+/* --- TAMBAHAN: Container Grid agar tinggi kartu sejajar --- */
+#tvCardContainer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 15px;
+  align-items: stretch; /* Memaksa tinggi card seragam di satu baris */
+}
+
+/* --- UBAHAN: Tinggi kartu dibuat 100% --- */
+.tv-card {
+  background: white; 
+  border-radius: 12px; 
+  box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+  overflow: hidden; 
+  display: flex; 
+  flex-direction: column; 
+  border: 1px solid #e0e6ed;
+  height: 100%; 
+}
+
+.tv-card-header { background: #3B75B4; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
+
+/* --- UBAHAN: Teks Header dipotong jika terlalu panjang --- */
+.tv-card-header h3 { 
+  margin: 0; 
+  font-size: clamp(14px, 1.5vw, 18px); 
+  font-weight: bold; 
+  white-space: nowrap; 
+  overflow: hidden; 
+  text-overflow: ellipsis; 
+}
+
+/* --- UBAHAN: Teks Badge dipotong agar tidak menabrak Header --- */
+.tv-badge { 
+  background: rgba(255,255,255,0.2); 
+  padding: 4px 10px; 
+  border-radius: 20px; 
+  font-size: clamp(9px, 1vw, 11px); 
+  font-weight: bold; 
+  white-space: nowrap; 
+  overflow: hidden; 
+  text-overflow: ellipsis; 
+  max-width: 40%;
+}
+
+/* --- UBAHAN: Body flexibel agar Progress Bar selalu rapi di bawah --- */
+.tv-card-body { 
+  padding: 15px; 
+  flex: 1; 
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between; 
+}
+
+.tv-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+.tv-info-item { background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #71B15A; }
+.tv-info-item span { display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold; }
+
+/* --- UBAHAN: Membatasi font size dan maksimal baris teks (max 2 baris) --- */
+.tv-info-item strong { 
+  color: #2c3e50; 
+  font-size: clamp(11px, 1.2vw, 12px); 
+  line-height: 1.2;
+  word-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2; 
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tv-progress-box { margin-bottom: 12px; }
+.tv-progress-label { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; margin-bottom: 4px; color: #555; }
+.tv-progress-track { background: #ecf0f1; border-radius: 10px; height: 12px; width: 100%; overflow: hidden; }
+.tv-progress-fill { height: 100%; border-radius: 10px; transition: width 1s ease-in-out; }
+.fill-task { background: linear-gradient(90deg, #27ae60, #2ecc71); }
+.fill-jc { background: linear-gradient(90deg, #2980b9, #3498db); }
+.fill-mdr { background: linear-gradient(90deg, #d35400, #f39c12); }
+.tv-overdue { border-left-color: #e74c3c !important; background: #fdedec !important; }
+.tv-overdue strong { color: #c0392b !important; }
+
+/* ==========================================
+   CUSTOM HOVER TOOLTIP
+   ========================================== */
+#customTooltip {
+  position: fixed;
+  background: rgba(30, 41, 59, 0.95); /* Warna biru gelap / slate */
+  color: #f8fafc;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none; /* Penting: agar tidak menghalangi kursor */
+  opacity: 0; /* Sembunyikan secara default */
+  transition: opacity 0.2s ease-in-out;
+  z-index: 9999;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+/* =========================================================
+   CUSTOM SCROLLBAR ULTRA-CLEAN (MAC STYLE)
+========================================================= */
+/* Lebar dan tinggi dasar scrollbar dibuat sedikit lebih ramping */
+::-webkit-scrollbar {
+    width: 8px;  
+    height: 8px; 
+}
+
+/* Jalur/Track latar belakang dibuat Tembus Pandang (Transparan) */
+::-webkit-scrollbar-track {
+    background: transparent; 
+}
+
+/* Batang/Thumb scrollbar (Warna abu-abu yang sangat halus & pudar) */
+::-webkit-scrollbar-thumb {
+    background: #E0E0E0; /* Abu-abu pudar yang sangat bersih */
+    border-radius: 10px; /* Ujungnya lebih membulat sempurna */
+}
+
+/* Batang scrollbar SAAT DISENTUH mouse (Hover) */
+::-webkit-scrollbar-thumb:hover {
+    background: #3B75B4; /* Tetap Biru GMF saat disentuh/digunakan */
+}
+
+/* =========================================================
+   CUSTOM STYLING UNTUK INPUT FIELD & DROPDOWN (MODERN UI)
+========================================================= */
+/* Berlaku untuk kotak teks, angka, tanggal, dan dropdown */
+input[type="text"], 
+input[type="number"], 
+input[type="date"], 
+input[type="password"],
+select, 
+textarea {
+    padding: 8px 12px; /* Jarak teks ke garis dalam agar lega dan tidak sesak */
+    border: 1px solid #D1D5DB; /* Garis tepi abu-abu sangat lembut */
+    border-radius: 6px; /* Ujung sedikit membulat (senada dengan tombol) */
+    font-family: inherit;
+    font-size: 14px;
+    background-color: #FFFFFF;
+    color: #333333; /* Warna teks abu-abu gelap agar nyaman dibaca */
+    box-sizing: border-box; /* Mencegah kotak meluber jika diberi padding */
+    transition: all 0.3s ease; /* Animasi halus saat kotak diklik */
+}
+
+/* EFEK SAAT KOTAK DIKLIK / AKTIF DITULIS (FOCUS STATE) */
+input[type="text"]:focus, 
+input[type="number"]:focus, 
+input[type="date"]:focus, 
+input[type="password"]:focus,
+select:focus, 
+textarea:focus {
+    outline: none; /* Menghilangkan garis hitam kaku bawaan browser */
+    border-color: #3B75B4; /* Garis tepi berubah jadi Biru GMF */
+    box-shadow: 0 0 0 3px rgba(59, 117, 180, 0.2); /* Efek cahaya biru lembut di luarnya */
+}
+
+/* EFEK SAAT KOTAK DISABLE / TIDAK BISA DIISI */
+input:disabled, select:disabled, textarea:disabled {
+    background-color: #F9FAFB;
+    color: #9CA3AF;
+    cursor: not-allowed; /* Kursor berubah jadi tanda coret */
+}
+
+/* =========================================================
+   KHUSUS UNTUK KOTAK SEARCH (BENTUK KAPSUL / PILL)
+========================================================= */
+#searchInput {
+    min-width: 250px;
+    padding: 8px 16px;
+    border-radius: 20px; /* Bentuk membulat penuh seperti kapsul */
+    border: 1px solid #D1D5DB;
+}
+
+/* ==========================================
+   TV DASHBOARD PREMIUM STYLES (100% PURE MOCKUP)
+   ========================================== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+#tvDashboardPage {
+    background-color: #E2E8F0; color: #1E293B;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 15px; overflow: hidden; box-sizing: border-box;
+}
+
+#tvDashboardPage .header {
+    display: flex; justify-content: space-between; align-items: center;
+    background-color: #F1F5F9; padding: 12px 25px; border-radius: 10px; margin-bottom: 15px;
+    border-left: 6px solid #2563EB; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #CBD5E1;
+}
+#tvDashboardPage .header-left { display: flex; align-items: center; }
+
+#tvDashboardPage .gmf-logo-mockup {
+    display: flex; align-items: baseline; background: #E2E8F0; padding: 6px 12px;
+    border-radius: 8px; border: 1px solid #CBD5E1; margin-right: 20px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+}
+#tvDashboardPage .gmf-text { color: #1D4ED8; font-weight: 900; font-size: 28px; font-style: italic; letter-spacing: -1px;}
+#tvDashboardPage .aero-text { color: #64748B; font-weight: 700; font-size: 16px; margin-left: 4px; letter-spacing: 0.5px;}
+
+#tvDashboardPage .header-left h1 { margin: 0; font-size: 28px; font-weight: 800; color: #0F172A; letter-spacing: 0.5px; }
+#tvDashboardPage .header-left p { margin: 4px 0 0 0; font-size: 15px; color: #475569; font-weight: 500;}
+#tvDashboardPage .header-right { text-align: right; display: flex; align-items: center; gap: 20px;}
+#tvDashboardPage .header-right-content { text-align: right; }
+#tvDashboardPage .date-range { font-size: 20px; font-weight: 800; color: #1E293B; margin-bottom: 5px;}
+#tvDashboardPage .today-day { font-size: 15px; color: #475569; font-weight: 600;}
+#tvDashboardPage .target-rts { font-weight: 800; color: #DC2626; background: #FEE2E2; padding: 4px 10px; border-radius: 6px; margin-left: 10px; border: 1px solid #FCA5A5;}
+
+/* MAIN GRID */
+#tvDashboardPage .grid-container { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 15px; height: calc(100vh - 105px); }
+#tvDashboardPage .card { background-color: #F1F5F9; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #CBD5E1; display: flex; flex-direction: column; overflow: hidden; max-width: none; width: auto; animation: none;}
+#tvDashboardPage .card-title { margin-top: 0; color: #334155; font-size: 14px; border-bottom: 2px solid #E2E8F0; padding-bottom: 6px; font-weight: 800; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px;}
+
+#tvDashboardPage .overall-section { flex: 0 0 52%; display: flex; flex-direction: column; border-bottom: 2px dashed #CBD5E1; padding-bottom: 10px; margin-bottom: 10px; }
+
+#tvDashboardPage .carousel-viewport { flex: 1; overflow: hidden; position: relative; width: 100%; display: flex; flex-direction: column;}
+#tvDashboardPage .carousel-track { display: flex; width: 200%; height: 100%; transition: transform 0.8s ease-in-out; }
+#tvDashboardPage .carousel-slide { width: 50%; height: 100%; display: flex; flex-direction: column; padding-right: 5px; box-sizing: border-box;}
+
+/* BIG NUMBERS - FONT DIKECILKAN */
+#tvDashboardPage .kpi-number-box { text-align: center; margin: 5px 0 15px 0; }
+#tvDashboardPage .kpi-number { font-size: 65px; font-weight: 900; line-height: 1; letter-spacing: -2px; text-shadow: 2px 2px 4px rgba(0,0,0,0.05); }
+#tvDashboardPage .kpi-label { font-size: 13px; font-weight: 800; color: #475569; letter-spacing: 2px; margin-top: 5px; }
+
+/* LINEAR PROGRESS - FONT DIKECILKAN */
+#tvDashboardPage .side-by-side-box { display: flex; gap: 15px; margin-bottom: 10px; }
+#tvDashboardPage .side-col { flex: 1; display: flex; flex-direction: column; }
+#tvDashboardPage .prog-title { font-size: 13px; font-weight: 800; margin-bottom: 2px; letter-spacing: 0.5px;}
+#tvDashboardPage .prog-number-group { display: flex; align-items: baseline; margin-bottom: 4px; }
+#tvDashboardPage .prog-pct { font-size: 28px; font-weight: 900; line-height: 1; letter-spacing: -1px;}
+#tvDashboardPage .delta-text { font-size: 11px; font-weight: 700; color: #059669; margin-left: 6px; }
+#tvDashboardPage .linear-bg { background-color: #E2E8F0; height: 12px; border-radius: 6px; overflow: hidden; border: 1px solid #CBD5E1;}
+#tvDashboardPage .linear-fill { height: 100%; border-radius: 6px; }
+#tvDashboardPage .linear-val-text { font-size: 11px; color: #64748B; text-align: left; margin-top: 4px; font-weight: 600;}
+
+/* SCROLLING HIGHLIGHT (DIBUAT WORD-WRAP) */
+#tvDashboardPage .highlight-container { flex-grow: 1; background: #FFFFFF; border-radius: 8px; overflow: hidden; position: relative; border: 1px solid #CBD5E1; min-height: 0;}
+#tvDashboardPage .highlight-scroll { position: absolute; width: 100%; padding: 12px 15px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; word-wrap: break-word; white-space: pre-wrap;}
+
+@keyframes scrollUp { 0% { transform: translateY(100%); } 100% { transform: translateY(-100%); } }
+#tvDashboardPage .custom-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; margin-top: 8px; }
+#tvDashboardPage .legend-item { display: flex; align-items: center; font-size: 11px; color: #334155; background: #FFFFFF; padding: 6px; border-radius: 4px; border: 1px solid #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+#tvDashboardPage .legend-color-box { flex-shrink: 0; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+#tvDashboardPage .legend-text-compact { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700;}
+
+/* SCROLLING HIGHLIGHT */
+#tvDashboardPage .highlight-container { flex-grow: 1; background: #FFFFFF; border-radius: 8px; overflow: hidden; position: relative; border: 1px solid #CBD5E1; min-height: 0;}
+#tvDashboardPage .highlight-scroll { position: absolute; width: 100%; padding: 8px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+@keyframes scrollUp { 0% { transform: translateY(100%); } 100% { transform: translateY(-100%); } }
+#tvDashboardPage .hl-item { background: #F8FAFC; padding: 10px; border-radius: 6px; border: 1px solid #E2E8F0; border-left: 4px solid #3B82F6; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.02); font-weight: 500; line-height: 1.4;}
+#tvDashboardPage .hl-title { color: #64748B; font-size: 11px; margin-bottom: 4px; font-weight: 800; letter-spacing: 0.5px;}
+
+/* TABLES (FIT TO COLUMN) */
+#tvDashboardPage table { width: 100%; border-collapse: collapse; font-size: 11px; background: #FFFFFF; min-width: 0; margin-top:0; table-layout: fixed;}
+#tvDashboardPage th { background-color: #1E293B; color: #F8FAFC; padding: 6px 4px; text-align: center; border: 1px solid #334155; position: sticky; top: 0; z-index: 2; font-weight: 600;}
+#tvDashboardPage td { padding: 5px 4px; border: 1px solid #CBD5E1; text-align: center; color: #334155; font-weight: 500; word-wrap: break-word;}
+#tvDashboardPage .td-left { text-align: left; font-weight: 700; color: #1E293B; padding-left: 8px;}
+#tvDashboardPage .row-total { background-color: #E2E8F0; font-weight: 800; color: #1D4ED8; }
+#tvDashboardPage .row-total td { color: #1D4ED8; border-color: #94A3B8;}
+
+#tvDashboardPage .table-fixed-wrapper { margin-bottom: 15px; }
+
+/* FIX SCROLLBAR & OVERFLOW DI HILANGKAN */
+/* HILANGKAN SCROLLBAR PADA TABEL TAPI BOLEHKAN SCROLL */
+#tvDashboardPage .scrollable-tables {
+    flex-grow: 1;
+    overflow-y: auto; /* Diubah dari hidden menjadi auto */
+    margin-top: 5px;
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+}
+#tvDashboardPage .scrollable-tables::-webkit-scrollbar {
+    display: none;
+}
+
+/* Helper Class untuk Scroll Otomatis (Tabel & Highlight) */
+.auto-scroll-y {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+.auto-scroll-y::-webkit-scrollbar {
+    display: none;
+}
+
+#tvDashboardPage .databar { background: linear-gradient(90deg, var(--bar-bg) var(--pct), transparent var(--pct)); font-weight: 800; color: var(--bar-txt); }
+#tvDashboardPage .status-prog td { background-color: #DBEAFE; color: #1D4ED8; font-weight: 700;} 
+#tvDashboardPage .status-insp td { background-color: #EDE9FE; color: #6D28D9; font-weight: 700;} 
+#tvDashboardPage .status-tool td { background-color: #FEF3C7; color: #B45309; font-weight: 700;} 
+#tvDashboardPage .status-mat td { background-color: #FEE2E2; color: #B91C1C; font-weight: 700;}
+
+/* ==========================================
+   CUSTOM HOVER TOOLTIP (PREMIUM)
+   ========================================== */
+#tv-custom-tooltip {
+    position: fixed;
+    background: rgba(15, 23, 42, 0.98);
+    color: #F8FAFC;
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 11px;
+    pointer-events: none;
+    z-index: 100000;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    white-space: pre-wrap;
+    max-width: 350px;
+    line-height: 1.6;
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255,255,255,0.15);
+    font-family: 'Inter', sans-serif;
+}
+
+/* HILANGKAN SCROLLBAR PADA TABEL */
+#tvDashboardPage .scrollable-tables {
+    flex-grow: 1;
+    overflow: hidden; 
+    margin-top: 5px;
+}
+
+/* ANIMASI HIGHLIGHT INFINITE */
+@keyframes scrollUpInfinite {
+    0% { transform: translateY(100%); }
+    100% { transform: translateY(-120%); }
+}
+
+/* ==========================================
+   DARK MODE PINTAR (NAVY / SLATE THEME)
+   ========================================== */
+
+/* 1. Background Layar Utama TV */
+#tvDashboardPage.dark-mode-aktif {
+    filter: invert(1) hue-rotate(180deg);
+    /* Warna #e2e8f4 ini saat di-invert & diputar akan menjadi #0b111d (Biru Gelap Elegan) */
+    background-color: #e2e8f4 !important; 
+}
+
+/* 2. Background Kartu, Tabel, & Highlight Card */
+/* Mencegah elemen yang aslinya putih berubah jadi hitam pekat (#000) */
+#tvDashboardPage.dark-mode-aktif .card,
+#tvDashboardPage.dark-mode-aktif table,
+#tvDashboardPage.dark-mode-aktif .tv-hl-card,
+#tvDashboardPage.dark-mode-aktif .highlight-container {
+    /* Warna #f4f7fc ini saat di-invert & diputar akan menjadi #03060b (Biru Hitam) */
+    background-color: #f4f7fc !important;
+}
+
+/* 3. Penyesuaian agar Garis/Border tidak terlalu terang */
+#tvDashboardPage.dark-mode-aktif .card,
+#tvDashboardPage.dark-mode-aktif td,
+#tvDashboardPage.dark-mode-aktif .highlight-container,
+#tvDashboardPage.dark-mode-aktif .tv-hl-card {
+    border-color: #e2e8f0 !important;
+}
+
+/* 4. Membalikkan filter kembali agar Logo dan Grafik warna aslinya tidak rusak */
+#tvDashboardPage.dark-mode-aktif img, 
+#tvDashboardPage.dark-mode-aktif canvas, 
+#tvDashboardPage.dark-mode-aktif .tv-gmf-logo,
+#tvDashboardPage.dark-mode-aktif iframe {
+    filter: invert(1) hue-rotate(180deg);
+}
+
+</style>
