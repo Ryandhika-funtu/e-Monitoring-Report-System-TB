@@ -15,7 +15,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=7.0">
+  <link rel="stylesheet" href="style.css?v=8.0">
 </head>
 <body>
 <datalist id="order-list"></datalist>
@@ -129,6 +129,15 @@
             TV Dashboard
           </button>
         </nav>
+
+        <div class="sidebar-contact">
+          <p class="sidebar-contact-text">Ada kendala? Hubungi admin lewat WhatsApp dengan memindai kode QR ini.</p>
+          <a href="https://wa.me/6281318427266" target="_blank" rel="noopener" class="sidebar-qr-link">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://wa.me/6281318427266" alt="QR WhatsApp admin" class="sidebar-qr" loading="lazy">
+          </a>
+          <a href="https://wa.me/6281318427266" target="_blank" rel="noopener" class="sidebar-contact-url">wa.me/+6281318427266</a>
+          <div class="sidebar-copy">&copy; 2026 Created by IGNPRPP</div>
+        </div>
 
         <div class="sidebar-footer">
           <button id="adminBtn" class="nav-btn" style="display:none;" onclick="showAdminPanel()">
@@ -694,17 +703,6 @@ function tarikDataLayout(iframe, isHardRefresh) {
       </div> <!-- penutup div.app-main -->
     </div> <!-- penutup div.app-shell -->
 
-    <div class="copyright-container">
-
-      <div class="copyright-text">© 2026 Created by IGNPRPP</div><br>
-      <div class="qr-container">
-        <p class="qr-instruction">If you encounter any issues, please contact the admin via WhatsApp using this QR code or go to the Login.</p>
-        <a href="https://wa.me/6281318427266" target="_blank">
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://wa.me/6281318427266" alt="WhatsApp QR Code" class="qr-image">
-        </a>
-        <p class="qr-url">wa.me/+6281318427266</p>
-      </div>
-    </div>
   </div>
 
   <div class="card wide-card" id="inputPage" style="display:none;">
@@ -1258,7 +1256,7 @@ z-index:9500;">
   </div>
   
   <div id="toastRoot" role="status" aria-live="polite"></div>
-  <script src="app.js?v=7.0"></script>
+  <script src="app.js?v=8.0"></script>
 
   
   <div id="colorPalettePopover"></div>
