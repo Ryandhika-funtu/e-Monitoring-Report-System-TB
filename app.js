@@ -2471,11 +2471,6 @@ function setLoading(btn, spin, state) {
   let s = document.getElementById(spin);
   if(s) s.style.display = state ? "inline-block" : "none"; 
 }
-function formatSummaryDate(ds) { 
-    if(!ds) return "-"; let d = new Date(ds);
-    if(isNaN(d)) return ds; 
-    return `${d.getDate().toString().padStart(2, '0')} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getFullYear()}`;
-}
 function formatDateForInput(ds) { 
     if (!ds) return ""; let d = new Date(ds); if (isNaN(d.getTime())) return ds; 
     let m=''+(d.getMonth()+1), day=''+d.getDate(), y=d.getFullYear();
@@ -2483,17 +2478,6 @@ function formatDateForInput(ds) {
 }
 function copySummary() { 
     let c = document.getElementById("summaryText"); c.select(); document.execCommand("copy"); showToast("Summary Copied!");
-}
-function isOlderThan6Hours(dateStr) {
-  if (!dateStr || dateStr === "Not Updated Yet") return true;
-  let parts = dateStr.split(" ");
-  if (parts.length !== 2) return true;
-  let dParts = parts[0].split("/");
-  let tParts = parts[1].split(":");
-  if (dParts.length !== 3 || tParts.length !== 3) return true;
-  let parsedDate = new Date(dParts[2], dParts[1] - 1, dParts[0], tParts[0], tParts[1], tParts[2]);
-  let diffHrs = (new Date() - parsedDate) / (1000 * 60 * 60);
-  return diffHrs > 6;
 }
 
 // --- LOGIC CUSTOM COLOR PALETTE ---
@@ -3279,14 +3263,6 @@ function saveDailyMenu() {
   }).saveDailyMenuRecord(payload);
 }
 
-function formatDateDDMMMYYYY(dStr) {
-  if(!dStr) return "-";
-  let d = new Date(dStr);
-  if(isNaN(d)) return "-";
-  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  let dd = String(d.getDate()).padStart(2, '0');
-  return `${dd} ${months[d.getMonth()]} ${d.getFullYear()}`;
-}
 
 // ==========================================
 // 7A. TRACKING OUTSTANDING CHART LOGIC
@@ -3894,15 +3870,7 @@ function exportReportingData(exportFormat) {
   let dataType = document.getElementById("repDataType").value;
   let finalTitle = titleInput;
 
-  let dt = new Date();
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  let dd = String(dt.getDate()).padStart(2, '0');
-  let mmm = months[dt.getMonth()];
-  let yyyy = dt.getFullYear();
-  let hh = String(dt.getHours()).padStart(2, '0');
-  let mn = String(dt.getMinutes()).padStart(2, '0');
-  let ss = String(dt.getSeconds()).padStart(2, '0');
-  let dateStr = `${dd} ${mmm} ${yyyy} ${hh}.${mn}.${ss}`;
+  let dateStr = dmyNowStamp();
 
   let ext = exportFormat === 'EXCEL' ? '.xlsx' : '.pdf';
   let filename = `${dataType.toUpperCase()} - ${finalTitle} - ${dateStr}${ext}`;
@@ -3959,7 +3927,7 @@ function exportReportingData(exportFormat) {
     printDate: dateStr,
     filename: filename,
     headers: repState.rawHeaders,
-    rows: repState.filteredData,
+    rows: repState.filteredData.map(function (r) { return r.map(fmtDMYCell); }),
     rowColors: rowColors,
     hlColName: hlColName,     
     legendData: legendData,    
@@ -5345,13 +5313,6 @@ window.tvCurrentSlide = 0; // 0 = Highlight, 1 = Material
 window.tvHlSubSlide = 0;   // Index kartu highlight
 
 // FUNGSI PAKSA FORMAT DD MMM YYYY
-function formatForcedDate(dateStr) {
-    if (!dateStr || dateStr === "-") return "-";
-    const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return `${d.getDate().toString().padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
-}
 
 // Fungsi utilitas untuk WhatsApp formatting
 function formatWhatsAppText(text) {
@@ -6159,6 +6120,164 @@ function renderTvDashboard(isSilent = false, preloadedMatData = null) {
 }
 
 // ==========================================================================
+// FORMAT TANGGAL SERAGAM: dd-MMM-yyyy (dengan jam bila ada: dd-MMM-yyyy HH:mm:ss)
+// Menormalkan ISO (2026-11-11T10:33:08), dd/MM/yyyy HH:mm:ss, dd MMM yyyy, dan objek Date.
+// Data di Google Sheet tidak diubah; hanya tampilan, export, dan PDF.
+// ==========================================================================
+const DMY_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DMY_MON_IDX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, mei: 4, jun: 5, jul: 6, aug: 7, agu: 7, agt: 7, sep: 8, oct: 9, okt: 9, nov: 10, dec: 11, des: 11 };
+const DMY_P = function (n) { return String(n).padStart(2, "0"); };
+
+// kembalikan {y, m(0-11), d, hh, mi, ss, hasTime} atau null
+function parseDMY(v) {
+  if (v === null || v === undefined || v === "") return null;
+  if (v instanceof Date) {
+    if (isNaN(v.getTime())) return null;
+    const hasT = v.getHours() + v.getMinutes() + v.getSeconds() > 0;
+    return { y: v.getFullYear(), m: v.getMonth(), d: v.getDate(), hh: v.getHours(), mi: v.getMinutes(), ss: v.getSeconds(), hasTime: hasT, sec: true };
+  }
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  let m;
+  // ISO: 2026-11-11, 2026-11-11T10:33:08, 2026-11-11 10:33, dengan zona (Z / +07:00)
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(s))) {
+    if (m[7]) { // ada zona: ubah ke waktu lokal peramban
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) return parseDMY(dt);
+    }
+    const hh = +(m[4] || 0), mi = +(m[5] || 0), ss = +(m[6] || 0);
+    return { y: +m[1], m: +m[2] - 1, d: +m[3], hh: hh, mi: mi, ss: ss, hasTime: m[4] !== undefined && (hh + mi + ss > 0), sec: m[6] !== undefined };
+  }
+  // dd/MM/yyyy atau dd-MM-yyyy (+ jam)
+  if ((m = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s))) {
+    const hh = +(m[4] || 0), mi = +(m[5] || 0), ss = +(m[6] || 0);
+    if (+m[2] < 1 || +m[2] > 12) return null;
+    return { y: +m[3], m: +m[2] - 1, d: +m[1], hh: hh, mi: mi, ss: ss, hasTime: m[4] !== undefined && (hh + mi + ss > 0), sec: m[6] !== undefined };
+  }
+  // dd MMM yyyy atau dd-MMM-yyyy (+ jam, boleh diawali koma)
+  if ((m = /^(\d{1,2})[ -]([A-Za-z]{3,9})[ -,]*(\d{4})(?:[ T,]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/.exec(s))) {
+    const mon = DMY_MON_IDX[m[2].toLowerCase().substring(0, 3)];
+    if (mon === undefined) return null;
+    const hh = +(m[4] || 0), mi = +(m[5] || 0), ss = +(m[6] || 0);
+    return { y: +m[3], m: mon, d: +m[1], hh: hh, mi: mi, ss: ss, hasTime: m[4] !== undefined && (hh + mi + ss > 0), sec: m[6] !== undefined };
+  }
+  return null;
+}
+
+function fmtDMY(v, fallback) {
+  const p = parseDMY(v);
+  if (!p || p.m < 0 || p.m > 11 || p.d < 1 || p.d > 31) return fallback !== undefined ? fallback : v;
+  let out = DMY_P(p.d) + "-" + DMY_MON[p.m] + "-" + p.y;
+  if (p.hasTime) out += " " + DMY_P(p.hh) + ":" + DMY_P(p.mi) + (p.sec ? ":" + DMY_P(p.ss) : "");
+  return out;
+}
+// untuk sel export: hanya mengubah nilai yang seluruhnya berupa tanggal
+function fmtDMYCell(c) { return typeof c === "string" || c instanceof Date ? fmtDMY(c) : c; }
+function dmyNowStamp() { // untuk nama berkas: 19-Dec-2026 12.30.05
+  const n = new Date();
+  return DMY_P(n.getDate()) + "-" + DMY_MON[n.getMonth()] + "-" + n.getFullYear() + " " + DMY_P(n.getHours()) + "." + DMY_P(n.getMinutes()) + "." + DMY_P(n.getSeconds());
+}
+
+// ---- pengganti fungsi format lama (nama dipertahankan agar semua pemanggil ikut seragam)
+function formatDateDDMMMYYYY(dStr) {
+  if (!dStr) return "-";
+  const r = fmtDMY(dStr, null);
+  if (r !== null) return r;
+  const d = new Date(dStr);
+  return isNaN(d.getTime()) ? "-" : fmtDMY(d);
+}
+function formatSummaryDate(ds) {
+  if (!ds) return "-";
+  const r = fmtDMY(ds, null);
+  if (r !== null) return r;
+  const d = new Date(ds);
+  return isNaN(d.getTime()) ? ds : fmtDMY(d);
+}
+function formatForcedDate(dateStr) {
+  if (!dateStr || dateStr === "-") return "-";
+  const r = fmtDMY(dateStr, null);
+  if (r !== null) return r;
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? dateStr : fmtDMY(d);
+}
+// "dd/MM/yyyy HH:mm:ss" atau format baru; benar-benar membaca jam
+function isOlderThan6Hours(dateStr) {
+  if (!dateStr || dateStr === "Not Updated Yet") return true;
+  const p = parseDMY(String(dateStr));
+  if (!p) return true;
+  const t = new Date(p.y, p.m, p.d, p.hh, p.mi, p.ss);
+  return (new Date() - t) / 3600000 > 6;
+}
+
+// ---- sapuan DOM: setiap teks tanggal yang tampil diseragamkan
+const DMY_TEXT_RE = /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?(?!\d)|\b\d{1,2}\/\d{1,2}\/\d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?!\d)|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Mei|Jun|Jul|Aug|Agu|Sep|Oct|Okt|Nov|Dec|Des)[a-z]* \d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?!\d)/g;
+const DMY_SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, NOSCRIPT: 1, CANVAS: 1 };
+
+function dmyFixString(s) {
+  if (!s || s.length < 8) return s;
+  return s.replace(DMY_TEXT_RE, function (m) { return fmtDMY(m); });
+}
+function dmySweep(root) {
+  if (!root) return;
+  if (root.nodeType === 3) {
+    const t = root.nodeValue, n = dmyFixString(t);
+    if (n !== t) root.nodeValue = n;
+    return;
+  }
+  if (root.nodeType !== 1 || DMY_SKIP[root.tagName] || (root.closest && root.closest(".no-dmy"))) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode: function (n) {
+      if (n.nodeType === 1) return DMY_SKIP[n.tagName] || n.classList.contains("no-dmy") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const hits = [];
+  let node;
+  while ((node = w.nextNode())) { if (node.nodeValue.length >= 8) hits.push(node); }
+  hits.forEach(function (t) { const o = t.nodeValue, n = dmyFixString(o); if (n !== o) t.nodeValue = n; });
+  // atribut yang tampil sebagai teks
+  const els = root.querySelectorAll ? root.querySelectorAll("[title],[data-tooltip],input[readonly],input[disabled]") : [];
+  els.forEach(function (e) {
+    ["title", "data-tooltip"].forEach(function (a) { const v = e.getAttribute(a); if (v) { const n = dmyFixString(v); if (n !== v) e.setAttribute(a, n); } });
+    if (e.tagName === "INPUT" && (e.type === "text" || e.type === "") && e.value) { const n = fmtDMY(e.value); if (n !== e.value) e.value = n; }
+  });
+}
+let dmyQueued = false, dmyPending = [];
+function dmySchedule(n) {
+  dmyPending.push(n);
+  if (dmyQueued) return;
+  dmyQueued = true;
+  (window.requestAnimationFrame || setTimeout)(function () {
+    dmyQueued = false;
+    const list = dmyPending; dmyPending = [];
+    list.forEach(function (x) { try { if (x.isConnected !== false) dmySweep(x); } catch (e) {} });
+  });
+}
+(function dmyInit() {
+  const start = function () {
+    dmySweep(document.body);
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        if (m.type === "childList") m.addedNodes.forEach(function (n) { dmySchedule(n); });
+        else if (m.type === "characterData") dmySchedule(m.target);
+      });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+
+// ---- label sumbu/tooltip chart ikut seragam
+if (typeof Chart !== "undefined" && Chart.register) {
+  Chart.register({
+    id: "dmyLabels",
+    beforeUpdate: function (chart) {
+      const L = chart.data && chart.data.labels;
+      if (Array.isArray(L)) for (let i = 0; i < L.length; i++) { if (typeof L[i] === "string") { const f = dmyFixString(L[i]); if (f !== L[i]) L[i] = f; } }
+    }
+  });
+}
+
+// ==========================================================================
 // DETAIL TRACKING DAN DETAIL MATERIAL (tampilan v6.1)
 // Satu mesin tabel dipakai tiga kali: JOBCARD, MDR, dan Material.
 // ==========================================================================
@@ -6544,21 +6663,31 @@ function anlCollectOpts() {
   return { mode: anlPeriod, hangar: anlHangar, from: from, to: to };
 }
 
+let anlSeq = 0, anlPending = false;
 function loadAnalytics(force) {
-  if (anlLoading) return;
   if (!force && anlData && Date.now() - anlLoadedAt < 60000) { renderAnalytics(); return; }
+  // permintaan baru selalu diproses; jika masih memuat, jawaban lama diabaikan (tidak lagi membuang klik filter)
+  const mySeq = ++anlSeq;
   anlLoading = true;
+  const opts = anlCollectOpts();
   const st = document.getElementById("anlStatus");
   if (st) st.textContent = "Memuat data...";
+  const wrap = document.getElementById("viewAnalytics");
+  if (wrap) wrap.classList.add("anl-busy");
+  const done = () => { if (mySeq === anlSeq) { anlLoading = false; if (wrap) wrap.classList.remove("anl-busy"); } };
   google.script.run.withSuccessHandler(res => {
-    anlLoading = false;
+    if (mySeq !== anlSeq) return;
+    done();
     if (!res || !res.status) { if (st) st.textContent = "Gagal memuat"; showToast("Gagal memuat analytics: " + ((res && res.msg) || "")); return; }
+    if (res.hangarSel === undefined) showToast("Code.gs di Apps Script belum versi terbaru (filter tidak didukung). Deploy ulang Code.gs sebagai versi baru.");
     anlData = res; anlLoadedAt = Date.now();
     renderAnalytics();
   }).withFailureHandler(err => {
-    anlLoading = false; if (st) st.textContent = "Gagal memuat";
+    if (mySeq !== anlSeq) return;
+    done();
+    if (st) st.textContent = "Gagal memuat";
     showToast("Koneksi terputus: " + err.message);
-  }).getAnalyticsData(anlCollectOpts());
+  }).getAnalyticsData(opts);
 }
 
 function anlShowRange() {
