@@ -1,50 +1,105 @@
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwLj2F2_B7jUPiR28_iln9CgA7vDg8MHQnhzRE0yHsTEB5Lqp1COGtK9RA5-5X2yd6b/exec";
 
-// Token sesi dari server (dikirim di setiap permintaan, dicek oleh Code.gs)
-function getSessionToken() { try { return (JSON.parse(localStorage.getItem('tb_session') || '{}')).token || ''; } catch (e) { return ''; } }
-function saveSessionToken(t) { try { const s = JSON.parse(localStorage.getItem('tb_session') || '{}'); s.token = t; localStorage.setItem('tb_session', JSON.stringify(s)); } catch (e) {} }
+/* ==========================================================================
+   Lapisan API
+   Meniru google.script.run agar seluruh pemanggilan lama tetap jalan, tetapi:
+   - menyertakan token sesi pada setiap permintaan,
+   - menyimpan token yang diperbarui server,
+   - bila sesi hilang: kembali ke halaman login SATU kali (tanpa memuat ulang halaman,
+     sehingga tidak ada kemungkinan loop kedip-kedip).
+   ========================================================================== */
+const SESSION_KEY = 'tb_session';
+const PUBLIC_ACTIONS = new Set(['checkUserExists', 'loginUser', 'setupUserAccount']);
+const API_TIMEOUT_MS = 180000;
+let authLossHandled = false;
 
-// Polyfill otomatis agar semua google.script.run tetap jalan di GitHub Pages
-window.google = window.google || {};
-window.google.script = {
-  run: new Proxy({}, {
-    get: function(_, prop) {
-      let successCb = null;
-      let failureCb = null;
-      const runner = new Proxy({}, {
-        get: function(_, methodName) {
-          if (methodName === 'withSuccessHandler') {
-            return function(cb) { successCb = cb; return runner; };
-          }
-          if (methodName === 'withFailureHandler') {
-            return function(cb) { failureCb = cb; return runner; };
-          }
-          return function(...args) {
-            fetch(GAS_API_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Bebas CORS preflight
-              body: JSON.stringify({ action: methodName, args: args, token: getSessionToken() })
-            })
-            .then(res => res.json())
-            .then(data => {
-              if (data && (data.code === 'AUTH_REQUIRED' || data.code === 'SESSION_EXPIRED')) {
-                localStorage.removeItem('tb_session');
-                location.reload();
-                return;
-              }
-              if (data && data._renewToken) saveSessionToken(data._renewToken);
-              if (typeof successCb === 'function') successCb(data);
-            })
-            .catch(err => { if (typeof failureCb === 'function') failureCb(err); });
-          };
-        }
-      });
-      if (prop === 'withSuccessHandler') return runner.withSuccessHandler;
-      if (prop === 'withFailureHandler') return runner.withFailureHandler;
-      return runner[prop];
-    }
+function readSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
+}
+function getSessionToken() { const s = readSession(); return (s && s.token) || ''; }
+function saveSessionToken(t) {
+  const s = readSession();
+  if (!s || !t) return;
+  s.token = t;
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+}
+function tokenExpired(t) {
+  try {
+    const p = JSON.parse(atob(String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
+    return !p.x || p.x * 1000 < Date.now();
+  } catch (e) { return true; }
+}
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// Nilai yang dimasukkan ke dalam onclick="fn('...')": escape untuk JS lalu untuk atribut HTML.
+function jsq(v) {
+  return esc(String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]+/g, ' '));
+}
+
+function resetBusyUi() {
+  document.querySelectorAll('.spinner').forEach(s => { if (s.closest('button')) s.style.display = 'none'; });
+  document.querySelectorAll('button:disabled').forEach(b => { b.disabled = false; });
+  const lo = document.getElementById('loadingOverlay'); if (lo) lo.style.display = 'none';
+  closeAlertModal();
+}
+
+function handleSessionLost(msg) {
+  if (authLossHandled) return;
+  authLossHandled = true;
+  resetBusyUi();
+  showLoginScreen();
+  showToast(msg || 'Sesi Anda berakhir. Silakan masuk kembali.', 'warn');
+}
+
+function apiDispatch(action, args, ok, fail) {
+  const isPublic = PUBLIC_ACTIONS.has(action);
+  const token = getSessionToken();
+  // Tanpa sesi (belum login, atau sesi sudah hilang) tidak ada gunanya mengirim aksi non-publik.
+  // Panggilan seperti ini dulu memicu loop muat-ulang saat halaman dibuka tanpa login.
+  if (!isPublic && (authLossHandled || !token)) return;
+  const ctrl = ('AbortController' in window) ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), API_TIMEOUT_MS) : null;
+
+  fetch(GAS_API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // tanpa preflight CORS
+    body: JSON.stringify({ action: action, args: args, token: token }),
+    signal: ctrl ? ctrl.signal : undefined
   })
-};
+    .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(data => {
+      if (timer) clearTimeout(timer);
+      if (data && (data.code === 'AUTH_REQUIRED' || data.code === 'SESSION_EXPIRED')) {
+        if (!isPublic) { handleSessionLost(data.code === 'SESSION_EXPIRED' ? 'Sesi Anda berakhir. Silakan masuk kembali.' : 'Silakan masuk terlebih dahulu.'); return; }
+      }
+      if (data && typeof data === 'object' && data._renewToken) { saveSessionToken(data._renewToken); delete data._renewToken; }
+      if (typeof ok === 'function') ok(data);
+    })
+    .catch(err => {
+      if (timer) clearTimeout(timer);
+      if (typeof fail === 'function') fail(err);
+      else console.warn('API ' + action + ' gagal:', err && err.message);
+    });
+}
+
+function makeRunner() {
+  let ok = null, fail = null;
+  const runner = new Proxy({}, {
+    get(_, name) {
+      if (name === 'withSuccessHandler') return cb => { ok = cb; return runner; };
+      if (name === 'withFailureHandler') return cb => { fail = cb; return runner; };
+      if (name === 'withUserObject') return () => runner;
+      if (typeof name !== 'string' || name === 'then') return undefined;
+      return (...args) => apiDispatch(name, args, ok, fail);
+    }
+  });
+  return runner;
+}
+
+window.google = window.google || {};
+window.google.script = { run: new Proxy({}, { get(_, name) { return makeRunner()[name]; } }) };
 
 
 // --- CONFIG CUSTOM COLOR PALETTE ---
@@ -166,11 +221,11 @@ function rebuildDatalists(jcList, mdrList) {
   allTasks.forEach(item => {
     if(item.order && !uniqueOrders.has(item.order)) {
         uniqueOrders.add(item.order);
-        orderHTML += `<option value="${item.order}"></option>`;
+        orderHTML += `<option value="${esc(item.order)}"></option>`;
     }
     if(item.desc && !uniqueDescs.has(item.desc)) {
         uniqueDescs.add(item.desc);
-        descHTML += `<option value="${item.desc}"></option>`;
+        descHTML += `<option value="${esc(item.desc)}"></option>`;
     }
   });
 
@@ -198,10 +253,10 @@ function handleHlDragOver(e) {
       let bounding = target.getBoundingClientRect();
       let offset = bounding.y + (bounding.height / 2);
       if (e.clientY - offset > 0) {
-          target.style.borderBottom = "2px solid #3B75B4";
+          target.style.borderBottom = "2px solid #1d5fa8";
           target.style.borderTop = "";
       } else {
-          target.style.borderTop = "2px solid #3B75B4";
+          target.style.borderTop = "2px solid #1d5fa8";
           target.style.borderBottom = "";
       }
   }
@@ -270,9 +325,9 @@ function buildDynamicForm() {
               <input type="text" class="desc-input" style="width:50%" list="desc-list" placeholder="Enter highlight" onchange="handleHighlightAutofill(this, 'desc')">
               <input type="text" class="remark-input" style="width:25%" placeholder="Remark (Opt)">
             </div>
-            <select onchange="updateTypeColor(this)" style="color:#3B75B4; font-weight:bold;">
-              <option value="Daily Menu" selected style="color:#3B75B4">Daily Menu</option>
-              <option value="Hilite" style="color:#dc3545">Hilite</option>
+            <select onchange="updateTypeColor(this)" style="color:#1d5fa8; font-weight:bold;">
+              <option value="Daily Menu" selected style="color:#1d5fa8">Daily Menu</option>
+              <option value="Hilite" style="color:#b91c1c">Hilite</option>
             </select>
             <button class="hl-btn" type="button" onclick="addHlRow('${col.name}')">+</button>
           </div>
@@ -298,16 +353,19 @@ function buildDynamicForm() {
 }
 
 function checkSavedSession() {
-  let savedSession = localStorage.getItem("tb_session");
-  if(savedSession) {
-    try {
-      let s = JSON.parse(savedSession);
-      currentEmpid = s.empid; currentUser = s.name; currentRole = s.role; currentHangar = s.hangar; isSuperAdmin = s.isAdmin;
-      isViewOnly = s.isViewOnly || false; 
-      isEditAll = s.isEditAll || false;
-      updateGreetings(); document.getElementById("loginPage").style.display="none"; showMainWorkspace();
-    } catch(e) { localStorage.removeItem("tb_session"); }
+  const s = readSession();
+  if (!s) { document.documentElement.classList.remove('has-session'); return; }
+  // Sesi lama (tanpa token) atau token yang sudah lewat masa berlaku tidak dipulihkan.
+  if (!s.token || tokenExpired(s.token)) {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    document.documentElement.classList.remove('has-session');
+    if (s.token) showToast('Sesi Anda sudah berakhir. Silakan masuk kembali.', 'warn');
+    return;
   }
+  currentEmpid = s.empid; currentUser = s.name; currentRole = s.role; currentHangar = s.hangar; isSuperAdmin = s.isAdmin;
+  isViewOnly = s.isViewOnly || false;
+  isEditAll = s.isEditAll || false;
+  updateGreetings(); document.getElementById('loginPage').style.display = 'none'; showMainWorkspace();
 }
 
 function setupEnterKeyListener() {
@@ -334,13 +392,13 @@ function setupEnterKeyListener() {
 }
 
 function updateGreetings() {
-  let adminBadge = isSuperAdmin ?  " ⭐ [ADMIN]" : (isViewOnly ? " 👁️ [VIEW ONLY]" : "");
+  let adminBadge = isSuperAdmin ?  "  [ADMIN]" : (isViewOnly ? "  [VIEW ONLY]" : "");
   document.getElementById("workspaceGreeting").innerText = `Welcome, ${currentUser} (${currentRole} - ${currentHangar})${adminBadge}`;
   document.getElementById("inputGreeting").innerText = `Welcome, ${currentUser} (${currentRole} - ${currentHangar})${adminBadge}`;
   
   if(isSuperAdmin) {
-    document.getElementById("adminBtn").style.display = "inline-block";
-    document.getElementById("viewLogsBtn").style.display = "inline-block";
+    document.getElementById("adminBtn").style.display = "flex";
+    document.getElementById("viewLogsBtn").style.display = "flex";
   }
   
   if(isViewOnly) {
@@ -368,7 +426,8 @@ function checkEmp() {
           setTimeout(() => document.getElementById("loginPass").focus(), 100); 
         } else { 
           document.getElementById("welcomeSetup").innerText = `Welcome, ${res.empid} - ${res.name}`; 
-          document.getElementById("stepSetup").style.display = "block"; 
+          document.getElementById("stepSetup").style.display = "block";
+          const cw = document.getElementById("setupCodeWrap"); if (cw) cw.style.display = res.needsSetupCode ? "block" : "none";
         }
       } else {
         showToast(res.msg); 
@@ -376,7 +435,7 @@ function checkEmp() {
     })
     .withFailureHandler(err => {
       setLoading("checkEmpBtn", "checkEmpSpin", false);
-      showToast("❌ Koneksi terputus atau server sibuk. Silakan coba lagi.");
+      showToast(" Koneksi terputus atau server sibuk. Silakan coba lagi.");
     })
     .checkUserExists(emp);
 }
@@ -386,6 +445,7 @@ function backToEmpId() {
   document.getElementById("stepEmpId").style.display = "block"; 
   document.getElementById("loginPass").value = ""; document.getElementById("setupPass").value = "";
   document.getElementById("setupPass2").value = ""; currentAuthEmpId = "";
+  { const sc = document.getElementById("setupCode"); if (sc) sc.value = ""; const cw = document.getElementById("setupCodeWrap"); if (cw) cw.style.display = "none"; }
 }
 
 function setupAccount() {
@@ -407,9 +467,9 @@ function setupAccount() {
     })
     .withFailureHandler(err => {
       setLoading("setupBtn", "setupSpin", false);
-      showToast("❌ Gagal menyimpan akun. Koneksi terputus.");
+      showToast(" Gagal menyimpan akun. Koneksi terputus.");
     })
-    .setupUserAccount({ empid: emp, hangar: hang, password: p });
+    .setupUserAccount({ empid: emp, hangar: hang, password: p, setupCode: (document.getElementById("setupCode") || {}).value || "" });
 }
 
 function login() {
@@ -428,34 +488,56 @@ function login() {
     })
     .withFailureHandler(err => {
       setLoading("loginBtn", "loginSpin", false);
-      showToast("❌ Koneksi login terputus. Periksa internet Anda.");
+      showToast(" Koneksi login terputus. Periksa internet Anda.");
     })
     .loginUser(emp, p);
 }
 
 function processLoginSuccess(res) {
   currentEmpid = res.empid; currentUser = res.name; currentRole = res.role; currentHangar = res.hangar; isSuperAdmin = res.isAdmin;
-  isViewOnly = res.isViewOnly || false; 
+  isViewOnly = res.isViewOnly || false;
   isEditAll = res.isEditAll || false;
-  localStorage.setItem("tb_session", JSON.stringify({ empid: res.empid, name: res.name, role: res.role, hangar: res.hangar, isAdmin: res.isAdmin, isViewOnly: isViewOnly, isEditAll: isEditAll, token: res.token }));
-  updateGreetings(); document.getElementById("loginPage").style.display = "none"; showMainWorkspace();
+  authLossHandled = false;
+  { const tr = document.getElementById('toastRoot'); if (tr) tr.innerHTML = ''; }
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ empid: res.empid, name: res.name, role: res.role, hangar: res.hangar, isAdmin: res.isAdmin, isViewOnly: isViewOnly, isEditAll: isEditAll, token: res.token || '' }));
+  } catch (e) {}
+  document.documentElement.classList.add('has-session');
+  updateGreetings(); document.getElementById('loginPage').style.display = 'none'; showMainWorkspace();
 }
 
 function logout() {
-  try { if (currentEmpid) google.script.run.withSuccessHandler(()=>{}).withFailureHandler(()=>{}).logUserOut(currentEmpid, currentUser); } catch(e) {}
-  localStorage.removeItem("tb_session");
-  document.getElementById("mainWorkspacePage").style.display="none"; document.getElementById("inputPage").style.display="none"; document.getElementById("loginPage").style.display="block";
-  document.getElementById("stepEmpId").style.display = "block"; document.getElementById("stepLogin").style.display = "none"; document.getElementById("stepSetup").style.display = "none"; 
-  document.getElementById("loginEmp").value = ""; document.getElementById("loginPass").value = "";
-  if(document.getElementById("setupPass")) { document.getElementById("setupPass").value = ""; document.getElementById("setupPass2").value = ""; }
-  currentAuthEmpId = ""; globalData = []; currentUser = ""; currentRole = ""; currentEmpid = ""; currentHangar = ""; isSuperAdmin = false; isViewOnly = false; isEditAll = false;
-  document.getElementById("adminBtn").style.display = "none"; document.getElementById("viewLogsBtn").style.display = "none";
-  if(document.getElementById("defineStatusWrapper")) document.getElementById("defineStatusWrapper").style.display = "none";
+  try { if (currentEmpid && getSessionToken()) google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).logUserOut(currentEmpid, currentUser); } catch (e) {}
+  showLoginScreen();
+}
+
+function showLoginScreen() {
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  document.documentElement.classList.remove('has-session');
+  ['mainWorkspacePage', 'inputPage', 'dailyMenuFormPage'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  document.getElementById('loginPage').style.display = 'block';
+  document.getElementById('stepEmpId').style.display = 'block';
+  document.getElementById('stepLogin').style.display = 'none';
+  document.getElementById('stepSetup').style.display = 'none';
+  ['loginEmp', 'loginPass', 'setupPass', 'setupPass2', 'setupCode'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  const cw = document.getElementById('setupCodeWrap'); if (cw) cw.style.display = 'none';
+  orderMasterLoaded = false; lastLiveSig = '';
+  currentAuthEmpId = ''; globalData = []; currentUser = ''; currentRole = ''; currentEmpid = ''; currentHangar = '';
+  isSuperAdmin = false; isViewOnly = false; isEditAll = false;
+  document.getElementById('adminBtn').style.display = 'none';
+  document.getElementById('viewLogsBtn').style.display = 'none';
+  if (document.getElementById('defineStatusWrapper')) document.getElementById('defineStatusWrapper').style.display = 'none';
 }
 
 function showForgotPassword() { document.getElementById('forgotPassModal').style.display = 'flex'; }
 function closeForgotPassModal() { document.getElementById('forgotPassModal').style.display = 'none'; }
-function togglePass(id){ let x=document.getElementById(id); x.type = x.type==="password" ? "text":"password"; }
+function togglePass(id, btn) {
+  const x = document.getElementById(id);
+  if (!x) return;
+  const show = x.type === 'password';
+  x.type = show ? 'text' : 'password';
+  if (btn) btn.textContent = show ? 'Sembunyi' : 'Lihat';
+}
 
 function switchTab(tabName) {
   if(typeof isTvScrolling !== 'undefined' && isTvScrolling) {
@@ -573,18 +655,19 @@ function showMainWorkspace() {
   if (mainNav) mainNav.style.display = '';
 
   document.getElementById("mainWorkspacePage").style.display = "block";
+  loadOrderMaster();
   if (typeof refreshParkingLayout === "function") {
     refreshParkingLayout();
   }
 
   switchTab('dashboard');
   
-  document.getElementById("dashboardBody").innerHTML = "<tr><td colspan='10' style='text-align:center; padding: 20px; font-weight:bold; color:#f39c12;'>⏳ Sedang memuat data, mohon tunggu...</td></tr>";
-  document.getElementById("materialBody").innerHTML = "<tr><td colspan='15' style='text-align:center; padding: 20px; font-weight:bold; color:#f39c12;'>⏳ Sedang memuat data, mohon tunggu...</td></tr>";
-  document.getElementById("trackingBody").innerHTML = "<tr><td colspan='15' style='text-align:center; padding: 20px; font-weight:bold; color:#f39c12;'>⏳ Sedang memuat data, mohon tunggu...</td></tr>";
-  document.getElementById("dailyMenuBody").innerHTML = "<tr><td colspan='15' style='text-align:center; padding: 20px; font-weight:bold; color:#f39c12;'>⏳ Sedang memuat data, mohon tunggu...</td></tr>";
+  document.getElementById("dashboardBody").innerHTML = "<tr><td colspan='10' style='text-align:center; padding: 20px; font-weight:bold; color:#b45309;'> Sedang memuat data, mohon tunggu...</td></tr>";
+  document.getElementById("materialBody").innerHTML = "<tr><td colspan='15' style='text-align:center; padding: 20px; font-weight:bold; color:#b45309;'> Sedang memuat data, mohon tunggu...</td></tr>";
+  document.getElementById("trackingBody").innerHTML = "<tr><td colspan='15' style='text-align:center; padding: 20px; font-weight:bold; color:#b45309;'> Sedang memuat data, mohon tunggu...</td></tr>";
+  document.getElementById("dailyMenuBody").innerHTML = "<tr><td colspan='15' style='text-align:center; padding: 20px; font-weight:bold; color:#b45309;'> Sedang memuat data, mohon tunggu...</td></tr>";
 
-  showToast("⏳ Sedang memuat seluruh data Dashboard. Mohon tunggu sebentar...");
+  showToast(" Sedang memuat seluruh data Dashboard. Mohon tunggu sebentar...");
   
   google.script.run
     .withSuccessHandler(res => {
@@ -634,12 +717,12 @@ function showMainWorkspace() {
         }
         
       } else {
-        showToast("❌ Gagal memuat data: " + res.msg);
+        showToast(" Gagal memuat data: " + res.msg);
       }
     })
     .withFailureHandler(err => {
       closeAlertModal();
-      showToast("❌ Gagal terhubung ke Server Google. Mohon periksa koneksi internet Anda dan Refresh halaman.");
+      showToast(" Gagal terhubung ke Server Google. Mohon periksa koneksi internet Anda dan Refresh halaman.");
       document.getElementById("dashboardBody").innerHTML = `<tr><td colspan='8' style='text-align:center; color:red; font-weight:bold;'>Koneksi Gagal: ${err.message}</td></tr>`;
     })
     .getAllInitialData();
@@ -650,7 +733,7 @@ const tvHeaderPalette = [
 ];
 
 function getRandomHeaderColor() {
-  return tvHeaderPalette[Math.floor(Math.random() * tvHeaderPalette.length)];
+  return '#0a365c'; // warna tetap; sebelumnya acak setiap render sehingga kartu berganti warna
 }
 
 function renderTvDashboard(isSilent = false, preloadedMatData = null) {
@@ -669,7 +752,7 @@ function renderTvDashboard(isSilent = false, preloadedMatData = null) {
   }
 
   if (!isSilent) {
-    container.innerHTML = "<h3 style='text-align:center; width:100%; color:#3B75B4; grid-column: 1 / -1;'>Sedang Memuat Live Dashboard & Data Material...</h3>";
+    container.innerHTML = "<h3 style='text-align:center; width:100%; color:#1d5fa8; grid-column: 1 / -1;'>Sedang Memuat Live Dashboard & Data Material...</h3>";
   }
 
   const buildUI = (matData) => {
@@ -688,20 +771,20 @@ function renderTvDashboard(isSilent = false, preloadedMatData = null) {
       if (cust.includes("GARUDA INDONESIA")) countGa++; else countNonGa++;
 
       if (!isNaN(remainDays)) {
-        if (remainDays < 0) overdueList.push(`${acReg} (${Math.abs(remainDays)}d)`);
-        else if (remainDays <= 7) rts7List.push(`${acReg} (${remainDays}d)`);
+        if (remainDays < 0) overdueList.push(`${esc(acReg)} (${Math.abs(remainDays)}d)`);
+        else if (remainDays <= 7) rts7List.push(`${esc(acReg)} (${remainDays}d)`);
       }
     });
 
     let htmlString = `
     <div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 5px; padding-bottom: 15px; border-bottom: 2px dashed #e2e8f0; align-items: center;">
-      <div style="background: #f1f5f9; color: #334155; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">🏢 HANGAR 1 : <span style="color:#0f172a;">${countH1}</span></div>
-      <div style="background: #f1f5f9; color: #334155; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">🏢 HANGAR 3 : <span style="color:#0f172a;">${countH3}</span></div>
+      <div style="background: #f1f5f9; color: #334155; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"> HANGAR 1 : <span style="color:#0f172a;">${countH1}</span></div>
+      <div style="background: #f1f5f9; color: #334155; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"> HANGAR 3 : <span style="color:#0f172a;">${countH3}</span></div>
       <div style="background: #e0f2fe; color: #0284c7; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #bae6fd; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">GARUDA : <span style="color:#0369a1;">${countGa}</span></div>
       <div style="background: #f3f4f6; color: #4b5563; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">NON-GARUDA : <span style="color:#1f2937;">${countNonGa}</span></div>
       <div style="flex-grow: 1;"></div> 
-      <div style="background: #fef9c3; color: #ca8a04; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #fef08a; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">⚠️ RTS-7 : <span style="color:#a16207;">${rts7List.length > 0 ? rts7List.join(', ') : '-'}</span></div>
-      <div style="background: #fee2e2; color: #ef4444; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #fecaca; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">🚨 OVERDUE : <span style="color:#b91c1c;">${overdueList.length > 0 ? overdueList.join(', ') : '-'}</span></div>
+      <div style="background: #fef9c3; color: #ca8a04; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #fef08a; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"> RTS-7 : <span style="color:#a16207;">${rts7List.length > 0 ? rts7List.join(', ') : '-'}</span></div>
+      <div style="background: #fee2e2; color: #ef4444; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #fecaca; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"> OVERDUE : <span style="color:#b91c1c;">${overdueList.length > 0 ? overdueList.join(', ') : '-'}</span></div>
     </div>`;
 
     globalData.forEach((row) => {
@@ -744,7 +827,7 @@ function renderTvDashboard(isSilent = false, preloadedMatData = null) {
           
           let count = acMat[status].count;
           let pct = totalMat > 0 ? parseFloat(((count / totalMat) * 100).toFixed(1)) : 0;
-          detailedTooltip += `<div style='margin-bottom:3px;'>&bull; ${status}: <strong style='color:#4AC7EC;'>${count}</strong> Pcs (${pct}%)</div>`;
+          detailedTooltip += `<div style='margin-bottom:3px;'>&bull; ${esc(esc(status))}: <strong style='color:#4AC7EC;'>${count}</strong> Pcs (${pct}%)</div>`;
           let sUpper = status.toUpperCase();
           if (sUpper.includes("FULFILLED") || sUpper.includes("READY")) readyCount += count;
           else otherCount += count;
@@ -786,51 +869,51 @@ function renderTvDashboard(isSilent = false, preloadedMatData = null) {
       // KARTU DENGAN INLINE CSS KHUSUS (BEBAS KONFLIK)
       htmlString += `
       <div style="box-sizing: border-box; background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); overflow: hidden; display: flex; flex-direction: column; border: 1px solid #e0e6ed; cursor: pointer; transition: all 0.2s ease-in-out; height: 100%; min-height: 280px;" 
-           onclick="openTVDashboard('${acReg}', '${rev}')" 
+           onclick="openTVDashboard('${jsq(acReg)}', '${jsq(rev)}')" 
            onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='0 12px 24px rgba(0,0,0,0.15)'; this.style.zIndex='10'; this.style.position='relative';" 
            onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 10px rgba(0,0,0,0.08)'; this.style.zIndex='1';">
         
         <div style="${headerStyle} padding: 12px 15px; display: flex; justify-content: space-between; align-items: center;">
           <h3 style="margin: 0; font-size: 16px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="white" style="margin-right: 6px; flex-shrink: 0;"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg> 
-            ${acReg} <span style="font-size:12px; font-weight:normal; opacity: 0.8; margin-left: 4px;">(${rev})</span>
+            ${esc(acReg)} <span style="font-size:12px; font-weight:normal; opacity: 0.8; margin-left: 4px;">(${esc(rev)})</span>
           </h3>
-          <span style="background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%;">${cust}</span>
+          <span style="background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%;">${esc(cust)}</span>
         </div>
         
         <div style="padding: 15px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; background: white;">
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
-            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #71B15A;">
+            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
               <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Location</span>
-              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">${hangar} <br> ${loc}</strong>
+              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">${esc(hangar)} <br> ${esc(loc)}</strong>
             </div>
-            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #71B15A;">
+            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
               <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Maint. Type</span>
-              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">${maintType} <br> (${acType})</strong>
+              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">${esc(maintType)} <br> (${esc(acType)})</strong>
             </div>
-            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #71B15A;">
+            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
               <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Timeline</span>
-              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">Start: ${startStr}<br>Target: ${rtsStr}</strong>
+              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">Start: ${esc(startStr)}<br>Target: ${esc(rtsStr)}</strong>
             </div>
-            <div class="${remainClass}" style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #71B15A;">
+            <div class="${remainClass}" style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
               <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">${remainLabel}</span>
               <strong style="color: #2c3e50; font-size: 14px; line-height: 1.2;">${displayDays} Days</strong>
             </div>
           </div>
           
           <div style="margin-bottom: 10px;">
-            <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>OVERALL TASK (${taskClose}/${totalTask})</span><span>${pctTask}</span></div>
-            <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #27ae60, #2ecc71); height: 100%; border-radius: 10px; width: ${pctTask};"></div></div>
+            <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>OVERALL TASK (${esc(taskClose)}/${esc(totalTask)})</span><span>${esc(pctTask)}</span></div>
+            <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #27ae60, #2ecc71); height: 100%; border-radius: 10px; width: ${esc(pctTask)};"></div></div>
           </div>
           
           <div style="display: flex; gap: 10px; margin-bottom: 5px;">
             <div style="flex: 1;">
-              <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>JC (${jcClose}/${totalJc})</span><span>${pctJc}</span></div>
-              <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #2980b9, #3498db); height: 100%; border-radius: 10px; width: ${pctJc};"></div></div>
+              <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>JC (${esc(jcClose)}/${esc(totalJc)})</span><span>${esc(pctJc)}</span></div>
+              <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #2980b9, #3498db); height: 100%; border-radius: 10px; width: ${esc(pctJc)};"></div></div>
             </div>
             <div style="flex: 1;">
-              <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>MDR (${mdrClose}/${totalMdr})</span><span>${pctMdr}</span></div>
-              <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #d35400, #f39c12); height: 100%; border-radius: 10px; width: ${pctMdr};"></div></div>
+              <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>MDR (${esc(mdrClose)}/${esc(totalMdr)})</span><span>${esc(pctMdr)}</span></div>
+              <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #d35400, #b45309); height: 100%; border-radius: 10px; width: ${esc(pctMdr)};"></div></div>
             </div>
           </div>
           
@@ -905,52 +988,87 @@ function initCustomTooltip() {
 initCustomTooltip();
 
 function getActionButtonsHTML(rev, ac, type = 'dashboard') {
-    if (isViewOnly) {
-        return '<span style="color:#999; font-style:italic;">🔒 Read Only</span>';
-    }
-    
-    if (type === 'dashboard') {
-        return `<button class="btn-small btn-green" onclick="showInputFormByAc('${rev}', '${ac}')">Edit</button>
-                <button class="btn-small" style="background:#dc3545;" onclick="confirmDeleteByAc('${rev}', '${ac}')">Delete</button>`;
-    }
-    return '';
+  if (isViewOnly) return '<span class="readonly-tag">Read only</span>';
+  if (type === 'dashboard') {
+    return `<div class="row-actions">
+      <button class="btn-small btn-green" onclick="showInputFormByAc('${jsq(rev)}', '${jsq(ac)}')">Edit</button>
+      <button class="btn-small btn-danger" onclick="confirmDeleteByAc('${jsq(rev)}', '${jsq(ac)}')">Delete</button>
+    </div>`;
+  }
+  return '';
+}
+
+const dashView = { hangar: '', q: '' };
+
+function parsePct(v) {
+  const n = parseFloat(String(v == null ? '' : v).replace('%', '').replace(',', '.'));
+  return isNaN(n) ? 0 : Math.max(0, Math.min(100, n));
+}
+
+function remainBadge(d) {
+  if (d === '' || d == null || isNaN(d)) return '<span class="badge">-</span>';
+  d = Number(d);
+  if (d < 0) return `<span class="badge badge-danger">Lewat ${Math.abs(d)} hari</span>`;
+  if (d <= 7) return `<span class="badge badge-warn">${d} hari</span>`;
+  return `<span class="badge badge-info">${d} hari</span>`;
+}
+
+function renderDashKpis() {
+  const box = document.getElementById('dashKpis');
+  if (!box) return;
+  const rows = globalData.map(x => x.fullRow);
+  const n = rows.length;
+  const avg = n ? rows.reduce((s, r) => s + parsePct(r[COL.PCT_TASK]), 0) / n : 0;
+  const rem = rows.map(r => r[COL.REMAIN_DAYS]).filter(v => v !== '' && v != null && !isNaN(v)).map(Number);
+  const soon = rem.filter(d => d >= 0 && d <= 7).length;
+  const late = rem.filter(d => d < 0).length;
+  const card = (cls, label, value, sub) => `<div class="kpi ${cls}"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`;
+  box.innerHTML =
+    card('k-navy', 'Proyek aktif', n, 'pesawat di hangar yang Anda lihat') +
+    card('k-green', 'Rata-rata % Closed', avg.toFixed(1) + '%', 'dari total task') +
+    card('k-amber', 'RTS dalam 7 hari', soon, 'perlu perhatian') +
+    card('k-red', 'Lewat RTS', late, 'melewati tanggal target');
 }
 
 function renderDashboardTable() {
   applyLiveRemainingDays();
-  let tbody = document.getElementById("dashboardBody"); 
-  let htmlBuffer = "";
-  
-  if(globalData.length === 0) { 
-      tbody.innerHTML = "<tr><td colspan='9' style='text-align:center;'>No Data Available</td></tr>";
-      return;
+  renderDashKpis();
+  const tbody = document.getElementById('dashboardBody');
+  const q = dashView.q.trim().toLowerCase();
+  const rows = globalData.filter(row => {
+    const r = row.fullRow;
+    if (dashView.hangar && String(r[COL.HANGAR] || '').toUpperCase() !== dashView.hangar) return false;
+    if (!q) return true;
+    return [r[COL.REV], r[COL.AC_REG], r[COL.CUST], r[COL.MAINT_TYPE], r[COL.LOC]].join(' ').toLowerCase().includes(q);
+  });
+  const cnt = document.getElementById('dashCount');
+  if (cnt) cnt.textContent = rows.length === globalData.length ? `${rows.length} proyek` : `${rows.length} dari ${globalData.length} proyek`;
+
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="table-empty">${globalData.length === 0 ? 'Belum ada data.' : 'Tidak ada proyek yang cocok dengan filter.'}</td></tr>`;
+    return;
   }
-  
-  globalData.forEach((row, i) => {
-    let r = row.fullRow;
-    let cVal = r[COL.PCT_TASK] ? r[COL.PCT_TASK].toString().replace('%', '') : "0";
-    let color = parseFloat(cVal) >= 100 ? '#71B15A' : '#e67e22';
-    
-    let lastUpdateStr = r[0] ? r[0] : "-";
-    let updateByStr = r[1] ? r[1] : "Unknown";
-    
-    let updateHtml = `<span style="font-size:11px; font-weight:bold; color:#3B75B4;">${lastUpdateStr}</span><br><span style="font-size:10px; color:#555;">by ${updateByStr}</span>`;
-    
-    htmlBuffer += `<tr>
-      <td><b>${r[COL.REV] || "-"}</b></td>
-      <td>${r[COL.AC_REG] || "-"}</td>
-      <td>${r[COL.CUST] || "-"}</td>
-      <td>${r[COL.HANGAR] || "-"}</td>
-      <td>${r[COL.MAINT_TYPE] || "-"}</td>
-      <td>${r[COL.LOC] || "-"}</td>
-      <td><span style="color: ${color}; font-weight:bold;">${r[COL.PCT_TASK] || "0%"}</span></td>
-      <td style="text-align:center; line-height:1.2;">${updateHtml}</td>
-      <td style="text-align:center; white-space:nowrap;">
-        ${getActionButtonsHTML(r[COL.REV], r[COL.AC_REG], 'dashboard')}
-      </td>
+  let html = '';
+  rows.forEach(row => {
+    const r = row.fullRow;
+    const pct = parsePct(r[COL.PCT_TASK]);
+    const fill = pct >= 100 ? 'is-done' : (pct < 30 ? 'is-low' : '');
+    const pctLabel = r[COL.PCT_TASK] ? esc(r[COL.PCT_TASK]) : '0%';
+    const hg = String(r[COL.HANGAR] || ''), lc = String(r[COL.LOC] || '');
+    const hangarSub = (hg && !lc.toUpperCase().includes(hg.toUpperCase())) ? `<div class="ac-sub">${esc(hg)}</div>` : '';
+    html += `<tr>
+      <td><span class="rev-pill">${esc(r[COL.REV] || '-')}</span></td>
+      <td><div class="ac-cell">${esc(r[COL.AC_REG] || '-')}</div><div class="ac-sub">${esc(r[COL.AC_TYPE] || '')}</div></td>
+      <td>${esc(r[COL.CUST] || '-')}</td>
+      <td class="nw">${esc(r[COL.MAINT_TYPE] || '-')}</td>
+      <td class="nw">${esc(r[COL.LOC] || '-')}${hangarSub}</td>
+      <td>${remainBadge(r[COL.REMAIN_DAYS])}</td>
+      <td><div class="progress"><div class="progress-track"><div class="progress-fill ${fill}" style="width:${pct}%"></div></div><span class="progress-num">${pctLabel}</span></div></td>
+      <td style="text-align:center;"><div class="upd-cell"><div class="upd-time">${esc(r[0] || '-')}</div><div class="upd-by">oleh ${esc(r[1] || 'Unknown')}</div></div></td>
+      <td style="text-align:center;">${getActionButtonsHTML(r[COL.REV], r[COL.AC_REG], 'dashboard')}</td>
     </tr>`;
   });
-  tbody.innerHTML = htmlBuffer;
+  tbody.innerHTML = html;
 }
 
 function renderMaterialTable() {
@@ -977,7 +1095,7 @@ function renderMaterialTable() {
     let lastUpdate = materialConfigMap[key] ? materialConfigMap[key].lastUpdate : "Not Updated Yet";
     let platform = materialConfigMap[key] ? (materialConfigMap[key].platform || "-") : "-"; 
     
-    let colorText = isOlderThan6Hours(lastUpdate) ? "color:#dc3545;" : "color:#71B15A;";
+    let colorText = isOlderThan6Hours(lastUpdate) ? "color:#b91c1c;" : "color:#15803d;";
     
     let allMatValue = 0;
     let costAvoid = 0;
@@ -991,14 +1109,14 @@ function renderMaterialTable() {
     let costAvoidStr = cachedMaterialData ? fmtUsd(costAvoid) : "Loading...";
 
     let tr = document.createElement("tr");
-    tr.innerHTML = `<td><b>${rev}</b></td><td>${ac}</td><td>${type}</td><td><b>${platform}</b></td>
-    <td style="color:#3B75B4; font-weight:bold;">${allMatStr}</td>
+    tr.innerHTML = `<td><b>${esc(rev)}</b></td><td>${esc(ac)}</td><td>${esc(type)}</td><td><b>${esc(platform)}</b></td>
+    <td style="color:#1d5fa8; font-weight:bold;">${allMatStr}</td>
     <td style="color:#d35400; font-weight:bold;">${costAvoidStr}</td>
-    <td><span style="font-weight:bold; ${colorText}">${lastUpdate}</span></td>
+    <td><span style="font-weight:bold; ${colorText}">${esc(lastUpdate)}</span></td>
     <td style="text-align:center; white-space:nowrap;">
-      <button class="btn-small" style="background:#f39c12; color:white; font-weight:bold;" onclick="viewChartByAc('${rev}', '${ac}')">Chart</button> 
-      <button class="btn-small" style="background:#1abc9c; color:white; font-weight:bold;" onclick="viewMaterialDataByAc('${rev}', '${ac}')">Detail</button> 
-      ${isViewOnly ? '' : `<button class="btn-small" style="background:#3B75B4;" onclick="openMrmModalByAc('${rev}', '${ac}')">Update MRM</button>`}
+      <button class="btn-small" style="background:#b45309; color:white; font-weight:bold;" onclick="viewChartByAc('${jsq(rev)}', '${jsq(ac)}')">Chart</button> 
+      <button class="btn-small" style="background:#1abc9c; color:white; font-weight:bold;" onclick="viewMaterialDataByAc('${jsq(rev)}', '${jsq(ac)}')">Detail</button> 
+      ${isViewOnly ? '' : `<button class="btn-small" style="background:#1d5fa8;" onclick="openMrmModalByAc('${jsq(rev)}', '${jsq(ac)}')">Update MRM</button>`}
     </td>`;
     tbody.appendChild(tr);
   });
@@ -1026,27 +1144,27 @@ function renderTrackingTable() {
     let lastUpdArr = [];
     
     if (lastUpdJc) {
-      let colJc = isOlderThan6Hours(lastUpdJc) ? '#dc3545' : '#71B15A';
-      lastUpdArr.push(`<span style="color:${colJc}">${lastUpdJc} (Jobcard)</span>`);
+      let colJc = isOlderThan6Hours(lastUpdJc) ? '#b91c1c' : '#15803d';
+      lastUpdArr.push(`<span style="color:${colJc}">${esc(lastUpdJc)} (Jobcard)</span>`);
     }
     if (lastUpdMdr) {
-      let colMdr = isOlderThan6Hours(lastUpdMdr) ? '#dc3545' : '#71B15A';
-      lastUpdArr.push(`<span style="color:${colMdr}">${lastUpdMdr} (MDR)</span>`);
+      let colMdr = isOlderThan6Hours(lastUpdMdr) ? '#b91c1c' : '#15803d';
+      lastUpdArr.push(`<span style="color:${colMdr}">${esc(lastUpdMdr)} (MDR)</span>`);
     }
     
-    let lastUpdStr = lastUpdArr.length > 0 ? lastUpdArr.join("<br>") : `<span style="color:#dc3545">Not Updated Yet</span>`;
+    let lastUpdStr = lastUpdArr.length > 0 ? lastUpdArr.join("<br>") : `<span style="color:#b91c1c">Not Updated Yet</span>`;
 
     let statsKey = rev + "_" + ac, st = trackingStats[statsKey];
     let jcPct = st && st.jcTotal > 0 ? ((st.jcClose/st.jcTotal)*100).toFixed(2)+"%" : "0.00%";
     let mdrPct = st && st.mdrTotal > 0 ? ((st.mdrClose/st.mdrTotal)*100).toFixed(2)+"%" : "0.00%";
 
-    htmlBuffer += `<tr><td><b>${rev}</b></td><td>${ac}</td><td>${type}</td><td><b>${platformStr}</b></td>
-    <td><span style="color:#3B75B4; font-weight:bold;">${jcPct} Closed</span></td><td><span style="color:#f39c12; font-weight:bold;">${mdrPct} Closed</span></td>
+    htmlBuffer += `<tr><td><b>${esc(rev)}</b></td><td>${esc(ac)}</td><td>${esc(type)}</td><td><b>${esc(platformStr)}</b></td>
+    <td><span style="color:#1d5fa8; font-weight:bold;">${esc(jcPct)} Closed</span></td><td><span style="color:#b45309; font-weight:bold;">${esc(mdrPct)} Closed</span></td>
     <td><span style="font-size:10px; font-weight:bold; display:block; line-height:1.4;">${lastUpdStr}</span></td>
     <td style="text-align:center; white-space:nowrap;">
-      <button class="btn-small" style="background:#f39c12; color:white; font-weight:bold;" onclick="viewTrackingChartByAc('${rev}', '${ac}')">Chart</button>
-      <button class="btn-small" style="background:#1abc9c; color:white; font-weight:bold;" onclick="viewTrackingDataByAc('${rev}', '${ac}')">Detail</button> 
-      ${isViewOnly ? '' : `<button class="btn-small" style="background:#9b59b6;" onclick="openTrackingModalByAc('${rev}', '${ac}')">Update</button>`}
+      <button class="btn-small" style="background:#b45309; color:white; font-weight:bold;" onclick="viewTrackingChartByAc('${jsq(rev)}', '${jsq(ac)}')">Chart</button>
+      <button class="btn-small" style="background:#1abc9c; color:white; font-weight:bold;" onclick="viewTrackingDataByAc('${jsq(rev)}', '${jsq(ac)}')">Detail</button> 
+      ${isViewOnly ? '' : `<button class="btn-small" style="background:#9b59b6;" onclick="openTrackingModalByAc('${jsq(rev)}', '${jsq(ac)}')">Update</button>`}
     </td></tr>`;
   });
   
@@ -1077,7 +1195,7 @@ function renderDailyDashboardTable() {
     
     let isRed = true;
     if(dm.timestampDate) { let diffHrs = (new Date().getTime() - dm.timestampDate) / (1000 * 60 * 60); if(diffHrs <= 7) isRed = false; }
-    let colText = isRed ? "#dc3545" : "#71B15A";
+    let colText = isRed ? "#b91c1c" : "#15803d";
     
     let capMh = dm.capMh || "0", availMh = dm.availMh || "0", burned = dm.burned || "0", util = dm.util || "0%";
     let upName = dm.updateByName || "-";
@@ -1086,17 +1204,17 @@ function renderDailyDashboardTable() {
     let hasHistory = dailyMenuStatsMap && dailyMenuStatsMap[key];
     let actionButtonHtml = "";
     if (hasHistory) {
-        actionButtonHtml = `<button class="btn-small" style="background:#3498db; color:white;" onclick="openDailyMenuFormByAc('${rev}', '${ac}', 'view')" title="Lihat data terakhir">View Last</button>`;
+        actionButtonHtml = `<button class="btn-small" style="background:#3498db; color:white;" onclick="openDailyMenuFormByAc('${jsq(rev)}', '${jsq(ac)}', 'view')" title="Lihat data terakhir">View Last</button>`;
     } else {
-        actionButtonHtml = isViewOnly ? `<span style="color:#999; font-style:italic;">🔒 No Data</span>` : `<button class="btn-small btn-green" onclick="openDailyMenuFormByAc('${rev}', '${ac}', 'create')">Create</button>`;
+        actionButtonHtml = isViewOnly ? `<span style="color:#999; font-style:italic;"> No Data</span>` : `<button class="btn-small btn-green" onclick="openDailyMenuFormByAc('${jsq(rev)}', '${jsq(ac)}', 'create')">Create</button>`;
     }
 
     htmlBuffer += `<tr>
-    <td><b>${rev}</b></td><td>${ac}</td><td>${type}</td>
-    <td>${sDate ? formatDateDDMMMYYYY(sDate) : "-"}</td><td><b>${dayStr}</b></td><td>${lastShift}</td>
-    <td><span style="font-weight:bold; color:${colText};">${lastUpd}</span></td>
-    <td>${capMh}</td><td>${availMh}</td><td>${burned}</td><td><b>${util}</b></td>
-    <td style="text-align:center; line-height:1.2;"><b>${upName}</b><br><span style="font-size:10px; color:#555;">${upRole}</span></td>
+    <td><b>${esc(rev)}</b></td><td>${esc(ac)}</td><td>${esc(type)}</td>
+    <td>${sDate ? formatDateDDMMMYYYY(sDate) : "-"}</td><td><b>${dayStr}</b></td><td>${esc(lastShift)}</td>
+    <td><span style="font-weight:bold; color:${colText};">${esc(lastUpd)}</span></td>
+    <td>${esc(capMh)}</td><td>${esc(availMh)}</td><td>${esc(burned)}</td><td><b>${esc(util)}</b></td>
+    <td style="text-align:center; line-height:1.2;"><b>${esc(upName)}</b><br><span style="font-size:10px; color:#555;">${esc(upRole)}</span></td>
     <td style="text-align:center;">
         <div style="display:flex; gap:5px; justify-content:center;">
             ${actionButtonHtml}
@@ -1471,7 +1589,7 @@ function saveReport() {
         }
 
 function updateTypeColor(sel) { 
-  sel.style.color = sel.value === 'Hilite' ? '#dc3545' : '#3B75B4';
+  sel.style.color = sel.value === 'Hilite' ? '#b91c1c' : '#1d5fa8';
 }
 function addHlRow(name, isFirst = false) {
   let wrapper = document.getElementById("wrapper_" + name);
@@ -1503,9 +1621,9 @@ function addHlRow(name, isFirst = false) {
       <input type="text" class="desc-input" style="width:50%" list="desc-list" placeholder="Enter highlight" onchange="handleHighlightAutofill(this, 'desc')">
       <input type="text" class="remark-input" style="width:25%" placeholder="Remark (Opt)">
     </div>
-    <select onchange="updateTypeColor(this)" style="color:#3B75B4; font-weight:bold;">
-      <option value="Daily Menu" selected style="color:#3B75B4">Daily Menu</option>
-      <option value="Hilite" style="color:#dc3545">Hilite</option>
+    <select onchange="updateTypeColor(this)" style="color:#1d5fa8; font-weight:bold;">
+      <option value="Daily Menu" selected style="color:#1d5fa8">Daily Menu</option>
+      <option value="Hilite" style="color:#b91c1c">Hilite</option>
     </select>
     ${btnHTML}`;
 
@@ -1621,7 +1739,7 @@ function setHighlightData(name, rawString) {
       ? `<button class="hl-btn" type="button" onclick="addHlRow('${name}')">+</button>` 
       : `<button class="hl-btn remove" type="button" onclick="this.parentElement.remove(); runCalculations();">-</button>`;
       
-    let colHex = typeVal === 'Hilite' ? '#dc3545' : '#3B75B4';
+    let colHex = typeVal === 'Hilite' ? '#b91c1c' : '#1d5fa8';
     let customAreaHTML = name === 'OTHER Highlight' ? `<input type="text" class="custom-area-input" style="width:25%" placeholder="Area Name" value="${escapeHTML(areaVal)}">` : '';
 
     div.innerHTML = `
@@ -1633,8 +1751,8 @@ function setHighlightData(name, rawString) {
         <input type="text" class="remark-input" style="width:25%" placeholder="Remark (Opt)" value="${escapeHTML(remarkVal)}">
       </div>
       <select onchange="updateTypeColor(this)" style="color:${colHex}; font-weight:bold;">
-        <option value="Daily Menu" style="color:#3B75B4" ${typeVal === "Daily Menu" ? "selected" : ""}>Daily Menu</option>
-        <option value="Hilite" style="color:#dc3545" ${typeVal === "Hilite" ? "selected" : ""}>Hilite</option>
+        <option value="Daily Menu" style="color:#1d5fa8" ${typeVal === "Daily Menu" ? "selected" : ""}>Daily Menu</option>
+        <option value="Hilite" style="color:#b91c1c" ${typeVal === "Hilite" ? "selected" : ""}>Hilite</option>
       </select>
       ${btnHTML}
     `;
@@ -1768,7 +1886,7 @@ function processMrmUpdate() {
 
 function sendMrmToBackend(payload) {
   setLoading("btnProcessMrm", "mrmSpin", true);
-  showToast("⏳ Processing & Saving Material Data...");
+  showToast(" Processing & Saving Material Data...");
   
   google.script.run.withSuccessHandler(res => {
       setLoading("btnProcessMrm", "mrmSpin", false);
@@ -1805,7 +1923,7 @@ function sendMrmToBackend(payload) {
           renderMaterialTable();
           closeMrmModal();
           
-          showToast("✅ " + res.msg);
+          showToast(" " + res.msg);
           setTimeout(() => {
               closeAlertModal();
               if (typeof refreshDataLatarBelakang === 'function') refreshDataLatarBelakang('material');
@@ -1816,7 +1934,7 @@ function sendMrmToBackend(payload) {
       }
   }).withFailureHandler(err => {
       setLoading("btnProcessMrm", "mrmSpin", false);
-      showToast("❌ Error koneksi: " + err.message);
+      showToast(" Error koneksi: " + err.message);
   }).processMrmUpdate(payload);
 }
 
@@ -1880,23 +1998,23 @@ function openChartPanel(ac, rev, key) {
         let bgColor = localColorMap[status];
   
         if (!bgColor) {
-            bgColor = ['#3B75B4', '#f39c12', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#e67e22', '#2ecc71', '#95a5a6'][index % 9];
-            if (status.includes("Fulfilled") || status.includes("TBS-5")) bgColor = '#71B15A'; 
+            bgColor = ['#1d5fa8', '#b45309', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#c2410c', '#2ecc71', '#95a5a6'][index % 9];
+            if (status.includes("Fulfilled") || status.includes("TBS-5")) bgColor = '#15803d'; 
             if (status.includes("NO ACTION")) bgColor = '#bdc3c7'; 
         }
         
         let detailsEscaped = JSON.stringify(details).replace(/"/g, '&quot;');
         
-        barHtml += `<div title="${status}: ${count} Parts (${pct}%)" 
+        barHtml += `<div title="${esc(status)}: ${count} Parts (${pct}%)" 
              style="width: ${pct}%; background-color: ${bgColor}; height: 100%; cursor: pointer; border-right: 1px solid rgba(255,255,255,0.3);"
-             onclick="showDrilldownChart('${status}', ${detailsEscaped})">
+             onclick="showDrilldownChart('${jsq(status)}', ${detailsEscaped})">
         </div>`;
         
         legendHtml += `
         <div style="display: inline-flex; align-items: center; margin-right: 15px; margin-bottom: 8px; cursor: pointer;"
-             onclick="showDrilldownChart('${status}', ${detailsEscaped})">
+             onclick="showDrilldownChart('${jsq(status)}', ${detailsEscaped})">
             <span style="display:inline-block; width:12px; height:12px; background-color:${bgColor}; margin-right:6px; border-radius:2px;"></span>
-            <span style="font-size:11px; color:#555;">${status}: <strong>${count}</strong> (${pct}%)</span>
+            <span style="font-size:11px; color:#555;">${esc(status)}: <strong>${count}</strong> (${pct}%)</span>
         </div>`;
       }
     }
@@ -1950,7 +2068,7 @@ function showDrilldownChart(mainStatus, detailsData) {
       label: subStatus, 
       data: [pct], 
       rawCount: [count], 
-      backgroundColor: ['#3B75B4', '#f39c12', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#e67e22', '#2ecc71', '#95a5a6', '#71B15A'][idx % 10], 
+      backgroundColor: ['#1d5fa8', '#b45309', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#c2410c', '#2ecc71', '#95a5a6', '#15803d'][idx % 10], 
       borderWidth: 1 
     });
   });
@@ -2138,7 +2256,7 @@ function processXpreamTracking(file, type, basePayload) {
 
 function sendTrackingToBackend(payload) {
   setLoading("btnProcessTracking", "trkSpin", true); 
-  showToast(`⏳ Saving ${payload.dataType} Data...`);
+  showToast(` Saving ${payload.dataType} Data...`);
   
   google.script.run.withSuccessHandler(res => {
     setLoading("btnProcessTracking", "trkSpin", false); 
@@ -2165,7 +2283,7 @@ function sendTrackingToBackend(payload) {
     }
   }).withFailureHandler(err => {
       setLoading("btnProcessTracking", "trkSpin", false);
-      showToast("❌ Error koneksi: " + err.message);
+      showToast(" Error koneksi: " + err.message);
   }).processTrackingUpdate(payload);
 }
 
@@ -2204,7 +2322,7 @@ function switchTrackingTab(tab) {
 
 function massUpdateGS() {
   if (!isSuperAdmin) {
-    showToast("⚠️ Akses Ditolak: Fitur Sync Massal hanya dapat dijalankan oleh akun dengan Role ADMIN.\n\nSilahkan gunakan Tombol Update - Process Update melalui masing-masing tab dan registrasi pesawat");
+    showToast(" Akses Ditolak: Fitur Sync Massal hanya dapat dijalankan oleh akun dengan Role ADMIN.\n\nSilahkan gunakan Tombol Update - Process Update melalui masing-masing tab dan registrasi pesawat");
     return; 
   }
   document.getElementById('syncModal').style.display = 'flex';
@@ -2221,7 +2339,7 @@ function proceedMassUpdate() {
   // Non-blocking toast: Menampilkan notifikasi tanpa menghentikan layar pengguna
   let notif = document.createElement("div");
   notif.id = "bgSyncNotif";
-  notif.style.cssText = "position:fixed; bottom:20px; right:20px; background:#3B75B4; color:white; padding:15px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.2); z-index:9999; display:flex; align-items:center; gap:10px;";
+  notif.style.cssText = "position:fixed; bottom:20px; right:20px; background:#1d5fa8; color:white; padding:15px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.2); z-index:9999; display:flex; align-items:center; gap:10px;";
   notif.innerHTML = "<div class='spinner' style='display:inline-block; border-top-color:#fff;'></div><div><b style='font-size:13px;'>Sync in Background</b><br><span style='font-size:11px;'>Anda bisa melanjutkan pekerjaan/aktivitas lain...</span></div>";
   document.body.appendChild(notif);
   
@@ -2271,7 +2389,7 @@ function buildShowTrackingHeaders(typeId) {
     th.style.verticalAlign = "top"; th.style.whiteSpace = "nowrap"; th.style.padding = "10px 8px"; 
     
     let titleDiv = document.createElement("div");
-    titleDiv.innerHTML = `${h} <span id="sort_${typeId}_${idx}" style="font-size:10px; color:#f39c12; margin-left:3px;"></span>`;
+    titleDiv.innerHTML = `${h} <span id="sort_${typeId}_${idx}" style="font-size:10px; color:#b45309; margin-left:3px;"></span>`;
     titleDiv.style.cursor = "pointer"; titleDiv.style.marginBottom = "8px"; 
     titleDiv.onclick = () => sortShowTracking(typeId, idx);
     
@@ -2337,7 +2455,7 @@ function renderShowTrackingBody(typeId) {
   let pagEl = document.getElementById(typeId === "TrkJc" ? "trkJcPagination" : "trkMdrPagination");
   
   if(data.length === 0) {
-    body.innerHTML = `<tr><td colspan="${state.headers.length}" style="text-align:center;">🔍 Data tidak ditemukan / Kosong</td></tr>`;
+    body.innerHTML = `<tr><td colspan="${state.headers.length}" style="text-align:center;"> Data tidak ditemukan / Kosong</td></tr>`;
     pagEl.style.display = "none";
     return;
   }
@@ -2367,10 +2485,10 @@ function renderShowTrackingBody(typeId) {
     pageData[i].forEach((col, idx) => { 
       let styleStr = "word-wrap: break-word; overflow-wrap: break-word; white-space: normal;";
       if((typeId==="TrkJc" && idx===14) || (typeId==="TrkMdr" && idx===12)) { 
-         let fontColor = (String(col).toUpperCase()==="CLOSED") ? "#71B15A" : "#3B75B4"; 
+         let fontColor = (String(col).toUpperCase()==="CLOSED") ? "#15803d" : "#1d5fa8"; 
          styleStr += ` font-weight: bold; color: ${fontColor};`;
       }
-      htmlString += `<td style="${styleStr}">${col}</td>`; 
+      htmlString += `<td style="${styleStr}">${esc(col)}</td>`; 
     });
     htmlString += `</tr>`;
   }
@@ -2465,7 +2583,7 @@ function saveDefineStatus() {
 function updateFileName(input, labelId) { 
     let label = document.getElementById(labelId);
     if(input.files && input.files[0]) { 
-        label.innerText = "Selected: " + input.files[0].name; label.style.color = "#71B15A"; 
+        label.innerText = "Selected: " + input.files[0].name; label.style.color = "#15803d"; 
     } else { 
         label.innerText = "Upload Excel"; label.style.color = ""; 
     } 
@@ -2480,8 +2598,8 @@ function loadLogData() {
     google.script.run.withSuccessHandler(res => { 
         if(res.status) { 
             tbody.innerHTML = ""; 
-            res.data.forEach(r => tbody.innerHTML += `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><b>${r[3]}</b></td><td>${r[4]}</td></tr>`); 
-        } else tbody.innerHTML = `<tr><td colspan='5'>❌ ${res.msg}</td></tr>`; 
+            res.data.forEach(r => tbody.innerHTML += `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><b>${esc(r[3])}</b></td><td>${esc(r[4])}</td></tr>`); 
+        } else tbody.innerHTML = `<tr><td colspan='5'>Gagal: ${esc(res.msg)}</td></tr>`; 
     }).getRecentLogs();
 }
 
@@ -2492,11 +2610,11 @@ function loadAdminData() {
   let searchBox = document.getElementById("adminSearchInput");
   
   if(searchBox) searchBox.value = ""; 
-  tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;'>⏳ Mengambil data dari database, mohon tunggu...</td></tr>";
+  tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;'> Mengambil data dari database, mohon tunggu...</td></tr>";
   google.script.run.withSuccessHandler(res => { 
     if(res.status) { 
       adminUserList = res.data; 
-      tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'>✅ Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian di atas.</td></tr>";
+      tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'> Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian di atas.</td></tr>";
     } else {
       tbody.innerHTML = `<tr><td colspan='5' style='text-align:center; color:red;'>Gagal memuat data: ${res.msg}</td></tr>`;
     }
@@ -2507,7 +2625,7 @@ function searchAdminUsers() {
   let keyword = document.getElementById("adminSearchInput").value.toLowerCase().trim();
   let tbody = document.getElementById("adminTableBody");
   if(keyword === "") {
-     tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'>Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian 👆</td></tr>";
+     tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'>Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian </td></tr>";
      return;
   }
 
@@ -2526,17 +2644,17 @@ function searchAdminUsers() {
     else if(u.isViewOnly) currentStatus = "VIEW";
     
     let statusText = "";
-    if(currentStatus === "ADMIN") statusText = "<span style='color:#71B15A; font-weight:bold;'>Admin</span>";
+    if(currentStatus === "ADMIN") statusText = "<span style='color:#15803d; font-weight:bold;'>Admin</span>";
     else if(currentStatus === "EDIT_ALL") statusText = "<span style='color:#9b59b6; font-weight:bold;'>Edit (All Hangar)</span>";
-    else if(currentStatus === "EDIT") statusText = "<span style='color:#3B75B4; font-weight:bold;'>Edit User</span>";
-    else statusText = "<span style='color:#f39c12; font-weight:bold;'>View Only</span>";
+    else if(currentStatus === "EDIT") statusText = "<span style='color:#1d5fa8; font-weight:bold;'>Edit User</span>";
+    else statusText = "<span style='color:#b45309; font-weight:bold;'>View Only</span>";
     
     let selectHtml = "";
     if(isMaster) {
        selectHtml = `<span style="color:#999; font-style:italic; font-size:11px;">Master Admin</span>`;
     } else {
        selectHtml = `
-        <select onchange="changeAccess('${u.empid}', this.value)" style="padding:4px; border-radius:4px; font-size:11px; cursor:pointer; width:100%; max-width:120px;">
+        <select onchange="changeAccess('${jsq(u.empid)}', this.value)" style="padding:4px; border-radius:4px; font-size:11px; cursor:pointer; width:100%; max-width:120px;">
           <option value="ADMIN" ${currentStatus==='ADMIN'?'selected':''}>Make Admin</option>
           <option value="EDIT_ALL" ${currentStatus==='EDIT_ALL'?'selected':''}>Make Edit (All Hangar)</option>
           <option value="EDIT" ${currentStatus==='EDIT'?'selected':''}>Make Edit User</option>
@@ -2546,9 +2664,9 @@ function searchAdminUsers() {
     }
 
     rowsHtml += `<tr>
-      <td>${u.empid}</td>
-      <td>${u.name}</td>
-      <td>${u.role}</td>
+      <td>${esc(u.empid)}</td>
+      <td>${esc(u.name)}</td>
+      <td>${esc(u.role)}</td>
       <td>${statusText}</td>
       <td style="text-align:center;">${selectHtml}</td>
     </tr>`;
@@ -2558,7 +2676,7 @@ function searchAdminUsers() {
 }
 
 function changeAccess(id, level) {
-  showToast("⏳ Memproses update hak akses...");
+  showToast(" Memproses update hak akses...");
   google.script.run.withSuccessHandler(res => { 
     showToast(res.msg); 
     if(res.status) loadAdminData(); 
@@ -2570,12 +2688,12 @@ function filterAdminTable() {
     let keyword = document.getElementById("adminSearchInput").value.toLowerCase().trim();
     let tbody = document.getElementById("adminTableBody");
     if(keyword === "") {
-       tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'>✅ Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian di atas.</td></tr>";
+       tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'> Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian di atas.</td></tr>";
        return;
     }
 
     if (!adminUserList || adminUserList.length === 0) {
-       tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#f39c12;'>⏳ Sedang menyiapkan data, ketik ulang sebentar lagi...</td></tr>";
+       tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#b45309;'> Sedang menyiapkan data, ketik ulang sebentar lagi...</td></tr>";
        return;
     }
 
@@ -2600,17 +2718,17 @@ function filterAdminTable() {
       else if(u.isViewOnly) currentStatus = "VIEW";
       
       let statusText = "";
-      if(currentStatus === "ADMIN") statusText = "<span style='color:#71B15A; font-weight:bold;'>Admin</span>";
+      if(currentStatus === "ADMIN") statusText = "<span style='color:#15803d; font-weight:bold;'>Admin</span>";
       else if(currentStatus === "EDIT_ALL") statusText = "<span style='color:#9b59b6; font-weight:bold;'>Edit (All Hangar)</span>";
-      else if(currentStatus === "EDIT") statusText = "<span style='color:#3B75B4; font-weight:bold;'>Edit User</span>";
-      else statusText = "<span style='color:#f39c12; font-weight:bold;'>View Only</span>";
+      else if(currentStatus === "EDIT") statusText = "<span style='color:#1d5fa8; font-weight:bold;'>Edit User</span>";
+      else statusText = "<span style='color:#b45309; font-weight:bold;'>View Only</span>";
       
       let selectHtml = "";
       if(isMaster) {
          selectHtml = `<span style="color:#999; font-style:italic; font-size:11px;">Master Admin</span>`;
       } else {
          selectHtml = `
-          <select onchange="changeAccess('${u.empid}', this.value)" style="padding:4px; border-radius:4px; font-size:11px; cursor:pointer; width:100%; max-width:120px;">
+          <select onchange="changeAccess('${jsq(u.empid)}', this.value)" style="padding:4px; border-radius:4px; font-size:11px; cursor:pointer; width:100%; max-width:120px;">
             <option value="ADMIN" ${currentStatus==='ADMIN'?'selected':''}>Make Admin</option>
             <option value="EDIT_ALL" ${currentStatus==='EDIT_ALL'?'selected':''}>Make Edit (All Hangar)</option>
             <option value="EDIT" ${currentStatus==='EDIT'?'selected':''}>Make Edit User</option>
@@ -2635,20 +2753,48 @@ function filterAdminTable() {
   }
 }
 
-function showToast(msg) { 
-    let modal = document.getElementById("generalAlertModal"), title = document.getElementById("alertTitle"), text = document.getElementById("alertMessage"), btn = document.getElementById("alertBtn"); 
-    text.innerText = msg;
-    btn.style.display = "block"; let lMsg = msg.toLowerCase();
-    if(lMsg.includes("error") || lMsg.includes("incorrect") || lMsg.includes("please") || lMsg.includes("gagal") || lMsg.includes("wajib")) { 
-        title.innerHTML = "⚠️ Warning"; title.style.color = "#dc3545"; btn.style.background = "#dc3545";
-    } else if (lMsg.includes("...")) { 
-        title.innerHTML = "⏳ Processing"; title.style.color = "#f39c12"; btn.style.display = "none";
-    } else { 
-        title.innerHTML = "✅ Success"; title.style.color = "#71B15A"; btn.style.background = "#71B15A"; 
-    } 
-    modal.style.display = "flex";
+/* ---------- Notifikasi (toast) non-blokir ---------- */
+const TOAST_LIFE = { ok: 4000, warn: 7000, err: 9000, busy: 0 };
+
+function toastKind(msg) {
+  const m = String(msg == null ? '' : msg).trim().toLowerCase();
+  if (/(\.\.\.|\u2026)$/.test(m) || m.includes('mohon tunggu') || m.startsWith('sedang')) return 'busy';
+  if (/(error|incorrect|please|gagal|wajib|salah|tidak|ditolak|invalid|terputus|not match|must|expired|berakhir|terkunci|locked|too many|terlalu|sibuk|belum diisi)/.test(m)) return 'err';
+  return 'ok';
 }
-function closeAlertModal() { document.getElementById("generalAlertModal").style.display = "none"; }
+
+function removeToast(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
+
+function showToast(msg, type) {
+  const root = document.getElementById('toastRoot');
+  if (!root) return;
+  const kind = type || toastKind(msg);
+  const text = String(msg == null ? '' : msg).trim();
+  if (!text) return;
+
+  // Pesan akhir menggantikan pesan "sedang memproses" yang masih tampil.
+  if (kind !== 'busy') root.querySelectorAll('.toast-busy').forEach(removeToast);
+  // Pesan identik yang masih tampil tidak diulang.
+  for (const t of root.children) if (t.dataset.msg === text) return;
+  while (root.children.length >= 4) removeToast(root.firstChild);
+
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + kind;
+  el.dataset.msg = text;
+  el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+  if (kind === 'busy') { const sp = document.createElement('span'); sp.className = 'spin'; el.appendChild(sp); }
+  const body = document.createElement('div'); body.className = 'toast-body'; body.textContent = text; el.appendChild(body);
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'toast-x'; x.setAttribute('aria-label', 'Tutup'); x.textContent = '\u00d7';
+  x.onclick = () => removeToast(el); el.appendChild(x);
+  root.appendChild(el);
+  if (TOAST_LIFE[kind] > 0) setTimeout(() => removeToast(el), TOAST_LIFE[kind]);
+}
+
+// Nama lama dipertahankan: dipanggil di banyak tempat setelah proses selesai.
+function closeAlertModal() {
+  const root = document.getElementById('toastRoot');
+  if (root) root.querySelectorAll('.toast-busy').forEach(removeToast);
+}
 function cancelInput() { document.getElementById('customModal').style.display = 'flex'; }
 function closeModal() { document.getElementById('customModal').style.display = 'none'; }
 function confirmCancel() {
@@ -2795,8 +2941,8 @@ function openDailyMenuForm(index, mode = 'create') {
       todayDmDay = 1;
   }
 
-  showToast("⏳ Sedang memuat Mesin Waktu & Histori Data...");
-  document.getElementById("dm_job_container").innerHTML = "<tr><td colspan='11' style='text-align:center; padding:20px;'>⏳ Fetching Timeline Data...</td></tr>";
+  showToast(" Sedang memuat Mesin Waktu & Histori Data...");
+  document.getElementById("dm_job_container").innerHTML = "<tr><td colspan='11' style='text-align:center; padding:20px;'> Fetching Timeline Data...</td></tr>";
   currentJobOrders = { jc: [], mdr: [] };
 
   google.script.run
@@ -2888,7 +3034,7 @@ function handleDmDropdownChange(isCopying = false, triggerSource = 'day') {
     if(foundData) {
         populateDmForm(foundData);
         if(selectedDay !== todayDmDay && triggerSource === 'manager') {
-             showToast(`✅ Arsip Dimuat: Day ${selectedDay} - ${selectedShift} - ${selectedManager}`);
+             showToast(` Arsip Dimuat: Day ${selectedDay} - ${selectedShift} - ${selectedManager}`);
              setTimeout(closeAlertModal, 1500);
         }
     } else {
@@ -2913,7 +3059,7 @@ function copyDmToToday() {
     shiftEl.value = copiedShift;
     
     handleDmDropdownChange(true, 'day');
-    showToast(`✅ Data disalin ke TODAY (${copiedShift}). Silakan edit & Save.`);
+    showToast(` Data disalin ke TODAY (${copiedShift}). Silakan edit & Save.`);
 }
 
 function populateDmForm(data) {
@@ -3009,7 +3155,7 @@ function disableEditModeDm() {
         else { btnToggle.style.display = 'inline-block'; }
         btnToggle.innerHTML = 'Edit';
         btnToggle.setAttribute('onclick', 'enableEditModeDm()');
-        btnToggle.style.background = '#f39c12';
+        btnToggle.style.background = '#b45309';
     }
     
     let copyBtn = document.getElementById('btnCopyToday');
@@ -3095,11 +3241,11 @@ function executeDeleteDm() {
             }
         })
         .withFailureHandler(err => {
-            showToast("⚠️ Backend Error: " + err.message);
+            showToast(" Backend Error: " + err.message);
         })
         .deleteDailyMenuRecord(rev, ac, currentEmpid, currentUser);
     } catch(e) {
-        showToast("⚠️ Gagal: Versi web belum terupdate.");
+        showToast(" Gagal: Versi web belum terupdate.");
     }
 }
 
@@ -3117,7 +3263,7 @@ function b64ToBlob(b64Data, contentType='') {
 }
 
 function exportDailyMenuPdf() {
-  showToast("⏳ Sedang memproses Server-Side PDF. Mohon tunggu 5-10 detik...");
+  showToast(" Sedang memproses Server-Side PDF. Mohon tunggu 5-10 detik...");
   let rev = document.getElementById("dm_rev").value;
   let ac = document.getElementById("dm_ac").value;
   let dashData = globalData.find(r => r.fullRow[10] == rev && r.fullRow[3] == ac);
@@ -3210,7 +3356,7 @@ function exportDailyMenuPdf() {
             a.style.display = "none"; a.href = url; a.download = res.filename;
             document.body.appendChild(a); a.click(); window.URL.revokeObjectURL(url);
             
-            showToast("✅ Sukses! Data tersimpan & PDF GMF Q-460 R1 diunduh.");
+            showToast(" Sukses! Data tersimpan & PDF GMF Q-460 R1 diunduh.");
             
             setTimeout(() => {
                  closeAlertModal();
@@ -3221,12 +3367,12 @@ function exportDailyMenuPdf() {
             }, 2500);
 
         } else {
-            showToast("⚠️ Data tersimpan, tapi Gagal membuat PDF: " + res.msg);
+            showToast(" Data tersimpan, tapi Gagal membuat PDF: " + res.msg);
         }
     })
     .withFailureHandler(err => { 
         setLoading("btnSaveDm", "saveDmSpin", false);
-        showToast("⚠️ Data tersimpan, tapi Error PDF: " + err.message); 
+        showToast(" Data tersimpan, tapi Error PDF: " + err.message); 
     })
     .generateDailyMenuPDF_GS(payload);
 }
@@ -3238,7 +3384,7 @@ function addAvailRow(isFirst = false) {
   
   let btnHtml = isFirst 
     ? '<button class="btn-small btn-green" type="button" onclick="addAvailRow(false)" style="padding:4px 8px; margin:0; width:30px;">+</button>' 
-    : '<button class="btn-small" type="button" onclick="this.parentElement.remove(); calcDailyMenu();" style="background:#dc3545; padding:4px 8px; margin:0; width:30px; color:white;">-</button>';
+    : '<button class="btn-small" type="button" onclick="this.parentElement.remove(); calcDailyMenu();" style="background:#b91c1c; padding:4px 8px; margin:0; width:30px; color:white;">-</button>';
   
   div.innerHTML = `
       <input type="number" class="avail-qty" value="1" oninput="calcDailyMenu()">
@@ -3279,7 +3425,7 @@ function addJobRow(isFirst = false) {
   let tr = document.createElement("tr");
   let btnHtml = isFirst 
     ? '' 
-    : '<button class="btn-small" style="background:#dc3545; padding:4px 0; margin:0; width:30px; color:white; font-size:16px; font-weight:bold;" type="button" onclick="this.closest(\'tr\').remove(); calcDailyMenu();">-</button>';
+    : '<button class="btn-small" style="background:#b91c1c; padding:4px 0; margin:0; width:30px; color:white; font-size:16px; font-weight:bold;" type="button" onclick="this.closest(\'tr\').remove(); calcDailyMenu();">-</button>';
   
   let defaultStatuses = ["OPEN", "PROGRESS", "PENDING", "CLOSED"];
   let combinedStatuses = [];
@@ -3395,7 +3541,7 @@ function calcDailyMenu() {
   let err = document.getElementById('dm_avail_error');
   if(totalAvailQty !== cap) { 
       err.style.display = "block";
-      err.innerText = `⚠️ Total Capacity (${cap}) is not equal to Total Availability Breakdown (${totalAvailQty}).`;
+      err.innerText = ` Total Capacity (${cap}) is not equal to Total Availability Breakdown (${totalAvailQty}).`;
   } else { 
       err.style.display = "none";
   }
@@ -3455,8 +3601,8 @@ function jobOrderChange(sel) {
 }
 
 function saveDailyMenu() {
-  if(!document.getElementById('dm_manager').value) return showToast("⚠️ Anda wajib memilih Nama Manager terlebih dahulu!");
-  if(document.getElementById('dm_avail_error').style.display === "block") return showToast("⚠️ Perbaiki Data Availability Terlebih Dahulu");
+  if(!document.getElementById('dm_manager').value) return showToast(" Anda wajib memilih Nama Manager terlebih dahulu!");
+  if(document.getElementById('dm_avail_error').style.display === "block") return showToast(" Perbaiki Data Availability Terlebih Dahulu");
   setLoading("btnSaveDm", "saveDmSpin", true);
   
   let availRows = document.querySelectorAll('#dm_avail_container .avail-row'), availData = [];
@@ -3516,14 +3662,14 @@ let trkMdrStatusChartInst = null, trkMdrAreaChartInst = null;
 function viewTrackingChart(index) {
   let row = globalData[index].fullRow;
   let rev = row[10] || "", ac = row[3] || "";
-  showToast("⏳ Memuat data Tracking untuk Chart, harap tunggu...");
+  showToast(" Memuat data Tracking untuk Chart, harap tunggu...");
 
   google.script.run.withSuccessHandler(res => {
     closeAlertModal();
     if(res.status) { 
         openTrackingChartPanel(ac, rev, res.jc, res.mdr, res.colorMap); 
     } else {
-        showToast("⚠️ Gagal memuat data Chart: " + res.msg);
+        showToast(" Gagal memuat data Chart: " + res.msg);
     }
   }).getTrackingDetails(rev, ac);
 }
@@ -3579,13 +3725,13 @@ function renderFlatStackedChart(canvasId, chartInstance, dataCounts, colorMap) {
   labels.forEach(k => total += dataCounts[k]);
   if(total === 0) {
       return new Chart(ctx, {
-          type: 'bar', data: { labels: [''], datasets: [{label: '✅ All Cleared / No Outstanding', data: [100], backgroundColor: '#e0e0e0'}] },
+          type: 'bar', data: { labels: [''], datasets: [{label: ' All Cleared / No Outstanding', data: [100], backgroundColor: '#e0e0e0'}] },
           options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { display: false }, y: { display: false } }, plugins: { tooltip: {enabled: false}, legend: {display:false} } }
       });
   }
 
   let datasets = [];
-  const defaultColors = ['#3B75B4', '#f39c12', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#e67e22', '#2ecc71', '#95a5a6', '#8e44ad', '#d35400', '#27ae60'];
+  const defaultColors = ['#1d5fa8', '#b45309', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#c2410c', '#2ecc71', '#95a5a6', '#8e44ad', '#d35400', '#27ae60'];
   labels.sort((a,b) => dataCounts[b] - dataCounts[a]);
 
   labels.forEach((lbl, idx) => {
@@ -3670,7 +3816,7 @@ function viewMaterialData(index) {
   document.getElementById("mrmPagination").style.display = "none";
   document.getElementById("showMaterialModal").style.display = "flex";
   
-  showToast("⏳ Memuat Detail Material, mohon tunggu...");
+  showToast(" Memuat Detail Material, mohon tunggu...");
   google.script.run.withSuccessHandler(res => {
     closeAlertModal();
     if(res.status) { 
@@ -3698,7 +3844,7 @@ function renderShowMaterialTable(data, colorMap) {
     th.style.verticalAlign = "top"; th.style.whiteSpace = "nowrap"; th.style.padding = "10px 8px"; 
     
     let titleDiv = document.createElement("div");
-    titleDiv.innerHTML = `${h} <span id="sort_mrm_${idx}" style="font-size:10px; color:#f39c12; margin-left:3px;"></span>`;
+    titleDiv.innerHTML = `${h} <span id="sort_mrm_${idx}" style="font-size:10px; color:#b45309; margin-left:3px;"></span>`;
     titleDiv.style.cursor = "pointer"; titleDiv.style.marginBottom = "8px"; 
     titleDiv.onclick = () => sortShowMaterial(idx);
     
@@ -3755,7 +3901,7 @@ function renderShowMaterialBody() {
   let pagEl = document.getElementById("mrmPagination");
   
   if(data.length === 0) { 
-      body.innerHTML = `<tr><td colspan="${state.headers.length}" style="text-align:center;">🔍 Data tidak ditemukan / Kosong</td></tr>`;
+      body.innerHTML = `<tr><td colspan="${state.headers.length}" style="text-align:center;"> Data tidak ditemukan / Kosong</td></tr>`;
       pagEl.style.display = "none";
       return;
   }
@@ -3781,7 +3927,7 @@ function renderShowMaterialBody() {
         }
     }
     htmlString += `<tr style="${rowColor}">`;
-    pageData[i].forEach(col => { htmlString += `<td style="word-wrap: break-word; overflow-wrap: break-word; white-space: normal;">${col}</td>`; });
+    pageData[i].forEach(col => { htmlString += `<td style="word-wrap: break-word; overflow-wrap: break-word; white-space: normal;">${esc(col)}</td>`; });
     htmlString += `</tr>`;
   }
   body.innerHTML = htmlString;
@@ -3934,12 +4080,12 @@ function repDataTypeChanged() {
 
   let [rev, acReg] = projVal.split("|");
   document.getElementById("repControls").style.display = "block";
-  document.getElementById("bodyReporting").innerHTML = `<tr><td colspan="20" style="text-align:center;">⏳ Menarik data ${dataType} dari database...</td></tr>`;
+  document.getElementById("bodyReporting").innerHTML = `<tr><td colspan="20" style="text-align:center;"> Menarik data ${dataType} dari database...</td></tr>`;
   document.getElementById("repFilterContainer").innerHTML = "";
   document.getElementById("headReporting").innerHTML = "";
   
   dtSel.disabled = true;
-  if(typeof showToast === 'function') showToast(`⏳ Mengambil data ${dataType}...`);
+  if(typeof showToast === 'function') showToast(` Mengambil data ${dataType}...`);
 
   google.script.run.withSuccessHandler(res => {
     if(typeof closeAlertModal === 'function') closeAlertModal();
@@ -3962,7 +4108,7 @@ function repDataTypeChanged() {
       buildRepHighlightOptions();
       repApplyFilters(); 
     } else {
-      if(typeof showToast === 'function') showToast("⚠️ Gagal memuat data: " + res.msg);
+      if(typeof showToast === 'function') showToast(" Gagal memuat data: " + res.msg);
     }
   }).getReportingRawData(rev, acReg, dataType);
 }
@@ -4069,7 +4215,7 @@ function repClearAllFilters() {
   
   buildRepFilters();
   repApplyFilters();
-  if(typeof showToast === 'function') showToast("✅ Semua filter telah dibersihkan!");
+  if(typeof showToast === 'function') showToast(" Semua filter telah dibersihkan!");
 }
 
 function buildRepHighlightOptions() {
@@ -4152,8 +4298,8 @@ function repRenderTable() {
     th.style.cursor = "pointer";
     th.onclick = () => repSortTable(idx);
     let sortIcon = "";
-    if(repState.sortCol === idx) sortIcon = repState.sortAsc ? " <span style='color:#f39c12'>▲</span>" : " <span style='color:#f39c12'>▼</span>";
-    th.innerHTML = `${h}${sortIcon}`;
+    if(repState.sortCol === idx) sortIcon = repState.sortAsc ? " <span style='color:#b45309'>▲</span>" : " <span style='color:#b45309'>▼</span>";
+    th.innerHTML = `${esc(h)}${sortIcon}`;
     trHead.appendChild(th);
   });
   
@@ -4161,7 +4307,7 @@ function repRenderTable() {
   thead.appendChild(trHead);
 
   if(repState.filteredData.length === 0) {
-     tbody.innerHTML = `<tr><td colspan="${repState.rawHeaders.length}" style="text-align:center; padding:20px;">🔍 Data tidak ditemukan (Cek Filter)</td></tr>`;
+     tbody.innerHTML = `<tr><td colspan="${repState.rawHeaders.length}" style="text-align:center; padding:20px;"> Data tidak ditemukan (Cek Filter)</td></tr>`;
      paginationEl.style.display = "none";
      return;
   }
@@ -4229,7 +4375,7 @@ function repNextPage() {
 function exportReportingData(exportFormat) {
   let titleInput = document.getElementById('repTitle').value.trim();
   if (!titleInput) {
-    if(typeof showToast === 'function') showToast("⚠️ Judul Report wajib diisi sebelum Export!");
+    if(typeof showToast === 'function') showToast(" Judul Report wajib diisi sebelum Export!");
     return; 
   }
 
@@ -4251,14 +4397,14 @@ function exportReportingData(exportFormat) {
   let filename = `${dataType.toUpperCase()} - ${finalTitle} - ${dateStr}${ext}`;
   
   if (repState.filteredData.length === 0) {
-    if(typeof showToast === 'function') showToast("⚠️ Tidak ada data untuk di-export!");
+    if(typeof showToast === 'function') showToast(" Tidak ada data untuk di-export!");
     return;
   }
 
   let spinId = exportFormat === 'EXCEL' ? 'spinExcel' : 'spinPdf';
   document.getElementById(spinId).style.display = 'inline-block';
   
-  if(typeof showToast === 'function') showToast(`⏳ Memproses ${exportFormat} Server-Side. Mohon tunggu 5-15 detik...`);
+  if(typeof showToast === 'function') showToast(` Memproses ${exportFormat} Server-Side. Mohon tunggu 5-15 detik...`);
   
   let hlColIdx = document.getElementById("repHighlight").value;
   let hlSelect = document.getElementById("repHighlight");
@@ -4335,15 +4481,15 @@ function exportReportingData(exportFormat) {
         a.click();
         window.URL.revokeObjectURL(url);
         
-        if(typeof showToast === 'function') showToast(`✅ Sukses! File ${exportFormat} berhasil diunduh.`);
+        if(typeof showToast === 'function') showToast(` Sukses! File ${exportFormat} berhasil diunduh.`);
         if(typeof closeAlertModal === 'function') closeAlertModal();
       } else {
-        if(typeof showToast === 'function') showToast(`⚠️ Gagal membuat ${exportFormat}: ` + res.msg);
+        if(typeof showToast === 'function') showToast(` Gagal membuat ${exportFormat}: ` + res.msg);
       }
     })
     .withFailureHandler(err => {
       document.getElementById(spinId).style.display = 'none';
-      if(typeof showToast === 'function') showToast("⚠️ Backend Error: " + err.message);
+      if(typeof showToast === 'function') showToast(" Backend Error: " + err.message);
     })
     .generateReportingExport_GS(payload);
 }
@@ -4423,25 +4569,25 @@ function renderGanttTable() {
       
       let btnHtml = "";
       if (isViewOnly) {
-          btnHtml = `<span style="color:#999; font-style:italic;">🔒 Read Only</span>`;
+          btnHtml = `<span style="color:#999; font-style:italic;"> Read Only</span>`;
           if (revCountNum > 0) {
-              btnHtml += ` <button class="btn-small" style="background:#8e44ad; color:white; font-weight:bold; margin-left:5px;" onclick="showGanttPdfModal('${rev}', '${ac}', ${revCountNum})" title="Lihat Daftar PDF Histori">📄 PDF</button>`;
+              btnHtml += ` <button class="btn-small" style="background:#8e44ad; color:white; font-weight:bold; margin-left:5px;" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Lihat Daftar PDF Histori"> PDF</button>`;
           }
       } else {
           if(revCountNum > 0) {
-              btnHtml = `<button class="btn-small" style="background:#3B75B4; color:white; font-weight:bold;" onclick="openGanttFormByAc('${rev}', '${ac}')">Edit</button>`;
+              btnHtml = `<button class="btn-small" style="background:#1d5fa8; color:white; font-weight:bold;" onclick="openGanttFormByAc('${jsq(rev)}', '${jsq(ac)}')">Edit</button>`;
               // TOMBOL PDF SEKARANG MEMBUKA MODAL HISTORI
-              btnHtml += `<button class="btn-small" style="background:#8e44ad; color:white; font-weight:bold; margin-left:5px;" onclick="showGanttPdfModal('${rev}', '${ac}', ${revCountNum})" title="Lihat Daftar PDF Histori">📄 PDF</button>`;
+              btnHtml += `<button class="btn-small" style="background:#8e44ad; color:white; font-weight:bold; margin-left:5px;" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Lihat Daftar PDF Histori"> PDF</button>`;
           } else {
-              btnHtml = `<button class="btn-small btn-green" style="font-weight:bold;" onclick="openGanttFormByAc('${rev}', '${ac}')">Create</button>`;
+              btnHtml = `<button class="btn-small btn-green" style="font-weight:bold;" onclick="openGanttFormByAc('${jsq(rev)}', '${jsq(ac)}')">Create</button>`;
           }
       }
 
       let tr = document.createElement("tr");
       tr.innerHTML = `
-        <td><b>${rev}</b></td><td>${ac}</td><td>${type}</td><td>${cust}</td>
-        <td style="text-align:center;"><b><span style="color:#8c5703;">${revCountDisplay}</span></b></td>
-        <td><span style="font-size:11px;">${lastEditedBy}</span></td>
+        <td><b>${esc(rev)}</b></td><td>${esc(ac)}</td><td>${esc(type)}</td><td>${esc(cust)}</td>
+        <td style="text-align:center;"><b><span style="color:#8c5703;">${esc(revCountDisplay)}</span></b></td>
+        <td><span style="font-size:11px;">${esc(lastEditedBy)}</span></td>
         <td style="text-align:center; white-space:nowrap;">${btnHtml}</td>
       `;
       tbody.appendChild(tr);
@@ -4460,8 +4606,8 @@ function showGanttPdfModal(rev, ac, maxRev) {
         div.innerHTML = `
             <div class="modal-box" style="width: 400px; max-width: 95%;">
                 <div class="header-bar">
-                    <h3 style="margin:0; color:#8e44ad;">📄 Download Gantt PDF</h3>
-                    <button class="btn-small" style="background:#dc3545;" onclick="document.getElementById('ganttPdfListModal').style.display='none'">✖</button>
+                    <h3 style="margin:0; color:#8e44ad;"> Download Gantt PDF</h3>
+                    <button class="btn-small" style="background:#b91c1c;" onclick="document.getElementById('ganttPdfListModal').style.display='none'">×</button>
                 </div>
                 <p style="font-size:12px; color:#555; margin-bottom: 15px;">Pilih versi revisi Gantt Chart yang ingin Anda unduh:</p>
                 <div id="ganttPdfListContainer" style="max-height:300px; overflow-y:auto; border:1px solid #ccc; border-radius:6px; background:#f9f9f9; padding:10px;"></div>
@@ -4477,7 +4623,7 @@ function showGanttPdfModal(rev, ac, maxRev) {
         html += `
         <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid #ddd; background:#fff; margin-bottom:5px; border-radius:4px;">
             <span style="font-weight:bold; color:#2c3e50;">${i} x Revision</span>
-            <button class="btn-small" style="background:#8e44ad; color:white; margin:0;" onclick="exportGanttPdfVersion('${rev}', '${ac}', ${i})">📥 Download</button>
+            <button class="btn-small" style="background:#8e44ad; color:white; margin:0;" onclick="exportGanttPdfVersion('${jsq(rev)}', '${jsq(ac)}', ${i})"> Download</button>
         </div>`;
     }
     listContainer.innerHTML = html;
@@ -4487,7 +4633,7 @@ function showGanttPdfModal(rev, ac, maxRev) {
 // FUNGSI BARU: Eksekusi Download Versi Spesifik
 function exportGanttPdfVersion(rev, ac, targetRev) {
     document.getElementById("ganttPdfListModal").style.display = "none";
-    showToast(`⏳ Memproses Export PDF Revisi ${targetRev} dari server... Mohon tunggu 10-15 detik.`);
+    showToast(` Memproses Export PDF Revisi ${targetRev} dari server... Mohon tunggu 10-15 detik.`);
 
     // Kita panggil GS khusus yang akan mencari row di history berdasarkan targetRev
     google.script.run
@@ -4503,14 +4649,14 @@ function exportGanttPdfVersion(rev, ac, targetRev) {
             a.click();
             window.URL.revokeObjectURL(url);
             
-            showToast(`✅ Sukses! Gantt Chart Rev. ${targetRev} berhasil diunduh.`);
+            showToast(` Sukses! Gantt Chart Rev. ${targetRev} berhasil diunduh.`);
             setTimeout(closeAlertModal, 2500);
         } else {
-            showToast("❌ Gagal memproses PDF: " + res.msg);
+            showToast(" Gagal memproses PDF: " + res.msg);
         }
     })
     .withFailureHandler(err => {
-        showToast("❌ Error Koneksi: " + err.message);
+        showToast(" Error Koneksi: " + err.message);
     })
     .generateSpecificGanttPdf_GS(rev, ac, targetRev, currentEmpid, currentUser); // (Fungsi ini akan kita buat di code.gs)
 }
@@ -4521,20 +4667,20 @@ function exportGanttPdfDirectly(rev, ac) {
     let historyData = ganttHistoryMap[key];
     
     if (!historyData || !historyData.tasksJson) {
-        return showToast("⚠️ Data Gantt Chart tidak ditemukan untuk di-export.");
+        return showToast(" Data Gantt Chart tidak ditemukan untuk di-export.");
     }
 
     // --- PERBAIKAN DI SINI: Memaksa format menjadi String() agar angka dan teks tetap cocok ---
     let rowData = globalData.find(r => String(r.fullRow[10]).trim() === String(rev).trim() && String(r.fullRow[3]).trim() === String(ac).trim());
     
-    if (!rowData) return showToast("⚠️ Data pesawat tidak ditemukan di dashboard.");
+    if (!rowData) return showToast(" Data pesawat tidak ditemukan di dashboard.");
 
     let r = rowData.fullRow;
     let savedData = {};
     try {
         savedData = JSON.parse(historyData.tasksJson);
     } catch (e) {
-        return showToast("⚠️ Gagal membaca data Gantt tersimpan.");
+        return showToast(" Gagal membaca data Gantt tersimpan.");
     }
 
     let tasksToExport = savedData.tasks ? savedData.tasks : savedData;
@@ -4561,7 +4707,7 @@ function exportGanttPdfDirectly(rev, ac) {
         tasks: tasksToExport
     };
 
-    showToast("⏳ Memproses Export PDF Gantt Chart dari server... Mohon tunggu 10-15 detik.");
+    showToast(" Memproses Export PDF Gantt Chart dari server... Mohon tunggu 10-15 detik.");
 
     google.script.run
     .withSuccessHandler(res => {
@@ -4576,14 +4722,14 @@ function exportGanttPdfDirectly(rev, ac) {
             a.click();
             window.URL.revokeObjectURL(url);
             
-            showToast("✅ Sukses! Gantt Chart PDF berhasil diunduh.");
+            showToast(" Sukses! Gantt Chart PDF berhasil diunduh.");
             setTimeout(closeAlertModal, 2500);
         } else {
-            showToast("❌ Gagal memproses PDF: " + res.msg);
+            showToast(" Gagal memproses PDF: " + res.msg);
         }
     })
     .withFailureHandler(err => {
-        showToast("❌ Error Koneksi: " + err.message);
+        showToast(" Error Koneksi: " + err.message);
     })
     .generateGanttPdf(payload);
 }
@@ -4594,10 +4740,10 @@ function enforceGanttBounds(el) {
     
     if (valDate < minDate) { 
         el.value = el.min;
-        showToast("⚠️ Tanggal dikunci! Tidak boleh mendahului Start Date.");
+        showToast(" Tanggal dikunci! Tidak boleh mendahului Start Date.");
     } else if (valDate > maxDate) { 
         el.value = el.max;
-        showToast("⚠️ Tanggal dikunci! Tidak boleh melebihi Target RTS.");
+        showToast(" Tanggal dikunci! Tidak boleh melebihi Target RTS.");
     }
 }
 
@@ -4670,7 +4816,7 @@ function openGanttForm(index) {
 
   updateGanttBoundaries();
   
-  showToast("⏳ Sedang memuat data Order & Histori Task...");
+  showToast(" Sedang memuat data Order & Histori Task...");
   currentJobOrders = { jc: [], mdr: [] };
   
   google.script.run.withSuccessHandler(res => {
@@ -4729,7 +4875,7 @@ function loadGanttRevisionVersion() {
     let rev = document.getElementById('g_revision').value;
     let ac = document.getElementById('g_acReg').value;
     
-    showToast(`⏳ Mengambil data Revisi ${targetRev}...`);
+    showToast(` Mengambil data Revisi ${targetRev}...`);
     
     google.script.run.withSuccessHandler(res => {
         closeAlertModal();
@@ -4755,9 +4901,9 @@ function loadGanttRevisionVersion() {
                      document.getElementById('g_end').value = savedData.endDate;
                      updateGanttBoundaries();
                 }
-            } catch(e) { showToast("⚠️ Error parsing JSON"); }
+            } catch(e) { showToast(" Error parsing JSON"); }
         } else {
-            showToast("❌ Gagal memuat revisi: " + res.msg);
+            showToast(" Gagal memuat revisi: " + res.msg);
             document.getElementById("g_revision_dropdown").value = currentLoadedGanttRev; // Kembalikan ke nilai awal
         }
     }).getSpecificGanttHistory_GS(rev, ac, targetRev); // (Fungsi ini akan kita buat di code.gs)
@@ -4772,7 +4918,7 @@ function resetGanttDates() {
     else rtsDropdown.value = "plan";
     
     updateGanttBoundaries();
-    showToast("✅ Tanggal dikembalikan ke data asli WIP TB.");
+    showToast(" Tanggal dikembalikan ke data asli WIP TB.");
 }
 
 function addGanttRow(type) {
@@ -4790,8 +4936,8 @@ function addGanttRow(type) {
       <input type="date" id="start_${rowId}" class="gantt-date ${type}-start" min="${globalGanttBoundMin}" max="${globalGanttBoundMax}" style="width:120px; padding:7px;" onchange="validateRowDates('start_${rowId}','end_${rowId}','err_${rowId}'); ${syncEv2}">
       <label style="font-size:11px; white-space:nowrap; color:#555;">End:</label>
       <input type="date" id="end_${rowId}" class="gantt-date ${type}-end" min="${globalGanttBoundMin}" max="${globalGanttBoundMax}" style="width:120px; padding:7px;" onchange="validateRowDates('start_${rowId}','end_${rowId}','err_${rowId}'); ${syncEv2}">
-      <button class="btn-small" style="background:#e74c3c; margin:0; padding:8px 12px;" onclick="removeRowAndSync('${rowId}', '${type}')">✖</button>
-      <div id="err_${rowId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;">⚠️ TANGGAL SALAH (End mendahului Start)</div>
+      <button class="btn-small" style="background:#e74c3c; margin:0; padding:8px 12px;" onclick="removeRowAndSync('${rowId}', '${type}')">×</button>
+      <div id="err_${rowId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH (End mendahului Start)</div>
   </div>`;
   container.insertAdjacentHTML('beforeend', html);
   if (type === 'phase') createLinkedHighlight(uniqueId);
@@ -4805,11 +4951,11 @@ function createLinkedHighlight(uniqueId) {
   let html = `
   <div id="${cardId}" style="background:#f0f8ff; border:1px solid #bdc3c7; border-left:5px solid #2980b9; border-radius:6px; margin-bottom:15px; padding:15px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
       <div style="display:flex; gap:10px; align-items:center; margin-bottom:15px; flex-wrap:wrap; position:relative;">
-          <strong style="color:#2980b9; white-space:nowrap;">📑 PHASE HIGHLIGHT:</strong>
+          <strong style="color:#2980b9; white-space:nowrap;"> PHASE HIGHLIGHT:</strong>
           <input type="text" id="hl_name_${cardId}" class="hl-name" readonly tabindex="-1" placeholder="Auto-Sync dari Phase..." style="flex:1; min-width:250px; padding:8px; font-weight:bold; ${LOCKED_STYLE}">
           <input type="date" id="hl_start_${cardId}" class="gantt-date hl-start" readonly tabindex="-1" title="Start (Locked to Phase)" style="width:120px; padding:7px; ${LOCKED_STYLE}">
           <input type="date" id="hl_end_${cardId}" class="gantt-date hl-end" readonly tabindex="-1" title="End (Locked to Phase)" style="width:120px; padding:7px; ${LOCKED_STYLE}">
-          <div id="err_hl_${cardId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;">⚠️ TANGGAL SALAH</div>
+          <div id="err_hl_${cardId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
       </div>
       <div id="sub_${cardId}" style="padding-left:20px; border-left:2px dashed #ccc; margin-left:10px;"></div>
       <button class="btn-small" style="background:#34495e; color:white; margin-top:10px; margin-left:30px;" onclick="addGanttSubTask('${cardId}')">+ Add Sub-Task (JC/MDR)</button>
@@ -4860,12 +5006,12 @@ function addGanttHighlight() {
   let html = `
   <div id="${cardId}" style="background:#fdfdfd; border:1px solid #bdc3c7; border-left:5px solid #8e44ad; border-radius:6px; margin-bottom:15px; padding:15px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
       <div style="display:flex; gap:10px; align-items:center; margin-bottom:15px; flex-wrap:wrap; position:relative;">
-          <strong style="color:#8e44ad; white-space:nowrap;">🗂️ MANUAL HIGHLIGHT:</strong>
+          <strong style="color:#8e44ad; white-space:nowrap;"> MANUAL HIGHLIGHT:</strong>
           <input type="text" class="hl-name" list="dynamic_phase_list" placeholder="Pilih Phase / Ketik Manual" style="flex:1; min-width:250px; padding:8px;">
           <input type="date" id="hl_start_${cardId}" class="gantt-date hl-start" title="Start Highlight" min="${globalGanttBoundMin}" max="${globalGanttBoundMax}" style="width:120px; padding:7px;" onchange="updateSubTaskBoundaries('${cardId}'); validateRowDates('hl_start_${cardId}','hl_end_${cardId}','err_hl_${cardId}')">
           <input type="date" id="hl_end_${cardId}" class="gantt-date hl-end" title="End Highlight" min="${globalGanttBoundMin}" max="${globalGanttBoundMax}" style="width:120px; padding:7px;" onchange="updateSubTaskBoundaries('${cardId}'); validateRowDates('hl_start_${cardId}','hl_end_${cardId}','err_hl_${cardId}')">
-          <button class="btn-small" style="background:#e74c3c; margin:0; padding:8px 12px;" onclick="document.getElementById('${cardId}').remove()">✖ Delete Card</button>
-          <div id="err_hl_${cardId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;">⚠️ TANGGAL SALAH</div>
+          <button class="btn-small" style="background:#e74c3c; margin:0; padding:8px 12px;" onclick="document.getElementById('${cardId}').remove()"> Delete Card</button>
+          <div id="err_hl_${cardId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
       </div>
       <div id="sub_${cardId}" style="padding-left:20px; border-left:2px dashed #ccc; margin-left:10px;"></div>
       <button class="btn-small" style="background:#34495e; color:white; margin-top:10px; margin-left:30px;" onclick="addGanttSubTask('${cardId}')">+ Add Sub-Task (JC/MDR)</button>
@@ -4886,8 +5032,8 @@ function addGanttSubTask(cardId) {
       <input type="text" class="sub-desc desc-input" list="desc-list" placeholder="Description (Ketik Manual / Auto-fill)" style="flex:1; min-width:200px; padding:7px;" onchange="handleHighlightAutofill(this, 'desc')">
       <input type="date" id="start_${subId}" class="gantt-date sub-start" title="Start Job" min="${parentStart}" max="${parentEnd}" style="width:115px; padding:7px;" onchange="updateSubTaskBoundaries('${cardId}')">
       <input type="date" id="end_${subId}" class="gantt-date sub-end" title="End Job" min="${parentStart}" max="${parentEnd}" style="width:115px; padding:7px;" onchange="updateSubTaskBoundaries('${cardId}')">
-      <button class="btn-small" style="background:#c0392b; margin:0; padding:6px 10px;" onclick="document.getElementById('${subId}').remove()">✖</button>
-      <div id="err_${subId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;">⚠️ TANGGAL SALAH</div>
+      <button class="btn-small" style="background:#c0392b; margin:0; padding:6px 10px;" onclick="document.getElementById('${subId}').remove()">×</button>
+      <div id="err_${subId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
   </div>`;
   subContainer.insertAdjacentHTML('beforeend', html);
 }
@@ -4911,7 +5057,7 @@ function updateSubTaskBoundaries(cardId) {
           else if (pEnd && valDate > maxDate) { el.value = pEnd; outOfBounds = true; }
       }
   });
-  if(outOfBounds) showToast("⚠️ Tanggal Sub-Task dikunci & disesuaikan agar tidak keluar dari batas tanggal Phase/Highlight.");
+  if(outOfBounds) showToast(" Tanggal Sub-Task dikunci & disesuaikan agar tidak keluar dari batas tanggal Phase/Highlight.");
   
   subContainer.querySelectorAll('div[id^="subtask_"]').forEach(row => {
       let sStart = row.querySelector('.sub-start');
@@ -5003,7 +5149,7 @@ function closeGanttForm() {
 function saveGanttData() {
     let rev = document.getElementById('g_revision')?.value;
     if(!rev) {
-        showToast("❌ Pilih Revision terlebih dahulu!");
+        showToast(" Pilih Revision terlebih dahulu!");
         return;
     }
 
@@ -5021,7 +5167,7 @@ function saveGanttData() {
     });
 
     if(outOfBounds) {
-        return showToast("⚠️ GAGAL SAVE: Ada Task/Phase yang jadwalnya keluar dari batas kalender! Sesuaikan tanggal Task atau Reset kalender.");
+        return showToast(" GAGAL SAVE: Ada Task/Phase yang jadwalnya keluar dari batas kalender! Sesuaikan tanggal Task atau Reset kalender.");
     }
 
     let modalConfirm = document.getElementById('ganttConfirmModal');
@@ -5046,7 +5192,7 @@ function proceedSaveGantt(isNewRevision) {
     if(modalConfirm) modalConfirm.style.display = 'none';
 
     setLoading("btnSaveGantt", "ganttSpin", true);
-    showToast("⏳ Menyimpan riwayat & memproses PDF Server-Side. Mohon tunggu...");
+    showToast(" Menyimpan riwayat & memproses PDF Server-Side. Mohon tunggu...");
     
     let payload = {
         isNewRevision: isNewRevision, // FLAG BARU
@@ -5130,7 +5276,7 @@ function proceedSaveGantt(isNewRevision) {
             document.body.appendChild(a); 
             a.click(); window.URL.revokeObjectURL(url);
             
-            showToast("✅ Sukses! Data tersimpan & PDF terunduh.");
+            showToast(" Sukses! Data tersimpan & PDF terunduh.");
             closeAlertModal(); 
             
             let mainHeader = document.querySelector('#mainWorkspacePage > .header-bar');
@@ -5145,7 +5291,7 @@ function proceedSaveGantt(isNewRevision) {
             if (typeof refreshDataLatarBelakang === 'function') refreshDataLatarBelakang('gantt');
             else switchTab('gantt');
         } else {
-            showToast("❌ Gagal memproses PDF: " + res.msg);
+            showToast(" Gagal memproses PDF: " + res.msg);
         }
     }).generateGanttPdf(payload);
 }
@@ -5193,20 +5339,23 @@ function populateDatalists(data) {
   data.forEach(item => {
     if(item.order && !uniqueOrders.has(item.order)) {
         uniqueOrders.add(item.order);
-        orderHTML += `<option value="${item.order}"></option>`;
+        orderHTML += `<option value="${esc(item.order)}"></option>`;
     }
     if(item.desc && !uniqueDescs.has(item.desc)) {
         uniqueDescs.add(item.desc);
-        descHTML += `<option value="${item.desc}"></option>`;
+        descHTML += `<option value="${esc(item.desc)}"></option>`;
     }
   });
   orderList.innerHTML = orderHTML;
   descList.innerHTML = descHTML;
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-  google.script.run.withSuccessHandler(populateDatalists).getOrderMasterData();
-});
+let orderMasterLoaded = false;
+function loadOrderMaster() {
+  if (orderMasterLoaded) return;
+  orderMasterLoaded = true;
+  google.script.run.withSuccessHandler(populateDatalists).withFailureHandler(() => { orderMasterLoaded = false; }).getOrderMasterData();
+}
 
 function toggleFullScreen() {
   let tvView = document.getElementById("viewTvDashboard");
@@ -5234,11 +5383,11 @@ function toggleTvScroll() {
   if (isTvScrolling) {
     clearInterval(tvScrollInterval);
     isTvScrolling = false;
-    btn.innerHTML = "▶️ Start Auto-Scroll";
-    btn.style.background = "#71B15A"; 
+    btn.innerHTML = " Start Auto-Scroll";
+    btn.style.background = "#15803d"; 
   } else {
     isTvScrolling = true;
-    btn.innerHTML = "⏸ Stop Auto-Scroll";
+    btn.innerHTML = " Stop Auto-Scroll";
     btn.style.background = "#e74c3c"; 
     
     tvScrollInterval = setInterval(() => {
@@ -5256,6 +5405,7 @@ function toggleTvScroll() {
 }
 
 setInterval(function() {
+  if (document.hidden || !currentEmpid || authLossHandled) return; // tab tersembunyi atau belum login: tidak perlu menarik data
   let tvActive = document.getElementById("viewTvDashboard").style.display !== "none";
   let mainActive = document.getElementById("viewDashboard").style.display !== "none";
   let singleTvActive = document.getElementById("tvDashboardPage").style.display !== "none"; // Deteksi halaman detail
@@ -5277,9 +5427,17 @@ setInterval(function() {
   }
 }, 1 * 60 * 1000);
 
+let liveRefreshBusy = false, lastLiveSig = "";
 function refreshLiveDashboardData() {
-  google.script.run.withSuccessHandler(res => {
+  if (liveRefreshBusy) return;
+  liveRefreshBusy = true;
+  google.script.run.withFailureHandler(() => { liveRefreshBusy = false; }).withSuccessHandler(res => {
+    liveRefreshBusy = false;
     if(res.status) {
+      // Data sama dengan penarikan sebelumnya: tidak perlu menggambar ulang tabel.
+      const sig = JSON.stringify(res.dashboardData) + "|" + JSON.stringify(res.matData || null);
+      if (sig === lastLiveSig) return;
+      lastLiveSig = sig;
       if (res.dashboardData && res.dashboardData.length === 0 && globalData.length > 0) {
           console.warn("Auto-refresh diabaikan: Server mereturn 0 baris (sedang Mass Sync). Mempertahankan data lama di layar.");
           return; 
@@ -5351,7 +5509,7 @@ function triggerAutoLogout() {
   }
   
   logout();
-  showToast("🔒 Sesi Anda telah berakhir otomatis karena tidak ada aktivitas. Silakan login kembali.");
+  showToast(" Sesi Anda telah berakhir otomatis karena tidak ada aktivitas. Silakan login kembali.");
 }
 
 window.onload = function() {
@@ -5366,8 +5524,8 @@ function findDataIndex(rev, acReg) {
   return globalData.findIndex(r => r.fullRow[10] == rev && r.fullRow[3] == acReg);
 }
 
-function showInputFormByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) showInputForm(i); else showToast("⚠️ Data bergeser. Silakan refresh halaman."); }
-function confirmDeleteByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) confirmDelete(i); else showToast("⚠️ Data tidak ditemukan."); }
+function showInputFormByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) showInputForm(i); else showToast(" Data bergeser. Silakan refresh halaman."); }
+function confirmDeleteByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) confirmDelete(i); else showToast(" Data tidak ditemukan."); }
 function viewTrackingChartByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) viewTrackingChart(i); }
 function viewTrackingDataByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) viewTrackingData(i); }
 function openTrackingModalByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) openTrackingModal(i); }
@@ -5466,7 +5624,7 @@ document.addEventListener("DOMContentLoaded", function() {
     }
     #topProgressBar {
       position: absolute; top: 0; left: -100%; width: 50%; height: 100%; 
-      background: linear-gradient(90deg, transparent 0%, #FFFFFF 40%, #3B75B4 100%);
+      background: linear-gradient(90deg, transparent 0%, #FFFFFF 40%, #1d5fa8 100%);
       box-shadow: 0 0 15px rgba(59, 117, 180, 0.9), 0 0 8px rgba(255, 255, 255, 0.8);
       border-radius: 0 4px 4px 0; 
       animation: indeterminateLoop 1.5s infinite ease-in-out;
@@ -5491,7 +5649,7 @@ function manualRefreshDashboard(isAuto = false, tabToRefresh = null) {
     let btn = document.getElementById("btnRefreshDashboard");
     if (btn && !isAuto) {
         btn.disabled = true;
-        btn.innerHTML = "⏳ Menarik Data...";
+        btn.innerHTML = " Menarik Data...";
     }
 
     if (typeof startTopLoading === 'function') startTopLoading();
@@ -5500,7 +5658,7 @@ function manualRefreshDashboard(isAuto = false, tabToRefresh = null) {
         if (typeof stopTopLoading === 'function') stopTopLoading();
         if (btn && !isAuto) {
             btn.disabled = false;
-            btn.innerHTML = "🔄 Refresh";
+            btn.innerHTML = " Refresh";
         }
 
         if(res.status) {
@@ -5558,21 +5716,21 @@ function manualRefreshDashboard(isAuto = false, tabToRefresh = null) {
             }
 
             if (!isAuto) {
-                showToast("✅ Data Dashboard berhasil diperbarui!");
+                showToast(" Data Dashboard berhasil diperbarui!");
                 setTimeout(closeAlertModal, 1500); 
             }
             
         } else {
-            if (!isAuto) showToast("⚠️ Gagal menyegarkan data: " + res.msg);
+            if (!isAuto) showToast(" Gagal menyegarkan data: " + res.msg);
         }
     })
     .withFailureHandler(err => {
         if (typeof stopTopLoading === 'function') stopTopLoading();
         if (btn && !isAuto) {
             btn.disabled = false;
-            btn.innerHTML = "🔄 Refresh";
+            btn.innerHTML = " Refresh";
         }
-        if (!isAuto) showToast("❌ Koneksi terputus saat menyegarkan data.");
+        if (!isAuto) showToast(" Koneksi terputus saat menyegarkan data.");
     })
     .getAllInitialData();
 }
@@ -5650,7 +5808,7 @@ function openTVDashboard(acReg, rev) {
         })
         .withFailureHandler(err => {
             stopTopLoading();
-            showToast("❌ Koneksi terputus saat memuat TV Dashboard.");
+            showToast(" Koneksi terputus saat memuat TV Dashboard.");
             closeTVDashboard();
         })
         .getProjectTVData(acReg, rev);
@@ -5734,7 +5892,7 @@ function populateTVDashboard(d) {
         hlContainer.innerHTML = d.highlightCards.map((card, idx) => {
             let formattedText = formatWhatsAppText(card.text);
             return `<div class="tv-hl-card" id="hl-card-${idx}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: ${idx === 0 ? 1 : 0}; z-index: ${idx === 0 ? 1 : 0}; transition: opacity 0.6s ease-in-out; padding: 12px 15px; box-sizing: border-box; display: flex; flex-direction: column; background: #FFFFFF;">
-                <div style="font-size: 11px; font-weight: 900; color: #3B82F6; margin-bottom: 6px; letter-spacing: 0.5px; border-bottom: 2px solid #E2E8F0; padding-bottom: 4px;">📌 ${card.category.toUpperCase()}</div>
+                <div style="font-size: 11px; font-weight: 900; color: #3B82F6; margin-bottom: 6px; letter-spacing: 0.5px; border-bottom: 2px solid #E2E8F0; padding-bottom: 4px;"> ${card.category.toUpperCase()}</div>
                 <div class="auto-scroll-y" style="font-size: 13px; color: #334155; line-height: 1.6; font-weight: 500; text-align: justify; overflow-y: auto; flex: 1; padding-right: 5px;">${formattedText}</div>
             </div>`;
         }).join("");
@@ -6159,20 +6317,20 @@ function checkMissingPricesUI() {
         if (res.status) {
             if (res.data.length === 0) {
                 currentMissingPricesData = [];
-                showToast("✅ Database Bersih: Seluruh material 'No Action' sudah memiliki harga terdaftar.");
+                showToast(" Database Bersih: Seluruh material 'No Action' sudah memiliki harga terdaftar.");
             } else {
                 currentMissingPricesData = res.data;
                 renderMissingPricesTable(res.data);
             }
         } else {
-            showToast("⚠️ Error: " + res.msg);
+            showToast(" Error: " + res.msg);
         }
     }).checkMissingPrices();
 }
 
 function downloadMissingPricesExcel() {
     if (!currentMissingPricesData || currentMissingPricesData.length === 0) {
-        return showToast("⚠️ Tidak ada data material tanpa harga untuk di-download.");
+        return showToast(" Tidak ada data material tanpa harga untuk di-download.");
     }
     
     let ws_data = [["Part Number", "Material Description", "Price (USD) - Isi Disini"]];
@@ -6183,7 +6341,7 @@ function downloadMissingPricesExcel() {
     XLSX.utils.book_append_sheet(wb, ws, "Missing Prices");
     XLSX.writeFile(wb, "Missing_Prices_MRM.xlsx");
     
-    showToast(`✅ File Excel berisi ${currentMissingPricesData.length} item otomatis diunduh!`);
+    showToast(` File Excel berisi ${currentMissingPricesData.length} item otomatis diunduh!`);
 }
 
 function renderMissingPricesTable(data) {
@@ -6219,13 +6377,13 @@ function saveMissingPricesInline() {
         }
     });
     
-    if (pricePayload.length === 0) return showToast("⚠️ Tidak ada nominal harga baru yang diinput.");
+    if (pricePayload.length === 0) return showToast(" Tidak ada nominal harga baru yang diinput.");
     executePriceSuntik(pricePayload);
 }
 
 function processMissingExcel(input) {
     if (!input.files || input.files.length === 0) return;
-    showToast("⏳ Membaca data perbaikan Excel dari dalam Web App...");
+    showToast(" Membaca data perbaikan Excel dari dalam Web App...");
     
     const reader = new FileReader();
     reader.onload = function(e) {
@@ -6245,10 +6403,10 @@ function processMissingExcel(input) {
                 }
             }
             
-            if (pricePayload.length === 0) return showToast("⚠️ File Excel kosong atau nominal harga belum terisi.");
+            if (pricePayload.length === 0) return showToast(" File Excel kosong atau nominal harga belum terisi.");
             executePriceSuntik(pricePayload);
         } catch(err) {
-            showToast("❌ Gagal membaca format Excel: " + err.message);
+            showToast(" Gagal membaca format Excel: " + err.message);
         }
     };
     reader.readAsArrayBuffer(input.files[0]);
@@ -6278,4 +6436,21 @@ document.addEventListener("DOMContentLoaded", function() {
             }
         }, 500);
     }
+});
+
+/* ---------- Filter dashboard & penarikan saat tab kembali aktif ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  const seg = document.getElementById('dashHangarSeg');
+  if (seg) seg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-h]');
+    if (!b) return;
+    dashView.hangar = b.dataset.h;
+    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    renderDashboardTable();
+  });
+  const si = document.getElementById('dashSearch');
+  if (si) { let t = null; si.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { dashView.q = si.value; renderDashboardTable(); }, 150); }); }
+});
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && currentEmpid && !authLossHandled) refreshLiveDashboardData();
 });
