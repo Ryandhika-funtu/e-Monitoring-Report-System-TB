@@ -1,5 +1,9 @@
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwLj2F2_B7jUPiR28_iln9CgA7vDg8MHQnhzRE0yHsTEB5Lqp1COGtK9RA5-5X2yd6b/exec";
 
+// Token sesi dari server (dikirim di setiap permintaan, dicek oleh Code.gs)
+function getSessionToken() { try { return (JSON.parse(localStorage.getItem('tb_session') || '{}')).token || ''; } catch (e) { return ''; } }
+function saveSessionToken(t) { try { const s = JSON.parse(localStorage.getItem('tb_session') || '{}'); s.token = t; localStorage.setItem('tb_session', JSON.stringify(s)); } catch (e) {} }
+
 // Polyfill otomatis agar semua google.script.run tetap jalan di GitHub Pages
 window.google = window.google || {};
 window.google.script = {
@@ -19,10 +23,18 @@ window.google.script = {
             fetch(GAS_API_URL, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Bebas CORS preflight
-              body: JSON.stringify({ action: methodName, args: args })
+              body: JSON.stringify({ action: methodName, args: args, token: getSessionToken() })
             })
             .then(res => res.json())
-            .then(data => { if (typeof successCb === 'function') successCb(data); })
+            .then(data => {
+              if (data && (data.code === 'AUTH_REQUIRED' || data.code === 'SESSION_EXPIRED')) {
+                localStorage.removeItem('tb_session');
+                location.reload();
+                return;
+              }
+              if (data && data._renewToken) saveSessionToken(data._renewToken);
+              if (typeof successCb === 'function') successCb(data);
+            })
             .catch(err => { if (typeof failureCb === 'function') failureCb(err); });
           };
         }
@@ -425,7 +437,7 @@ function processLoginSuccess(res) {
   currentEmpid = res.empid; currentUser = res.name; currentRole = res.role; currentHangar = res.hangar; isSuperAdmin = res.isAdmin;
   isViewOnly = res.isViewOnly || false; 
   isEditAll = res.isEditAll || false;
-  localStorage.setItem("tb_session", JSON.stringify({ empid: res.empid, name: res.name, role: res.role, hangar: res.hangar, isAdmin: res.isAdmin, isViewOnly: isViewOnly, isEditAll: isEditAll }));
+  localStorage.setItem("tb_session", JSON.stringify({ empid: res.empid, name: res.name, role: res.role, hangar: res.hangar, isAdmin: res.isAdmin, isViewOnly: isViewOnly, isEditAll: isEditAll, token: res.token }));
   updateGreetings(); document.getElementById("loginPage").style.display = "none"; showMainWorkspace();
 }
 
