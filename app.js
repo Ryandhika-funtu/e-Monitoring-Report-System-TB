@@ -58,7 +58,7 @@ function apiDispatch(action, args, ok, fail) {
   const token = getSessionToken();
   // Tanpa sesi (belum login, atau sesi sudah hilang) tidak ada gunanya mengirim aksi non-publik.
   // Panggilan seperti ini dulu memicu loop muat-ulang saat halaman dibuka tanpa login.
-  if (!isPublic && (authLossHandled || !token)) return;
+  if (!isPublic && (authLossHandled || !token)) { if (typeof fail === 'function') fail(new Error('NO_SESSION')); return; }
   const ctrl = ('AbortController' in window) ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), API_TIMEOUT_MS) : null;
 
@@ -2300,7 +2300,14 @@ function loadAdminData(force) {
   admState.loading = true;
   const btn = document.getElementById('admRefreshBtn'); if (btn) btn.disabled = true;
   if (!hasData) tbody.innerHTML = '<tr><td colspan="9" class="adm-empty">Mengambil data pengguna...</td></tr>';
+  let settled = false;
+  const dog = setTimeout(function () {
+    if (settled) return; settled = true;
+    admState.loading = false; if (btn) btn.disabled = false;
+    if (!hasData) tbody.innerHTML = '<tr><td colspan="9" class="adm-empty" style="color:#b91c1c;">Server belum merespons. Klik Refresh Data untuk mencoba lagi.</td></tr>';
+  }, 30000);
   google.script.run.withSuccessHandler(function (res) {
+    if (settled) return; settled = true; clearTimeout(dog);
     admState.loading = false; if (btn) btn.disabled = false;
     if (res && res.status) {
       adminUserList = res.data || [];
@@ -2310,6 +2317,7 @@ function loadAdminData(force) {
       tbody.innerHTML = '<tr><td colspan="9" class="adm-empty" style="color:#b91c1c;">Gagal memuat data: ' + esc((res && res.msg) || 'tidak diketahui') + '</td></tr>';
     } else showToast('Gagal menyegarkan data: ' + ((res && res.msg) || ''));
   }).withFailureHandler(function (err) {
+    if (settled) return; settled = true; clearTimeout(dog);
     admState.loading = false; if (btn) btn.disabled = false;
     if (!hasData) tbody.innerHTML = '<tr><td colspan="9" class="adm-empty" style="color:#b91c1c;">Koneksi gagal. Klik Refresh Data.</td></tr>';
   }).getAllUsers(fresh);
