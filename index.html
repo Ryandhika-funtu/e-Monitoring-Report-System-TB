@@ -1,74 +1,94 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>e-Monitoring Report System TB</title>
+  <meta name="theme-color" content="#002240">
+  <title>e-Monitoring Report System TB</title>
+  <script>
+    /* Hindari kilatan halaman login saat sesi tersimpan sudah ada. */
+    try { if (localStorage.getItem('tb_session')) document.documentElement.classList.add('has-session'); } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=5.0">
-
+  <link rel="stylesheet" href="style.css?v=6.0">
 </head>
 <body>
-
 <datalist id="order-list"></datalist>
 <datalist id="desc-list"></datalist>
 
-  <div class="card" id="loginPage">
+  <main class="card" id="loginPage">
     <div class="logoBox">
-      <img src="https://drive.google.com/thumbnail?id=1yo6Q3gFTLM2DuIpCMRLPnujiPSufbr5N&sz=w400" alt="TB Logo" class="logoImg" onerror="this.src='https://lh3.googleusercontent.com/d/1yo6Q3gFTLM2DuIpCMRLPnujiPSufbr5N'">
-      <div class="logoTitle">TB DAILY REPORT SYSTEM</div>
+      <img class="login-logo" src="data:image/png;base64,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" alt="GMF AeroAsia">
+      <h1 class="logoTitle">TB Daily Report System</h1>
+      <div class="logoSub">Wide-Body Base Maintenance</div>
     </div>
+
     <div id="stepEmpId">
-      <input id="loginEmp" placeholder="Emp ID (6 digit)/ TAD (without 9)" maxlength="6" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
-      <button id="checkEmpBtn" onclick="checkEmp()">NEXT <span id="checkEmpSpin" style="display:none" class="spinner"></span></button>
+      <p class="login-hint">Masukkan Emp ID untuk melanjutkan.</p>
+      <div class="field">
+        <input id="loginEmp" placeholder="Emp ID (6 digit) / TAD tanpa angka 9" maxlength="6" inputmode="numeric" autocomplete="username" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+      </div>
+      <button id="checkEmpBtn" onclick="checkEmp()">Lanjut <span id="checkEmpSpin" style="display:none" class="spinner"></span></button>
     </div>
+
     <div id="stepLogin" style="display:none;">
-      <div id="welcomeLogin" style="text-align:center; font-size: 14px; font-weight:bold; color:#3B75B4; margin-bottom:15px;"></div>
-      <div class="passwordBox">
-        <input id="loginPass" type="password" placeholder="Password">
-        <span class="eye" onclick="togglePass('loginPass')">👁</span>
+      <div id="welcomeLogin"></div>
+      <div class="field passwordBox">
+        <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password">
+        <button type="button" class="eye" onclick="togglePass('loginPass', this)">Lihat</button>
       </div>
-      <button id="loginBtn" onclick="login()">LOGIN <span id="loginSpin" style="display:none" class="spinner"></span></button>
-      <div class="link" onclick="backToEmpId()">🔙 Ubah Emp ID</div>
-      <div class="link" style="color:#f39c12; margin-top:10px;" onclick="showForgotPassword()">Forgot Password?</div>
+      <button id="loginBtn" onclick="login()">Masuk <span id="loginSpin" style="display:none" class="spinner"></span></button>
+      <div><button type="button" class="link" onclick="backToEmpId()">Ubah Emp ID</button></div>
+      <div><button type="button" class="link link-muted" onclick="showForgotPassword()">Lupa password?</button></div>
     </div>
+
     <div id="stepSetup" style="display:none;">
-      <div id="welcomeSetup" style="text-align:center; font-size: 14px; font-weight:bold; color:#71B15A; margin-bottom:5px;"></div>
-      <p style="text-align:center; font-size:12px; margin-top:0; margin-bottom:15px; color:#555;">Silahkan lengkapi data & create password</p>
-      <select id="setupHangar">
-        <option value="HANGAR 1">HANGAR 1</option>
-        <option value="HANGAR 3">HANGAR 3</option>
-      </select>
-      <div class="passwordBox">
-        <input id="setupPass" type="password" placeholder="Password (Min 8 | Aa1@)">
-        <span class="eye" onclick="togglePass('setupPass')">👁</span>
+      <div id="welcomeSetup"></div>
+      <p class="login-hint">Akun baru. Pilih hangar dan buat password.</p>
+      <div class="field" id="setupCodeWrap" style="display:none;">
+        <input id="setupCode" type="text" placeholder="Kode aktivasi dari admin" autocomplete="one-time-code">
       </div>
-      <div class="passwordBox">
-        <input id="setupPass2" type="password" placeholder="Re-input Password">
-        <span class="eye" onclick="togglePass('setupPass2')">👁</span>
+      <div class="field">
+        <select id="setupHangar">
+          <option value="HANGAR 1">HANGAR 1</option>
+          <option value="HANGAR 3">HANGAR 3</option>
+        </select>
       </div>
-      <button class="btn-green" id="setupBtn" onclick="setupAccount()">SAVE & LOGIN <span id="setupSpin" style="display:none" class="spinner"></span></button>
-      <div class="link" onclick="backToEmpId()">🔙 Ubah Emp ID</div>
+      <div class="field passwordBox">
+        <input id="setupPass" type="password" placeholder="Password (min. 8, Aa1@)" autocomplete="new-password">
+        <button type="button" class="eye" onclick="togglePass('setupPass', this)">Lihat</button>
+      </div>
+      <div class="field passwordBox">
+        <input id="setupPass2" type="password" placeholder="Ulangi password" autocomplete="new-password">
+        <button type="button" class="eye" onclick="togglePass('setupPass2', this)">Lihat</button>
+      </div>
+      <button class="btn-green" id="setupBtn" onclick="setupAccount()">Simpan dan masuk <span id="setupSpin" style="display:none" class="spinner"></span></button>
+      <div><button type="button" class="link" onclick="backToEmpId()">Ubah Emp ID</button></div>
     </div>
+
     <div class="copyright-container">
-      <div class="copyright-text">© 2026 Created by IGNPRPP</div><br>
+      <div class="copyright-text">&copy; 2026 Created by IGNPRPP</div>
       <div class="qr-container">
-        <p class="qr-instruction qr-login">If you encounter any issues, please contact the admin via WhatsApp using this QR code or go to the Login.</p>
-        <a href="https://wa.me/6281318427266" target="_blank">
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://wa.me/6281318427266" alt="WhatsApp QR Code" class="qr-image">
+        <p class="qr-instruction">Ada kendala? Hubungi admin lewat WhatsApp dengan memindai kode QR ini.</p>
+        <a href="https://wa.me/6281318427266" target="_blank" rel="noopener">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://wa.me/6281318427266" alt="QR WhatsApp admin" class="qr-image" loading="lazy">
         </a>
         <p class="qr-url">wa.me/+6281318427266</p>
       </div>
     </div>
-  </div>
+  </main>
 
   <div class="card wide-card" id="mainWorkspacePage" style="display:none;">
     <div class="app-shell">
       <!-- SIDEBAR KIRI (SEPERTI E-SURVEILLANCE) -->
       <aside class="app-sidebar">
         <div class="sidebar-brand">
-          <img src="https://drive.google.com/thumbnail?id=18dnNjcK67KDYiN1DXRDUdkZJCqBgyAOM&sz=w400" onerror="this.src='https://lh3.googleusercontent.com/d/18dnNjcK67KDYiN1DXRDUdkZJCqBgyAOM'" alt="GMF Logo">
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAU4AAABFCAMAAAASPf8sAAAAAXNSR0IB2cksfwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAFdQTFRFAAAA////////////////////////////////////////////////////////////////////////////////////////////////////////////////jkYO6AAAAB10Uk5TAMD/v59/PzAQQGCAsM9vkPDfryDvT1Cg4F/Qj3C87q84AAAMiklEQVR4nO1cCXuiOhdOcAFERcWi0/H//7JpZ1zrUgE3+M7JAgnaqaK93/Xa8zxTkRAgb96zJg4l33JDoYTSz67AP5RduvknXumehRLrYzgZiGuiXuAEhh0Z0de/2H3KJ9QUYhpGeeku0+8u3W++mXpCzoOTixdWltn1nXl7fPv3uXO5BE4Uq0npKP3WMt++9V6VS+FE8fZ2imhnXglv+Dr3LkXgBPGDID12D9tvigopCCdSlKauqbMofQPKpDCcYEZLipob5W9ASQqnFX98yfbDFq+c+fZvhqJIOFujv18H8TtQkHSnemZkt/+kx53t8qjXo8knym4aLDcK1OvcZT+epaAO3jMQne2jx/Zn204vMGhZoV9L5kVWOXPy5Mf0sTX+MlfkhYaCnVuLpvhpu5mleHCCXu7Zfarklk4d0yLLXGWn6o9sQYsESlapkdGRe3SVoK3gcRW+YNxZayqAzt2pRtDO+mHzzsJhvAYoMtRX4qTS7rq3ulu5IityKhl+GHOqLt6pMidFrAfTew1O/+3UJa0F+zguwatJEXH2oRqDdniNxKZBvtdVYrUNzBvcVSt7tLc6frkqkSsxVe18Y3rT1zkSDU7zKJ90dTdNSX/UWmRXqUkRxpyml31nHsl7K90w9/QWWS7cWUiDgkswlj5rNXhmkuCRpQ/Juu3sHskZym5RyC6DnpKFOmGtIqZZ1Xi3MrLcjDVuFCKPOvNadBtS/PwNfxInIfUNPtTZ8YlqrAG/d+2N6zOY6jUe2noYXPniqPgC22kbgZpq1rYMOW+mnASC5j3Ss8LfVIrEUlZlTZo7i0+Mb4xIM+TYQB5MOhP1Ugcji+dfeAg85bj+M3KhKzJbG8X/mBMcUC5rV/FFj9Q7taL0NLzwPRmatX02C72NQJOrs6nEZt5bdgaQ7X5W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" alt="GMF AeroAsia">
           <div class="sidebar-brand-text">
             <div class="sidebar-title">e-Monitoring</div>
             <div class="sidebar-subtitle">Report System TB</div>
@@ -146,43 +166,55 @@
         <div class="app-content">
 
 
-      <div id="viewDashboard" class="section-card">
-        <div class="section-toolbar">
-          <div>
-            <h2 class="section-title">
-              <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              Daily Report Progress
-            </h2>
-            <span style="font-size: 11px; color: #64748b;">Auto-refreshed every 1 minute</span>
+      <div id="viewDashboard">
+        <div class="kpi-grid" id="dashKpis"></div>
+
+        <div class="section-card">
+          <div class="section-toolbar">
+            <div>
+              <h2 class="section-title">Daily Report Progress</h2>
+              <span class="section-hint">Diperbarui otomatis setiap 1 menit saat tab ini terbuka</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button id="btnRefreshDashboard" class="btn-small btn-ghost" onclick="manualRefreshDashboard()">
+                <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                Refresh
+              </button>
+              <button id="btnAddAircraft" class="btn-small btn-orange" onclick="showInputForm()">
+                <svg class="svg-icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Add New Aircraft
+              </button>
+            </div>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <button id="btnRefreshDashboard" class="btn-small" style="background: var(--gmf-navy); color:white; font-weight:600; display:inline-flex; align-items:center; gap:6px;" onclick="manualRefreshDashboard()">
-              <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-              Refresh
-            </button>
-            <button id="btnAddAircraft" class="btn-small" style="background: var(--gmf-orange); color:white; font-weight:600; display:inline-flex; align-items:center; gap:6px;" onclick="showInputForm()">
-              <svg class="svg-icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              Add New Aircraft
-            </button>
+
+          <div class="filter-bar">
+            <div class="seg" id="dashHangarSeg" role="group" aria-label="Filter hangar">
+              <button type="button" class="on" data-h="">Semua</button>
+              <button type="button" data-h="HANGAR 1">Hangar 1</button>
+              <button type="button" data-h="HANGAR 3">Hangar 3</button>
+            </div>
+            <input id="dashSearch" class="search-input" type="search" placeholder="Cari AC Reg, customer, revisi..." autocomplete="off">
+            <span class="section-hint" id="dashCount"></span>
           </div>
-        </div>
-        <div class="table-container" style="max-height: 72vh;">
-          <table>
-            <thead>
-              <tr>
-                <th class="sortable" onclick="sortTable(10, this, false, 'dashboard')">Revision <span class="sort-icon"></span></th>
-                <th class="sortable" onclick="sortTable(3, this, false, 'dashboard')">AC Reg <span class="sort-icon"></span></th>
-                <th class="sortable" onclick="sortTable(4, this, false, 'dashboard')">Customer <span class="sort-icon"></span></th>
-                <th class="sortable" onclick="sortTable(2, this, false, 'dashboard')">Hangar <span class="sort-icon"></span></th>
-                <th class="sortable" onclick="sortTable(9, this, false, 'dashboard')">Maintenance Type <span class="sort-icon"></span></th>
-                <th class="sortable" onclick="sortTable(6, this, false, 'dashboard')">Location <span class="sort-icon"></span></th>
-                <th class="sortable" onclick="sortTable(26, this, true, 'dashboard')">% Closed <span class="sort-icon"></span></th>
-                <th class="sortable" onclick="sortTable(0, this, false, 'dashboard')" style="text-align:center;">Last Update <span class="sort-icon"></span></th>
-                <th style="text-align:center;">Action</th>
-              </tr>
-            </thead>
-            <tbody id="dashboardBody"></tbody>
-          </table>
+
+          <div class="table-container" style="max-height: 66vh;">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sortable" onclick="sortTable(10, this, false, 'dashboard')">Revision <span class="sort-icon"></span></th>
+                  <th class="sortable" onclick="sortTable(3, this, false, 'dashboard')">AC Reg <span class="sort-icon"></span></th>
+                  <th class="sortable" onclick="sortTable(4, this, false, 'dashboard')">Customer <span class="sort-icon"></span></th>
+                  <th class="sortable" onclick="sortTable(9, this, false, 'dashboard')">Maintenance Type <span class="sort-icon"></span></th>
+                  <th class="sortable" onclick="sortTable(6, this, false, 'dashboard')">Lokasi <span class="sort-icon"></span></th>
+                  <th class="sortable" onclick="sortTable(15, this, true, 'dashboard')">Sisa Hari RTS <span class="sort-icon"></span></th>
+                  <th class="sortable" onclick="sortTable(26, this, true, 'dashboard')">% Closed <span class="sort-icon"></span></th>
+                  <th class="sortable" style="text-align:center;" onclick="sortTable(0, this, false, 'dashboard')">Last Update <span class="sort-icon"></span></th>
+                  <th style="text-align:center;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -260,7 +292,7 @@
 // Variabel penyimpan timer agar tidak bocor
 let layoutRefreshInterval = null;
 function refreshParkingLayout(isManual = false) {
-  console.log("🚀 Setup Auto-Refresh Layout (1 Menit) - Mode Aman...");
+  console.log(" Setup Auto-Refresh Layout (1 Menit) - Mode Aman...");
   let iframe = document.getElementById('layoutIframe');
   if (!iframe) return;
 
@@ -271,7 +303,7 @@ function refreshParkingLayout(isManual = false) {
 
   // Jika manual diklik, beri tahu user
   if (isManual && typeof showToast === "function") {
-    showToast("🔄 Menyinkronkan Layout dengan Server...");
+    showToast(" Menyinkronkan Layout dengan Server...");
   }
 
   // 2. Fungsi Inti Penarik Data (TANPA DIKOSONGKAN)
@@ -281,7 +313,7 @@ function refreshParkingLayout(isManual = false) {
     
     // Setel tindakan ketika gambar baru sudah selesai dimuat
     iframe.onload = function() {
-      console.log("✅ Layout baru berhasil dimuat!");
+      console.log(" Layout baru berhasil dimuat!");
       // Panggil auto scale agar ukurannya selalu pas
       if (typeof autoScaleLayout === "function") {
         setTimeout(autoScaleLayout, 500);
@@ -312,13 +344,13 @@ function tarikDataLayout(iframe, isHardRefresh) {
     iframe.src = "about:blank";
     iframe.style.opacity = "0";
   } else {
-    console.log("🔄 Background Polling: mengecek update layout baru...");
+    console.log(" Background Polling: mengecek update layout baru...");
   }
 
   // Siapkan penanganan kalau data sudah berhasil dimuat ulang
   iframe.onload = function() {
     iframe.style.opacity = "1";
-    console.log("✅ Layout selesai dimuat dari server!");
+    console.log(" Layout selesai dimuat dari server!");
     
     // Panggil fungsi scale agar layout selalu pas di layar
     if (typeof autoScaleLayout === "function") {
@@ -340,23 +372,23 @@ function tarikDataLayout(iframe, isHardRefresh) {
 
     <div id="viewMaterial" style="display:none;">
       
-      <div id="materialChartContainer" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #3B75B4; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+      <div id="materialChartContainer" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #1d5fa8; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
         <div class="header-bar" style="margin-bottom: 10px; border-bottom: 2px dashed #ccc; padding-bottom: 10px;">
-          <div class="logoTitle" id="chartTitle" style="font-size: 16px; margin: 0; color: #3B75B4;">MATERIAL STATUS: </div>
-          <button class="btn-small" style="background:#dc3545; margin:0;" onclick="closeChart()">✖ Close Chart</button>
+          <div class="logoTitle" id="chartTitle" style="font-size: 16px; margin: 0; color: #1d5fa8;">MATERIAL STATUS: </div>
+          <button class="btn-small" style="background:#b91c1c; margin:0;" onclick="closeChart()"> Close Chart</button>
         </div>
-        <p style="font-size: 11px; color: #888; margin-top: 0; margin-bottom: 5px;"><i>💡 Hint: Click on any colored bar below to view detailed breakdown.</i></p>
+        <p style="font-size: 11px; color: #888; margin-top: 0; margin-bottom: 5px;"><i> Hint: Click on any colored bar below to view detailed breakdown.</i></p>
         <div style="position: relative; height: 120px; width: 100%;"><canvas id="mrmChart"></canvas></div>
         <div id="drilldownContainer" style="display:none; margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ccc;">
-          <div class="logoTitle" id="drilldownTitle" style="font-size: 14px; text-align: center; color: #f39c12; margin-bottom:10px;">BREAKDOWN DETAILS</div>
+          <div class="logoTitle" id="drilldownTitle" style="font-size: 14px; text-align: center; color: #b45309; margin-bottom:10px;">BREAKDOWN DETAILS</div>
           <div style="position: relative; height: 120px; width: 100%;"><canvas id="drilldownChart"></canvas></div>
         </div>
       </div>
 
       <div style="margin-bottom: 10px; display: flex; justify-content: flex-end;">
         <div id="defineMaterialWrapper" style="display:none; flex-direction:column; align-items:flex-end;">
-          <button id="btnCheckMissing" class="btn-small" style="background:#f39c12; margin:0; margin-bottom:5px;" onclick="checkMissingPricesUI()">🔍 Check Missing Prices <span id="missingSpin" style="display:none" class="spinner"></span></button>
-          <button class="btn-small" style="background:#9b59b6; margin:0;" onclick="showDefineMaterialStatusModal()">⚙️ Define Material Color</button>
+          <button id="btnCheckMissing" class="btn-small" style="background:#b45309; margin:0; margin-bottom:5px;" onclick="checkMissingPricesUI()"> Check Missing Prices <span id="missingSpin" style="display:none" class="spinner"></span></button>
+          <button class="btn-small" style="background:#9b59b6; margin:0;" onclick="showDefineMaterialStatusModal()"> Define Material Color</button>
         </div>
       </div>
 
@@ -378,23 +410,23 @@ function tarikDataLayout(iframe, isHardRefresh) {
     </div>
 
     <div id="viewTracking" style="display:none;">
-      <div id="trackingChartContainer" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #3B75B4; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+      <div id="trackingChartContainer" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #1d5fa8; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
         <div class="header-bar" style="margin-bottom: 10px; border-bottom: 2px dashed #ccc; padding-bottom: 10px;">
-          <div class="logoTitle" id="trkChartTitle" style="font-size: 16px; margin: 0; color: #3B75B4;">OUTSTANDING TRACKING CHART</div>
-          <button class="btn-small" style="background:#dc3545; margin:0;" onclick="closeTrackingChart()">✖ Close Chart</button>
+          <div class="logoTitle" id="trkChartTitle" style="font-size: 16px; margin: 0; color: #1d5fa8;">OUTSTANDING TRACKING CHART</div>
+          <button class="btn-small" style="background:#b91c1c; margin:0;" onclick="closeTrackingChart()"> Close Chart</button>
         </div>
-        <p style="font-size: 11px; color: #888; margin-top: 0; margin-bottom: 15px;"><i>💡 Hint: Menampilkan distribusi Raw Status & Area untuk Task yang belum CLOSED. Hover pada bar chart untuk melihat jumlah detail.</i></p>
+        <p style="font-size: 11px; color: #888; margin-top: 0; margin-bottom: 15px;"><i> Hint: Menampilkan distribusi Raw Status & Area untuk Task yang belum CLOSED. Hover pada bar chart untuk melihat jumlah detail.</i></p>
         
         <div class="form-grid" style="gap: 15px;">
             <div class="form-group col-span-6" style="border: 1px solid #ddd; padding: 10px; border-radius: 6px; background: white;">
-                <h4 style="margin: 0 0 10px 0; font-size: 13px; color: #3B75B4; text-align: center;">📊 JOBCARD OPEN PROGRESS</h4>
+                <h4 style="margin: 0 0 10px 0; font-size: 13px; color: #1d5fa8; text-align: center;"> JOBCARD OPEN PROGRESS</h4>
                 <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px; color:#555;">By Raw Status:</div>
                 <div style="position: relative; height: 85px; width: 100%; margin-bottom: 15px;"><canvas id="jcStatusChart"></canvas></div>
                 <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px; color:#555;">By Area:</div>
                 <div style="position: relative; height: 85px; width: 100%;"><canvas id="jcAreaChart"></canvas></div>
             </div>
             <div class="form-group col-span-6" style="border: 1px solid #ddd; padding: 10px; border-radius: 6px; background: white;">
-                <h4 style="margin: 0 0 10px 0; font-size: 13px; color: #f39c12; text-align: center;">📊 MDR OPEN PROGRESS</h4>
+                <h4 style="margin: 0 0 10px 0; font-size: 13px; color: #b45309; text-align: center;"> MDR OPEN PROGRESS</h4>
                 <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px; color:#555;">By Raw Status:</div>
                 <div style="position: relative; height: 85px; width: 100%; margin-bottom: 15px;"><canvas id="mdrStatusChart"></canvas></div>
                 <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px; color:#555;">By Area:</div>
@@ -405,9 +437,9 @@ function tarikDataLayout(iframe, isHardRefresh) {
 
       <div style="margin-bottom: 10px; display: flex; justify-content: flex-end;">
         <div id="defineStatusWrapper" style="display:none; flex-direction:column; align-items:flex-end;">
-          <button id="defineStatusBtn" class="btn-small" style="background:#9b59b6; margin:0;" onclick="showDefineStatusModal()">⚙️ Define Tracking Status</button>
-          <span id="defineNotif" style="color:#dc3545; font-size:10px; font-weight:bold; margin-top:4px; display:none; background:#ffebeb; padding:2px 6px; border-radius:4px; border:1px solid #dc3545;">
-            ⚠️ <span id="undefinedCountText">0</span> Unmapped!
+          <button id="defineStatusBtn" class="btn-small" style="background:#9b59b6; margin:0;" onclick="showDefineStatusModal()"> Define Tracking Status</button>
+          <span id="defineNotif" style="color:#b91c1c; font-size:10px; font-weight:bold; margin-top:4px; display:none; background:#ffebeb; padding:2px 6px; border-radius:4px; border:1px solid #b91c1c;">
+             <span id="undefinedCountText">0</span> Unmapped!
           </span>
         </div>
       </div>
@@ -487,7 +519,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
                         <select id="g_revision_dropdown" onchange="loadGanttRevisionVersion()" style="padding:4px; font-size:12px; font-weight:bold; color:#8e44ad; border:1px solid #ccc; border-radius:4px; cursor:pointer;">
                             </select>
                     </div>
-                    <button class="btn-small" style="background:#6c757d; margin:0;" onclick="cancelInput()">🔙 Back</button>
+                    <button class="btn-small" style="background:#6c757d; margin:0;" onclick="cancelInput()"> Back</button>
                 </div>
             </div>
 
@@ -515,8 +547,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
                 <div class="form-group col-span-4"><label>Gantt End Date</label><input type="date" id="g_end" onchange="updateGanttBoundaries()"></div>
                 
                 <div id="ganttCustomDateWarning" class="form-group col-span-12" style="display:none; background:#fff3cd; color:#856404; padding:10px 15px; border-left:5px solid #ffeeba; border-radius:4px; align-items:center; justify-content:space-between; margin-top:-10px; margin-bottom:15px;">
-                    <div><strong>⚠️ Custom Date Applied</strong><br><span style="font-size:11px;">Tanggal Gantt Chart ini telah dimodifikasi secara manual (berbeda dari jadwal asli di WIP TB).</span></div>
-                    <button type="button" class="btn-small" style="background:#f39c12; margin:0; font-weight:bold; color:#fff; border:none;" onclick="resetGanttDates()">🔄 Reset to Original</button>
+                    <div><strong> Custom Date Applied</strong><br><span style="font-size:11px;">Tanggal Gantt Chart ini telah dimodifikasi secara manual (berbeda dari jadwal asli di WIP TB).</span></div>
+                    <button type="button" class="btn-small" style="background:#b45309; margin:0; font-weight:bold; color:#fff; border:none;" onclick="resetGanttDates()"> Reset to Original</button>
                 </div>
             </div>
 
@@ -560,8 +592,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
             </div>
 
             <div style="margin-top: 25px; display: flex; gap: 15px;">
-                <button class="btn-green" id="btnSaveGantt" onclick="saveGanttData()" style="padding:15px; font-size:15px; margin:0;">💾 SAVE & DOWNLOAD GANTT PDF <span id="ganttSpin" style="display:none" class="spinner"></span></button>
-                <button type="button" onclick="cancelInput()" style="background:#dc3545; padding:15px; font-size:15px; margin:0;">✖ CANCEL</button>
+                <button class="btn-green" id="btnSaveGantt" onclick="saveGanttData()" style="padding:15px; font-size:15px; margin:0;"> SAVE & DOWNLOAD GANTT PDF <span id="ganttSpin" style="display:none" class="spinner"></span></button>
+                <button type="button" onclick="cancelInput()" style="background:#b91c1c; padding:15px; font-size:15px; margin:0;"> CANCEL</button>
             </div>
         </div>
     </div>
@@ -569,7 +601,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
     <div id="viewReporting" style="display:none;">
       <div style="margin-bottom: 10px;">
         <label style="font-size: 11px; font-weight: bold; color: #555;">SELECT PROJECT:</label>
-        <select id="repProject" style="width: 100%; font-weight: bold; color: #3B75B4;" onchange="repProjectChanged()">
+        <select id="repProject" style="width: 100%; font-weight: bold; color: #1d5fa8;" onchange="repProjectChanged()">
           <option value="">-- Pilih Project (Revision - AC Reg - Maint. Type) --</option>
         </select>
       </div>
@@ -596,27 +628,27 @@ function tarikDataLayout(iframe, isHardRefresh) {
             </select>
           </div>
           <div style="flex-grow: 2; min-width: 250px;">
-            <label style="font-size: 12px; font-weight: bold; color: #dc3545;">REPORT TITLE: *</label>
-            <input type="text" id="repTitle" style="margin: 0; border: 2px solid #f39c12; background-color: #fffcf2; box-shadow: 0 0 8px rgba(243, 156, 18, 0.3); font-weight: bold;" placeholder="⚠️ WAJIB DIISI: Ketik Judul Report di sini...">
+            <label style="font-size: 12px; font-weight: bold; color: #b91c1c;">REPORT TITLE: *</label>
+            <input type="text" id="repTitle" style="margin: 0; border: 2px solid #b45309; background-color: #fffcf2; box-shadow: 0 0 8px rgba(243, 156, 18, 0.3); font-weight: bold;" placeholder=" WAJIB DIISI: Ketik Judul Report di sini...">
           </div>
           <div style="display:flex; gap:10px;">
             <button class="btn-pal-8" style="margin: 0; padding: 10px 20px;" onclick="exportReportingData('PDF')">
-                📄 EXPORT PDF <span id="spinPdf" style="display:none" class="spinner"></span>
+                 EXPORT PDF <span id="spinPdf" style="display:none" class="spinner"></span>
             </button>
             <button class="btn-pal-10" style="margin: 0; padding: 10px 20px;" onclick="exportReportingData('EXCEL')">
-                📊 EXPORT EXCEL <span id="spinExcel" style="display:none" class="spinner"></span>
+                 EXPORT EXCEL <span id="spinExcel" style="display:none" class="spinner"></span>
             </button>
           </div>
         </div>
 
         <div style="margin-bottom: 20px;">
-          <div style="font-size: 12px; font-weight: bold; color: #3B75B4; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
-            <span>⚙️ DATA FILTERS</span>
-            <button class="btn-small" style="background:#dc3545; color:white; margin:0; padding:4px 10px;" onclick="repClearAllFilters()">🧹 CLEAR ALL FILTERS</button>
+          <div style="font-size: 12px; font-weight: bold; color: #1d5fa8; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
+            <span> DATA FILTERS</span>
+            <button class="btn-small" style="background:#b91c1c; color:white; margin:0; padding:4px 10px;" onclick="repClearAllFilters()"> CLEAR ALL FILTERS</button>
           </div>
           
           <div style="margin-bottom: 15px;">
-            <input type="text" id="repGlobalSearch" placeholder="🔍 Cari apa saja di tabel ini (misal: Part No, Deskripsi, Nama Orang, dll)..." 
+            <input type="text" id="repGlobalSearch" placeholder=" Cari apa saja di tabel ini (misal: Part No, Deskripsi, Nama Orang, dll)..." 
                    style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px;"
                    onkeyup="filterReportingTable()">
           </div>
@@ -635,8 +667,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
           </div>
           <div id="repPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd;">
              <button class="btn-small" id="btnPrevPage" onclick="repPrevPage()" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
-             <span id="repPageInfo" style="font-size:12px; font-weight:bold; color:#3B75B4;">Page 1 of 1</span>
-             <button class="btn-small" id="btnNextPage" onclick="repNextPage()" style="margin:0; background:#3B75B4; font-weight:bold;">Next &raquo;</button>
+             <span id="repPageInfo" style="font-size:12px; font-weight:bold; color:#1d5fa8;">Page 1 of 1</span>
+             <button class="btn-small" id="btnNextPage" onclick="repNextPage()" style="margin:0; background:#1d5fa8; font-weight:bold;">Next &raquo;</button>
           </div>
         </div>
 
@@ -650,8 +682,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
           LIVE AIRCRAFT PROGRESS DASHBOARD
         </div>
         <div style="display: flex; gap: 10px;">
-          <button id="btnTvScroll" class="btn-small btn-green" onclick="toggleTvScroll()">▶️ Start Auto-Scroll</button>
-          <button class="btn-small" style="background:#34495e; color:white;" onclick="toggleFullScreen()">⛶ Fullscreen</button>
+          <button id="btnTvScroll" class="btn-small btn-green" onclick="toggleTvScroll()"> Start Auto-Scroll</button>
+          <button class="btn-small" style="background:#34495e; color:white;" onclick="toggleFullScreen()"> Fullscreen</button>
         </div>
       </div>
       
@@ -682,20 +714,20 @@ function tarikDataLayout(iframe, isHardRefresh) {
         <div class="user-greeting" id="inputGreeting"></div>
       </div>
       <div style="display:flex; gap:10px;">
-        <button class="btn-small" style="background:#6c757d;" onclick="cancelInput()">🔙 Back</button>
+        <button class="btn-small" style="background:#6c757d;" onclick="cancelInput()"> Back</button>
       </div>
     </div>
     <input type="hidden" id="editRowIndex" value="">
     <div class="form-grid" id="mainFormGrid"></div>
     <input type="hidden" id="Join Text">
     <div style="margin-top: 25px;">
-      <button class="btn-green" id="saveBtn" onclick="saveReport()" style="padding:15px; font-size:16px;">💾 SAVE REPORT <span id="saveSpin" style="display:none" class="spinner"></span></button>
-      <button type="button" onclick="cancelInput()" style="background:#dc3545; padding:12px; font-size:15px; margin-top: 10px;">✖ CANCEL</button>
+      <button class="btn-green" id="saveBtn" onclick="saveReport()" style="padding:15px; font-size:16px;"> SAVE REPORT <span id="saveSpin" style="display:none" class="spinner"></span></button>
+      <button type="button" onclick="cancelInput()" style="background:#b91c1c; padding:12px; font-size:15px; margin-top: 10px;"> CANCEL</button>
     </div>
     <div style="margin-top: 30px; border-top: 2px dashed #ccc; padding-top: 20px;">
       <div class="logoTitle" style="font-size: 15px;">AUTO SUMMARY (LIVE PREVIEW)</div>
       <textarea id="summaryText" rows="22" style="font-family: monospace; resize: vertical; background: #f9f9f9;" readonly></textarea>
-      <button class="btn-small" style="background:#3B75B4;" onclick="copySummary()">📋 Copy to Clipboard</button>
+      <button class="btn-small" style="background:#1d5fa8;" onclick="copySummary()"> Copy to Clipboard</button>
     </div>
     <div class="copyright-container">
       <div class="copyright-text">© 2026 Created by IGNPRPP</div><br>
@@ -709,8 +741,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
         <div class="user-greeting" id="dmGreeting"></div>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
-        <button class="btn-small" id="btnEditDm" style="background:#f39c12; display:none; margin:0;" onclick="enableEditModeDm()">✏️ Edit</button>
-        <button class="btn-small" style="background:#6c757d; margin:0;" onclick="cancelInput()">🔙 Back</button>
+        <button class="btn-small" id="btnEditDm" style="background:#b45309; display:none; margin:0;" onclick="enableEditModeDm()"> Edit</button>
+        <button class="btn-small" style="background:#6c757d; margin:0;" onclick="cancelInput()"> Back</button>
       </div>
     </div>
     
@@ -725,7 +757,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
           <label>Day</label>
           <div style="display:flex; gap:5px; align-items:center;">
               <select id="dm_day" onchange="handleDmDropdownChange(false, 'day')" style="flex:1; margin:0; padding:8px; border:1px solid #ccc; border-radius:4px;"></select>
-              <button type="button" class="btn-small" id="btnCopyToday" onclick="copyDmToToday()" style="background:#1abc9c; display:none; padding:4px 8px; margin:0; font-weight:bold;" title="Copy data ini ke Hari Ini">⬇️ Copy</button>
+              <button type="button" class="btn-small" id="btnCopyToday" onclick="copyDmToToday()" style="background:#1abc9c; display:none; padding:4px 8px; margin:0; font-weight:bold;" title="Copy data ini ke Hari Ini"> Copy</button>
           </div>
       </div>
       
@@ -786,16 +818,16 @@ function tarikDataLayout(iframe, isHardRefresh) {
       <div class="form-section-title">Manpower & Availability</div>
       <div class="form-group col-span-12"><label>Koefisien MH</label><input type="number" id="dm_koef" value="5.5" step="0.1" oninput="calcDailyMenu()"></div>
       <div class="form-group col-span-6"><label>Capacity (Persons)</label><input type="number" id="dm_cap" oninput="calcDailyMenu()"></div>
-      <div class="form-group col-span-6"><label>Capability (MH)</label><input type="text" id="dm_cap_mh" readonly style="font-weight:bold; color:#3B75B4;"></div>
+      <div class="form-group col-span-6"><label>Capability (MH)</label><input type="text" id="dm_cap_mh" readonly style="font-weight:bold; color:#1d5fa8;"></div>
       
       <div class="form-group col-span-6">
         <label>Availability Breakdown</label> <div id="dm_avail_container"></div>
-        <div id="dm_avail_error" style="display:none; color:#dc3545; font-size:11px; font-weight:bold; margin-top:5px;"></div>
+        <div id="dm_avail_error" style="display:none; color:#b91c1c; font-size:11px; font-weight:bold; margin-top:5px;"></div>
       </div>
-      <div class="form-group col-span-6"><label>Total Avail (MH)</label><input type="text" id="dm_avail_mh" readonly style="font-weight:bold; color:#71B15A;"></div>
+      <div class="form-group col-span-6"><label>Total Avail (MH)</label><input type="text" id="dm_avail_mh" readonly style="font-weight:bold; color:#15803d;"></div>
 
-      <div class="form-group col-span-3"><label>Burned (MH)</label><input type="text" id="dm_burned" readonly style="font-weight:bold; color:#dc3545; background:#e9ecef;"></div>
-      <div class="form-group col-span-3"><label>Utilization</label><input type="text" id="dm_util" readonly style="font-weight:bold; color:#f39c12;"></div>
+      <div class="form-group col-span-3"><label>Burned (MH)</label><input type="text" id="dm_burned" readonly style="font-weight:bold; color:#b91c1c; background:#e9ecef;"></div>
+      <div class="form-group col-span-3"><label>Utilization</label><input type="text" id="dm_util" readonly style="font-weight:bold; color:#b45309;"></div>
 
       <div class="form-section-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 5px;">
         <span>Job Daily Menu</span>
@@ -827,15 +859,15 @@ function tarikDataLayout(iframe, isHardRefresh) {
     <div id="dmSaveActionWrapper" style="margin-top: 25px; display: flex; gap: 15px; align-items: stretch;">
       
   <button class="btn-green" id="btnSaveDm" onclick="saveDailyMenu()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; border-radius: 4px; border: none;">
-    💾 SAVE & DOWNLOAD PDF <span id="saveDmSpin" style="display: none;" class="spinner"></span>
+     SAVE & DOWNLOAD PDF <span id="saveDmSpin" style="display: none;" class="spinner"></span>
   </button>
   
   <button type="button" id="btnExportPdfOnly" onclick="exportDailyMenuPdf()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; background: #3498db; color: white; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box;">
-    📄 EXPORT PDF
+     EXPORT PDF
   </button>
   
-  <button type="button" onclick="cancelInput()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; background: #dc3545; color: white; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box;">
-    ✖ CANCEL
+  <button type="button" onclick="cancelInput()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; background: #b91c1c; color: white; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box;">
+     CANCEL
   </button>
 
 </div>
@@ -844,8 +876,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
   <div id="mrmUpdateModal" class="modal-overlay" style="display:none;">
     <div class="modal-box modal-box-lg">
       <div class="header-bar">
-          <h3 style="margin:0; color:#3B75B4;">⚙️ UPDATE MRM DATA</h3>
-          <button class="btn-small" style="background:#dc3545;" onclick="closeMrmModal()">✖</button>
+          <h3 style="margin:0; color:#1d5fa8;"> UPDATE MRM DATA</h3>
+          <button class="btn-small" style="background:#b91c1c;" onclick="closeMrmModal()">×</button>
       </div>
       <div class="form-grid" style="margin-top: 15px;">
           <div class="form-group col-span-4"><label>Revision</label><input type="text" id="mrmRev" readonly></div>
@@ -865,7 +897,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
           <div class="form-group col-span-12">
             <label>Link Google Sheet MRM</label>
             <input type="text" id="mrmGsLink" placeholder="https://docs.google.com/spreadsheets/d/...">
-            <p style="font-size:10px; color:#dc3545; margin-top:4px; font-weight:bold; line-height:1.2;">⚠️ Pastikan ini adalah link yang sudah benar. Copy paste dulu ke browser lalu enter untuk memastikan link sudah bisa dibuka.</p>
+            <p style="font-size:10px; color:#b91c1c; margin-top:4px; font-weight:bold; line-height:1.2;"> Pastikan ini adalah link yang sudah benar. Copy paste dulu ke browser lalu enter untuk memastikan link sudah bisa dibuka.</p>
           </div>
           <div class="form-group col-span-12"><label>Sheet Name MRM</label><input type="text" id="mrmGsSheet" placeholder="e.g. MRM Tracking"></div>
           
@@ -892,22 +924,22 @@ function tarikDataLayout(iframe, isHardRefresh) {
       
       <div id="mrmXpreamFields" style="display:none; margin-top: 10px;">
           <div class="file-drop-area" onclick="document.getElementById('mrmExcelFile').click()">
-              <span style="font-size: 24px;">📁</span><br>
-              <span id="fileNameLabel" style="font-weight:bold; color:#3B75B4;">Click to Upload Excel File (.xlsx)</span>
+              
+              <span id="fileNameLabel" style="font-weight:bold; color:#1d5fa8;">Click to Upload Excel File (.xlsx)</span>
               <p style="font-size:11px; color:#777; margin-top:5px;">Mapping: Order(H), PN(D), AltPN(E), Desc(F), Type(G), Qty(Q), UoM(S), Status(C), STO(AK), DN(AL), TOBatch(AM), PO(AE), DatePO(AF), POVal(U), AWB(AG), ETA(AH)</p>
           </div>
           <input type="file" id="mrmExcelFile" accept=".xlsx, .xls" style="display:none" onchange="updateFileName(this, 'fileNameLabel')">
       </div>
       
-      <button id="btnProcessMrm" class="btn-green" style="margin-top:20px; display:none;" onclick="processMrmUpdate()">🔄 PROCESS UPDATE MRM <span id="mrmSpin" style="display:none" class="spinner"></span></button>
+      <button id="btnProcessMrm" class="btn-green" style="margin-top:20px; display:none;" onclick="processMrmUpdate()"> PROCESS UPDATE MRM <span id="mrmSpin" style="display:none" class="spinner"></span></button>
     </div>
   </div>
 
   <div id="trackingUpdateModal" class="modal-overlay" style="display:none;">
     <div class="modal-box modal-box-lg">
       <div class="header-bar">
-          <h3 style="margin:0; color:#3B75B4;">⚙️ UPDATE TRACKING DATA</h3>
-          <button class="btn-small" style="background:#dc3545;" onclick="closeTrackingModal()">✖</button>
+          <h3 style="margin:0; color:#1d5fa8;"> UPDATE TRACKING DATA</h3>
+          <button class="btn-small" style="background:#b91c1c;" onclick="closeTrackingModal()">×</button>
       </div>
       <div class="form-grid" style="margin-top: 15px;">
           <div class="form-group col-span-4"><label>Revision</label><input type="text" id="trkRev" readonly></div>
@@ -971,30 +1003,30 @@ function tarikDataLayout(iframe, isHardRefresh) {
       <div id="trkXpreamFields" style="display:none; margin-top: 10px;">
           <div class="form-grid">
             <div class="form-group col-span-6">
-              <div class="file-drop-area" onclick="document.getElementById('trkExcelJc').click()" style="border-color:#3B75B4;">
-                  <span style="font-size: 24px;">📄</span><br>
-                  <span id="fileJcLabel" style="font-weight:bold; color:#3B75B4;">Upload Excel JOBCARD</span>
+              <div class="file-drop-area" onclick="document.getElementById('trkExcelJc').click()" style="border-color:#1d5fa8;">
+                  
+                  <span id="fileJcLabel" style="font-weight:bold; color:#1d5fa8;">Upload Excel JOBCARD</span>
               </div>
               <input type="file" id="trkExcelJc" accept=".xlsx, .xls" style="display:none" onchange="updateFileName(this, 'fileJcLabel')">
             </div>
             <div class="form-group col-span-6">
-              <div class="file-drop-area" onclick="document.getElementById('trkExcelMdr').click()" style="border-color:#f39c12;">
-                  <span style="font-size: 24px;">📄</span><br>
-                  <span id="fileMdrLabel" style="font-weight:bold; color:#f39c12;">Upload Excel MDR</span>
+              <div class="file-drop-area" onclick="document.getElementById('trkExcelMdr').click()" style="border-color:#b45309;">
+                  
+                  <span id="fileMdrLabel" style="font-weight:bold; color:#b45309;">Upload Excel MDR</span>
               </div>
               <input type="file" id="trkExcelMdr" accept=".xlsx, .xls" style="display:none" onchange="updateFileName(this, 'fileMdrLabel')">
             </div>
           </div>
       </div>
-      <button id="btnProcessTracking" class="btn-green" style="margin-top:20px; display:none;" onclick="processTrackingUpdate()">🔄 PROCESS UPDATE TRACKING <span id="trkSpin" style="display:none" class="spinner"></span></button>
+      <button id="btnProcessTracking" class="btn-green" style="margin-top:20px; display:none;" onclick="processTrackingUpdate()"> PROCESS UPDATE TRACKING <span id="trkSpin" style="display:none" class="spinner"></span></button>
     </div>
   </div>
 
   <div id="showTrackingModal" class="modal-overlay" style="display:none; z-index:9000;">
     <div class="modal-box" style="width: 95%; max-width: 1200px; height: 90vh; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="header-bar" style="flex-shrink:0;">
-          <h3 id="showTrackingTitle" style="margin:0; color:#3B75B4;">TRACKING DETAILS</h3>
-          <button class="btn-small" style="background:#dc3545;" onclick="closeShowTracking()">✖ Close</button>
+          <h3 id="showTrackingTitle" style="margin:0; color:#1d5fa8;">TRACKING DETAILS</h3>
+          <button class="btn-small" style="background:#b91c1c;" onclick="closeShowTracking()"> Close</button>
       </div>
       <div class="top-nav" style="margin-top: 15px; flex-shrink:0;">
         <button class="nav-btn active" id="tabTrkJc" onclick="switchTrackingTab('jc')">JOBCARD Data</button>
@@ -1009,8 +1041,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
         </div>
         <div id="trkJcPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
            <button class="btn-small" id="btnPrevTrkJc" onclick="trkPrevPage('TrkJc')" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
-           <span id="trkJcPageInfo" style="font-size:12px; font-weight:bold; color:#3B75B4;">Page 1 of 1</span>
-           <button class="btn-small" id="btnNextTrkJc" onclick="trkNextPage('TrkJc')" style="margin:0; background:#3B75B4; font-weight:bold;">Next &raquo;</button>
+           <span id="trkJcPageInfo" style="font-size:12px; font-weight:bold; color:#1d5fa8;">Page 1 of 1</span>
+           <button class="btn-small" id="btnNextTrkJc" onclick="trkNextPage('TrkJc')" style="margin:0; background:#1d5fa8; font-weight:bold;">Next &raquo;</button>
         </div>
       </div>
       <div id="viewTrkMdr" style="display:none; flex-grow: 1; overflow: hidden; flex-direction: column;">
@@ -1022,8 +1054,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
         </div>
         <div id="trkMdrPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
            <button class="btn-small" id="btnPrevTrkMdr" onclick="trkPrevPage('TrkMdr')" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
-           <span id="trkMdrPageInfo" style="font-size:12px; font-weight:bold; color:#f39c12;">Page 1 of 1</span>
-           <button class="btn-small" id="btnNextTrkMdr" onclick="trkNextPage('TrkMdr')" style="margin:0; background:#3B75B4; font-weight:bold;">Next &raquo;</button>
+           <span id="trkMdrPageInfo" style="font-size:12px; font-weight:bold; color:#b45309;">Page 1 of 1</span>
+           <button class="btn-small" id="btnNextTrkMdr" onclick="trkNextPage('TrkMdr')" style="margin:0; background:#1d5fa8; font-weight:bold;">Next &raquo;</button>
         </div>
       </div>
     </div>
@@ -1032,16 +1064,16 @@ function tarikDataLayout(iframe, isHardRefresh) {
   <div id="missingPricesModal" class="modal-overlay" style="display:none; z-index:10010;">
       <div class="modal-box modal-box-lg" style="width:750px; max-width:95%; display:flex; flex-direction:column; height:85vh;">
           <div class="header-bar">
-              <h3 style="margin:0; color:#f39c12;">🔍 REKONSILIASI HARGA MATERIAL (NO ACTION)</h3>
-              <button class="btn-small" style="background:#dc3545;" onclick="document.getElementById('missingPricesModal').style.display='none'">✖</button>
+              <h3 style="margin:0; color:#b45309;"> REKONSILIASI HARGA MATERIAL (NO ACTION)</h3>
+              <button class="btn-small" style="background:#b91c1c;" onclick="document.getElementById('missingPricesModal').style.display='none'">×</button>
           </div>
           
           <div style="display:flex; gap:10px; margin-top:10px;">
-              <div style="flex:1; background:#fff8e1; border:1px dashed #f39c12; padding:12px; border-radius:6px; text-align:center; cursor:pointer;" onclick="downloadMissingPricesExcel()">
-                  <span style="font-size:18px;">📥</span> <strong style="color:#d35400; font-size:12px;">Download Data Missing (Excel)</strong>
+              <div style="flex:1; background:#fff8e1; border:1px dashed #b45309; padding:12px; border-radius:6px; text-align:center; cursor:pointer;" onclick="downloadMissingPricesExcel()">
+                  <strong style="color:#d35400; font-size:12px;">Download Data Missing (Excel)</strong>
               </div>
-              <div style="flex:1; background:#f8fafc; border:1px dashed #3B75B4; padding:12px; border-radius:6px; text-align:center; cursor:pointer;" onclick="document.getElementById('missingExcelFile').click()">
-                  <span style="font-size:18px;">📁</span> <strong style="color:#3B75B4; font-size:12px;">Upload File Perbaikan Excel Disini</strong>
+              <div style="flex:1; background:#f8fafc; border:1px dashed #1d5fa8; padding:12px; border-radius:6px; text-align:center; cursor:pointer;" onclick="document.getElementById('missingExcelFile').click()">
+                  <strong style="color:#1d5fa8; font-size:12px;">Upload File Perbaikan Excel Disini</strong>
                   <input type="file" id="missingExcelFile" accept=".xlsx, .xls" style="display:none;" onchange="processMissingExcel(this)">
               </div>
           </div>
@@ -1061,7 +1093,7 @@ function tarikDataLayout(iframe, isHardRefresh) {
               </table>
           </div>
           
-          <button class="btn-green" id="btnSaveMissingPrices" style="margin-top:12px; padding:12px; font-size:14px;" onclick="saveMissingPricesInline()">💾 SIMPAN PERUBAHAN HARGA <span id="saveMissingSpin" style="display:none;" class="spinner"></span></button>
+          <button class="btn-green" id="btnSaveMissingPrices" style="margin-top:12px; padding:12px; font-size:14px;" onclick="saveMissingPricesInline()"> SIMPAN PERUBAHAN HARGA <span id="saveMissingSpin" style="display:none;" class="spinner"></span></button>
       </div>
   </div>
 
@@ -1069,8 +1101,8 @@ function tarikDataLayout(iframe, isHardRefresh) {
 z-index:9500;">
     <div class="modal-box" style="width: 550px; max-width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="header-bar" style="flex-shrink:0;">
-          <h3 style="margin:0; color:#9b59b6;">⚙️ DEFINE TRACKING STATUS</h3>
-          <button class="btn-small" style="background:#dc3545;" onclick="closeDefineStatusModal()">✖</button>
+          <h3 style="margin:0; color:#9b59b6;"> DEFINE TRACKING STATUS</h3>
+          <button class="btn-small" style="background:#b91c1c;" onclick="closeDefineStatusModal()">×</button>
       </div>
       <p style="font-size:12px; color:#555; flex-shrink:0; margin-bottom: 10px;">Pilih Defined Status baku pada kolom di sebelah kanan.</p>
       <div style="flex-grow: 1; overflow-y: auto; overflow-x: hidden; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 10px; background: #fff;">
@@ -1085,28 +1117,28 @@ z-index:9500;">
           <tbody id="defineStatusBody" style="font-size: 12px;"></tbody>
         </table>
       </div>
-      <button class="btn-green" id="btnSaveMapping" style="margin-top:10px; flex-shrink:0;" onclick="saveDefineStatus()">💾 Save & Update All Data <span id="mapSpin" style="display:none" class="spinner"></span></button>
+      <button class="btn-green" id="btnSaveMapping" style="margin-top:10px; flex-shrink:0;" onclick="saveDefineStatus()"> Save & Update All Data <span id="mapSpin" style="display:none" class="spinner"></span></button>
     </div>
   </div>
 
   <div id="customModal" class="modal-overlay" style="display:none;">
     <div class="modal-box">
-      <h3 style="margin-top:0; color:#dc3545;">⚠️ Warning</h3>
+      <h3 style="margin-top:0; color:#b91c1c;"> Warning</h3>
       <p style="font-size:14px; color:#555;">Are you sure you want to leave this page? Unsaved changes will be lost.</p>
       <div style="display:flex; gap:10px; margin-top:20px;">
         <button onclick="closeModal()" style="background:#6c757d; margin:0; width:100%;">No, Stay</button>
-        <button onclick="confirmCancel()" style="background:#dc3545; margin:0; width:100%;">Yes, Leave</button>
+        <button onclick="confirmCancel()" style="background:#b91c1c; margin:0; width:100%;">Yes, Leave</button>
       </div>
     </div>
   </div>
 
   <div id="syncModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:9999; justify-content:center; align-items:center; backdrop-filter: blur(2px);">
     <div class="card" style="text-align: center; max-width: 350px; padding: 30px;">
-      <h3 style="color:#f39c12; margin-top:0;">🔄 Konfirmasi Sinkronisasi</h3>
+      <h3 style="color:#b45309; margin-top:0;"> Konfirmasi Sinkronisasi</h3>
       <p style="font-size: 14px; color: #555;">Proses ini akan menarik ulang <b>SEMUA</b> data dari link Google Sheet yang tersimpan (Material & Tracking).</p>
-      <p style="font-size: 13px; color: #dc3545; font-weight:bold; background:#ffeeba; padding:8px; border-radius:5px;">Proses ini mungkin memakan waktu 1-2 menit. Lanjutkan?</p>
+      <p style="font-size: 13px; color: #b91c1c; font-weight:bold; background:#ffeeba; padding:8px; border-radius:5px;">Proses ini mungkin memakan waktu 1-2 menit. Lanjutkan?</p>
       <div style="margin-top: 25px; display: flex; justify-content: space-around;">
-        <button class="btn-small" style="background:#dc3545; width:45%;" onclick="closeSyncModal()">Batal</button>
+        <button class="btn-small" style="background:#b91c1c; width:45%;" onclick="closeSyncModal()">Batal</button>
         <button class="btn-small btn-green" style="width:45%;" onclick="proceedMassUpdate()">Lanjutkan</button>
       </div>
     </div>
@@ -1114,31 +1146,31 @@ z-index:9500;">
 
   <div id="deleteModal" class="modal-overlay" style="display:none;">
     <div class="modal-box">
-      <h3 style="margin-top:0; color:#dc3545;">🗑 Delete Record</h3>
+      <h3 style="margin-top:0; color:#b91c1c;"> Delete Record</h3>
       <p style="font-size:14px; color:#555;">Are you sure you want to delete this record?</p>
       <input type="hidden" id="deleteRowIndex">
       <input type="hidden" id="deleteAcReg">
       <input type="hidden" id="deleteRev">
       <div style="display:flex; gap:10px; margin-top:20px;">
         <button onclick="closeDeleteModal()" style="background:#6c757d; margin:0; width:100%;">Cancel</button>
-        <button onclick="executeDelete()" style="background:#dc3545; margin:0; width:100%;">Yes, Delete</button>
+        <button onclick="executeDelete()" style="background:#b91c1c; margin:0; width:100%;">Yes, Delete</button>
       </div>
     </div>
   </div>
 
   <div id="generalAlertModal" class="modal-overlay" style="display:none; z-index:10001;">
     <div class="modal-box">
-      <h3 id="alertTitle" style="margin-top:0; color:#3B75B4;">🔔 Notification</h3>
+      <h3 id="alertTitle" style="margin-top:0; color:#1d5fa8;"> Notification</h3>
       <p id="alertMessage" style="font-size:14px; color:#555; line-height: 1.5;"></p>
       <div style="display:flex; justify-content:center; margin-top:20px;">
-        <button id="alertBtn" onclick="closeAlertModal()" style="margin:0; width:auto; padding: 10px 30px; background:#3B75B4;">OK</button>
+        <button id="alertBtn" onclick="closeAlertModal()" style="margin:0; width:auto; padding: 10px 30px; background:#1d5fa8;">OK</button>
       </div>
     </div>
   </div>
 
   <div id="forgotPassModal" class="modal-overlay" style="display:none;">
     <div class="modal-box">
-      <h3 style="margin-top:0; color:#f39c12;">🔒 Forgot Password / Help</h3>
+      <h3 style="margin-top:0; color:#b45309;"> Forgot Password / Help</h3>
       <p style="font-size:14px; color:#555; line-height: 1.5;">WhatsApp admin at <b>wa.me/+6281318427266</b> for any problem.</p>
       <div style="display:flex; justify-content:center; margin-top:20px;">
         <button onclick="closeForgotPassModal()" style="background:#6c757d; margin:0; width:auto; padding: 10px 30px;">Close</button>
@@ -1148,8 +1180,8 @@ z-index:9500;">
 
   <div id="adminModal" class="modal-overlay" style="display:none;">
     <div class="modal-box" style="width: 550px; max-width: 95%;">
-      <h3 style="margin-top:0; color:#3B75B4;">⚙️ Manage Admins</h3>
-      <input type="text" id="adminSearchInput" onkeyup="filterAdminTable()" placeholder="🔍 Search EmpID, Name, or Role..." style="margin-bottom: 10px; width: 100%; border: 1px solid #3B75B4; padding: 10px; border-radius: 6px;">
+      <h3 style="margin-top:0; color:#1d5fa8;"> Manage Admins</h3>
+      <input type="text" id="adminSearchInput" onkeyup="filterAdminTable()" placeholder=" Search EmpID, Name, or Role..." style="margin-bottom: 10px; width: 100%; border: 1px solid #1d5fa8; padding: 10px; border-radius: 6px;">
       <div class="table-container" style="max-height: 400px; text-align:left;">
         <table style="min-width: 100%;">
           <thead><tr><th>EmpID</th><th>Name</th><th>Role</th><th>Admin Status</th><th style="text-align:center;">Action</th></tr></thead>
@@ -1162,7 +1194,7 @@ z-index:9500;">
 
   <div id="logModal" class="modal-overlay" style="display:none;">
     <div class="modal-box" style="width: 800px; max-width: 95%;">
-      <h3 style="margin-top:0; color:#17a2b8;">📋 System Activity Logs (Top 100)</h3>
+      <h3 style="margin-top:0; color:#17a2b8;"> System Activity Logs (Top 100)</h3>
       <div class="table-container" style="max-height: 400px; text-align:left;">
         <table style="min-width: 100%; font-size: 12px;">
           <thead><tr><th>Timestamp</th><th>EmpID</th><th>Name</th><th>Action</th><th>Details</th></tr></thead>
@@ -1184,8 +1216,8 @@ z-index:9500;">
   <div id="showMaterialModal" class="modal-overlay" style="display:none; z-index:9000;">
     <div class="modal-box" style="width: 95%; max-width: 1200px; height: 90vh; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="header-bar" style="flex-shrink:0;">
-          <h3 id="showMaterialTitle" style="margin:0; color:#3B75B4;">MATERIAL DETAILS</h3>
-          <button class="btn-small" style="background:#dc3545;" onclick="closeShowMaterial()">✖ Close</button>
+          <h3 id="showMaterialTitle" style="margin:0; color:#1d5fa8;">MATERIAL DETAILS</h3>
+          <button class="btn-small" style="background:#b91c1c;" onclick="closeShowMaterial()"> Close</button>
       </div>
       <div id="viewMrmDetail" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; margin-top:15px;">
         <div class="table-container" style="flex-grow: 1; max-height:none; overflow:auto;">
@@ -1196,8 +1228,8 @@ z-index:9500;">
         </div>
         <div id="mrmPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
            <button class="btn-small" id="btnPrevMrm" onclick="mrmPrevPage()" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
-           <span id="mrmPageInfo" style="font-size:12px; font-weight:bold; color:#3B75B4;">Page 1 of 1</span>
-           <button class="btn-small" id="btnNextMrm" onclick="mrmNextPage()" style="margin:0; background:#3B75B4; font-weight:bold;">Next &raquo;</button>
+           <span id="mrmPageInfo" style="font-size:12px; font-weight:bold; color:#1d5fa8;">Page 1 of 1</span>
+           <button class="btn-small" id="btnNextMrm" onclick="mrmNextPage()" style="margin:0; background:#1d5fa8; font-weight:bold;">Next &raquo;</button>
         </div>
       </div>
     </div>
@@ -1206,8 +1238,8 @@ z-index:9500;">
   <div id="defineMaterialStatusModal" class="modal-overlay" style="display:none; z-index:9500;">
     <div class="modal-box" style="width: 550px; max-width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="header-bar" style="flex-shrink:0;">
-          <h3 style="margin:0; color:#9b59b6;">⚙️ DEFINE MATERIAL COLOR</h3>
-          <button class="btn-small" style="background:#dc3545;" onclick="closeDefineMaterialStatusModal()">✖</button>
+          <h3 style="margin:0; color:#9b59b6;"> DEFINE MATERIAL COLOR</h3>
+          <button class="btn-small" style="background:#b91c1c;" onclick="closeDefineMaterialStatusModal()">×</button>
       </div>
       <p style="font-size:12px; color:#555; flex-shrink:0; margin-bottom: 10px;">Pilih warna untuk menyorot row berdasarkan Defined Material Status.</p>
       <div style="flex-grow: 1; overflow-y: auto; overflow-x: hidden; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 10px; background: #fff;">
@@ -1221,11 +1253,12 @@ z-index:9500;">
           <tbody id="defineMaterialBody" style="font-size: 12px;"></tbody>
         </table>
       </div>
-      <button class="btn-green" id="btnSaveMatMapping" style="margin-top:10px; flex-shrink:0;" onclick="saveDefineMaterialStatus()">💾 Save Mapping <span id="mapMatSpin" style="display:none" class="spinner"></span></button>
+      <button class="btn-green" id="btnSaveMatMapping" style="margin-top:10px; flex-shrink:0;" onclick="saveDefineMaterialStatus()"> Save Mapping <span id="mapMatSpin" style="display:none" class="spinner"></span></button>
     </div>
   </div>
   
-  <script src="app.js?v=5.0"></script>
+  <div id="toastRoot" role="status" aria-live="polite"></div>
+  <script src="app.js?v=6.0"></script>
 
   
   <div id="colorPalettePopover"></div>
@@ -1237,11 +1270,11 @@ z-index:9500;">
 
 <div id="deleteDmModal" class="modal-overlay" style="display:none; z-index:10005;">
     <div class="modal-box">
-      <h3 style="margin-top:0; color:#dc3545;">🗑 Delete Daily Menu</h3>
+      <h3 style="margin-top:0; color:#b91c1c;"> Delete Daily Menu</h3>
       <p style="font-size:14px; color:#555;">Are you sure you want to delete this Daily Menu record? This action cannot be undone.</p>
       <div style="display:flex; gap:10px; margin-top:20px;">
         <button onclick="document.getElementById('deleteDmModal').style.display='none'" style="background:#6c757d; margin:0; width:100%;">Cancel</button>
-        <button onclick="executeDeleteDm()" style="background:#dc3545; margin:0; width:100%;">Yes, Delete</button>
+        <button onclick="executeDeleteDm()" style="background:#b91c1c; margin:0; width:100%;">Yes, Delete</button>
       </div>
     </div>
   </div>
@@ -1414,7 +1447,7 @@ z-index:9500;">
 
 <div id="ganttConfirmModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:99999; justify-content:center; align-items:center;">
   <div style="background:white; padding:25px; border-radius:10px; width:450px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#8e44ad;">💾 Konfirmasi Penyimpanan</h3>
+    <h3 style="margin-top:0; color:#8e44ad;"> Konfirmasi Penyimpanan</h3>
     <p style="font-size:14px; color:#555; margin-bottom:10px;">Pilih metode penyimpanan untuk data Gantt Chart ini:</p>
     <p style="font-size:12px; color:#e74c3c; font-weight:bold; background:#ffebeb; padding:8px; border-radius:6px; margin-bottom:20px;">Pastikan jadwal task tidak ada yang meleset keluar dari kalender sebelum Anda menyimpan!</p>
     
@@ -1463,9 +1496,9 @@ z-index:9500;">
             </div>
             
             <div style="display: flex; align-items: center; gap: 8px; margin-left: 10px;">
-                <button onclick="toggleDarkMode()" style="background:#334155; color:white; border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" title="Toggle Dark Mode">🌙</button>
+                <button onclick="toggleDarkMode()" style="background:#334155; color:white; border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" title="Toggle Dark Mode">◐</button>
 
-                <button onclick="closeTVDashboard()" style="background:#EF4444; color:white; border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" title="Close Dashboard">✖</button>
+                <button onclick="closeTVDashboard()" style="background:#EF4444; color:white; border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" title="Close Dashboard">×</button>
             </div>
         </div>
     </div>
@@ -1520,7 +1553,7 @@ z-index:9500;">
                     <div id="tvMatChartWrapper" style="position: relative;height: 35px; width: 100%;"><canvas id="tvMatStackChart"></canvas></div>
                     <div id="tvMatLegend" class="custom-legend" style="margin-top: 10px;overflow-y:auto; max-height:100px; padding-right:5px;"></div>
                     
-                    <div class="card-title" style="margin: 15px 0 5px 0; font-size:11px; color:#e67e22; letter-spacing: 0.5px;">💰 TOTAL COST AVOIDANCE</div>
+                    <div class="card-title" style="margin: 15px 0 5px 0; font-size:11px; color:#c2410c; letter-spacing: 0.5px;"> TOTAL COST AVOIDANCE</div>
                     <div style="background:#fffcf5; border:1px solid #fde68a; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);">
                         <div id="tv-cost-total" style="font-size:24px; font-weight:900; color:#d35400; text-align:center; border-bottom:1px dashed #fde68a; padding-bottom:6px; font-family:'Inter', sans-serif;">$ 0.00</div>
                         <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:#475569; font-family:'Inter', sans-serif;">
