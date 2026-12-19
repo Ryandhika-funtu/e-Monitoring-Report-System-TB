@@ -450,13 +450,13 @@ function switchTab(tabName) {
       toggleTvScroll();
   }
 
-  // Matikan semua tombol dan sembunyikan semua halaman (Sudah dibersihkan duplikatnya)
-  ['tabDashboard', 'tabMaterial', 'tabTracking', 'tabDaily', 'tabReporting', 'tabGantt', 'tabTv'].forEach(t => {
+  // Matikan semua tombol dan sembunyikan semua halaman
+  ['tabDashboard', 'tabParking', 'tabMaterial', 'tabTracking', 'tabDaily', 'tabReporting', 'tabGantt', 'tabTv'].forEach(t => {
       let el = document.getElementById(t);
       if(el) el.classList.remove('active');
   });
 
-  ['viewDashboard', 'viewMaterial', 'viewTracking', 'viewDaily', 'viewReporting', 'viewGantt', 'viewTvDashboard'].forEach(v => {
+  ['viewDashboard', 'viewParking', 'viewMaterial', 'viewTracking', 'viewDaily', 'viewReporting', 'viewGantt', 'viewTvDashboard'].forEach(v => {
       let el = document.getElementById(v);
       if(el) el.style.display = 'none';
   });
@@ -483,7 +483,15 @@ function switchTab(tabName) {
     if(defineMatWrapper) defineMatWrapper.style.display = 'none';
     renderDashboardTable(); 
 
+  } else if(tabName === 'parking') {
+    document.getElementById('tabParking').classList.add('active');
+    document.getElementById('viewParking').style.display = 'block';
+    if(defineMatWrapper) defineMatWrapper.style.display = 'none';
+    if(typeof refreshParkingLayout === 'function') refreshParkingLayout();
+    setTimeout(() => { if(typeof autoScaleLayout === 'function') autoScaleLayout(); }, 150);
+
   } else if(tabName === 'material') {
+
         document.getElementById('tabMaterial').classList.add('active');
         document.getElementById('viewMaterial').style.display = 'block';
         if(defineMatWrapper && !isViewOnly) defineMatWrapper.style.display = 'flex';
