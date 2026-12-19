@@ -78,7 +78,7 @@
         <a href="https://wa.me/6281318427266" target="_blank" rel="noopener">
           <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://wa.me/6281318427266" alt="QR WhatsApp admin" class="qr-image" loading="lazy">
         </a>
-        <p class="qr-url">wa.me/+6281318427266</p>
+        <p class="qr-url">wa.me/6281318427266</p>
       </div>
     </div>
   </main>
@@ -96,13 +96,13 @@
         </div>
 
         <nav class="sidebar-nav">
-          <button class="nav-btn active" id="tabDashboard" onclick="switchTab('dashboard')">
-            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            Daily Report
-          </button>
           <button class="nav-btn" id="tabAnalytics" onclick="switchTab('analytics')">
             <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
             Analytics
+          </button>
+          <button class="nav-btn active" id="tabDashboard" onclick="switchTab('dashboard')">
+            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Daily Report
           </button>
           <button class="nav-btn" id="tabParking" onclick="switchTab('parking')">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.2-1.1.7l-1.2 3.1c-.1.4 0 .8.4 1l6.1 3.1-3.1 3.1-2.5-.5c-.4-.1-.8.1-1 .4l-.8 1.4 3.4 1.8 1.8 3.4 1.4-.8c.3-.2.5-.6.4-1l-.5-2.5 3.1-3.1 3.1 6.1c.2.4.6.5 1 .4l3.1-1.2c.5-.2.8-.6.7-1.1z"/></svg>
@@ -139,7 +139,7 @@
           <a href="https://wa.me/6281318427266" target="_blank" rel="noopener" class="sidebar-qr-link">
             <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://wa.me/6281318427266" alt="QR WhatsApp admin" class="sidebar-qr" loading="lazy">
           </a>
-          <a href="https://wa.me/6281318427266" target="_blank" rel="noopener" class="sidebar-contact-url">wa.me/+6281318427266</a>
+          <a href="https://wa.me/6281318427266" target="_blank" rel="noopener" class="sidebar-contact-url">wa.me/6281318427266</a>
           <div class="sidebar-copy">&copy; 2026 Created by IGNPRPP</div>
         </div>
 
@@ -192,6 +192,30 @@
               <button type="button" data-p="monthly" onclick="setAnlPeriod('monthly')">Bulanan</button>
             </div>
             <button type="button" class="btn-small btn-secondary" onclick="loadAnalytics(true)">Refresh</button>
+          </div>
+        </div>
+
+        <div class="anl-filterbar">
+          <div class="anl-f"><span class="anl-fl">Hangar</span>
+            <div class="seg" id="anlHangarSeg" role="group" aria-label="Hangar">
+              <button type="button" class="on" data-h="ALL" onclick="setAnlHangar('ALL')">Semua</button>
+              <button type="button" data-h="Hangar 1" onclick="setAnlHangar('Hangar 1')">Hangar 1</button>
+              <button type="button" data-h="Hangar 3" onclick="setAnlHangar('Hangar 3')">Hangar 3</button>
+            </div>
+          </div>
+          <div class="anl-f" id="anlRangeDaily"><span class="anl-fl">Tanggal</span><input type="date" id="anlFromD" class="anl-in"><span class="anl-sep">s/d</span><input type="date" id="anlToD" class="anl-in"></div>
+          <div class="anl-f" id="anlRangeWeekly" style="display:none"><span class="anl-fl">Minggu ke</span><input type="week" id="anlFromW" class="anl-in"><span class="anl-sep">s/d</span><input type="week" id="anlToW" class="anl-in"></div>
+          <div class="anl-f" id="anlRangeMonthly" style="display:none"><span class="anl-fl">Bulan</span><input type="month" id="anlFromM" class="anl-in"><span class="anl-sep">s/d</span><input type="month" id="anlToM" class="anl-in"></div>
+          <div class="anl-f">
+            <button type="button" class="btn-small btn-primary" onclick="applyAnlRange()">Terapkan</button>
+            <button type="button" class="btn-small btn-ghost" onclick="resetAnlRange()">Reset</button>
+          </div>
+          <div class="anl-f anl-presets"><span class="anl-fl">Cepat</span>
+            <button type="button" class="chip-btn" onclick="setAnlPreset('7d')">7 hari</button>
+            <button type="button" class="chip-btn" onclick="setAnlPreset('30d')">30 hari</button>
+            <button type="button" class="chip-btn" onclick="setAnlPreset('90d')">90 hari</button>
+            <button type="button" class="chip-btn" onclick="setAnlPreset('month')">Bulan ini</button>
+            <button type="button" class="chip-btn" onclick="setAnlPreset('year')">Tahun ini</button>
           </div>
         </div>
 
@@ -321,7 +345,7 @@
           <div id="layoutScaleBox" style="position: relative; overflow: hidden;">
             <iframe 
               id="layoutIframe"
-              src="https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false" 
+              src="https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false&gridlines=false" 
               style="position: absolute; top: 0; left: 0; border: none; pointer-events: none; overflow: hidden !important; transform-origin: top left;" 
               scrolling="no">
             </iframe>
@@ -392,7 +416,7 @@ function refreshParkingLayout(isManual = false) {
 
   // 2. Fungsi Inti Penarik Data (TANPA DIKOSONGKAN)
   const tarikDataAman = () => {
-    let baseUrl = "https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false";
+    let baseUrl = "https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false&gridlines=false";
     let uniqueID = "&t=" + new Date().getTime() + "&r=" + Math.random();
     
     // Setel tindakan ketika gambar baru sudah selesai dimuat
@@ -418,7 +442,7 @@ function refreshParkingLayout(isManual = false) {
 
 // Fungsi inti untuk mengeksekusi penarikan data
 function tarikDataLayout(iframe, isHardRefresh) {
-  const baseUrl = "https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false";
+  const baseUrl = "https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false&gridlines=false";
   
   // Parameter acak berlapis agar menembus cache
   let forceUpdate = "&t=" + new Date().getTime() + "&r=" + Math.random() + "&ver=" + Math.floor(Math.random() * 10000);
@@ -1255,7 +1279,7 @@ z-index:9500;">
   <div id="forgotPassModal" class="modal-overlay" style="display:none;">
     <div class="modal-box">
       <h3 style="margin-top:0; color:#b45309;"> Forgot Password / Help</h3>
-      <p style="font-size:14px; color:#555; line-height: 1.5;">WhatsApp admin at <b>wa.me/+6281318427266</b> for any problem.</p>
+      <p style="font-size:14px; color:#555; line-height: 1.5;">WhatsApp admin at <b>wa.me/6281318427266</b> for any problem.</p>
       <div style="display:flex; justify-content:center; margin-top:20px;">
         <button class="btn-small btn-ghost" onclick="closeForgotPassModal()" style="margin:0; width:auto; padding: 10px 30px">Close</button>
       </div>
