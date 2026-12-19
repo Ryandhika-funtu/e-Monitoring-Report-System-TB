@@ -125,6 +125,7 @@ a { color: var(--blue); }
 
 #loginPage .field { margin-bottom: 12px; }
 #loginPage button { width: 100%; }
+#loginPage button.eye { width: auto; }
 #welcomeLogin, #welcomeSetup {
   text-align: center; font-size: 13px; font-weight: 600; color: var(--navy);
   background: var(--blue-soft); border-radius: var(--radius-sm); padding: 9px 12px; margin-bottom: 14px;
