@@ -106,7 +106,7 @@ window.google.script = { run: new Proxy({}, { get(_, name) { return makeRunner()
 const APP_PALETTE = [
   '#FFFFFF', '#F2F2F2', '#D1D5DB', '#9CA3AF', '#4B5563', // Greys
   '#A7F3D0', '#FDE68A', '#FBCFE8', '#BFDBFE', '#DDD6FE', // Pastels
-  '#10B981', '#F59E0B', '#EF4444', '#3B82F6', '#8B5CF6'  // Saturated
+  '#3f8f5f', '#c58b2a', '#b4443b', '#2f6fa8', '#7a6aa8'  // Muted
 ];
 
 const COL = {
@@ -545,12 +545,12 @@ function switchTab(tabName) {
   }
 
   // Matikan semua tombol dan sembunyikan semua halaman
-  ['tabDashboard', 'tabParking', 'tabMaterial', 'tabTracking', 'tabDaily', 'tabReporting', 'tabGantt', 'tabTv'].forEach(t => {
+  ['tabDashboard', 'tabAnalytics', 'tabParking', 'tabMaterial', 'tabTracking', 'tabDaily', 'tabReporting', 'tabGantt', 'tabTv'].forEach(t => {
       let el = document.getElementById(t);
       if(el) el.classList.remove('active');
   });
 
-  ['viewDashboard', 'viewParking', 'viewMaterial', 'viewTracking', 'viewDaily', 'viewReporting', 'viewGantt', 'viewTvDashboard'].forEach(v => {
+  ['viewDashboard', 'viewAnalytics', 'viewParking', 'viewMaterial', 'viewTracking', 'viewDaily', 'viewReporting', 'viewGantt', 'viewTvDashboard'].forEach(v => {
       let el = document.getElementById(v);
       if(el) el.style.display = 'none';
   });
@@ -576,6 +576,12 @@ function switchTab(tabName) {
     document.getElementById('viewDashboard').style.display = 'block';
     if(defineMatWrapper) defineMatWrapper.style.display = 'none';
     renderDashboardTable(); 
+
+  } else if(tabName === 'analytics') {
+    document.getElementById('tabAnalytics').classList.add('active');
+    document.getElementById('viewAnalytics').style.display = 'block';
+    if(defineMatWrapper) defineMatWrapper.style.display = 'none';
+    loadAnalytics(false);
 
   } else if(tabName === 'parking') {
     document.getElementById('tabParking').classList.add('active');
@@ -723,13 +729,13 @@ function showMainWorkspace() {
     .withFailureHandler(err => {
       closeAlertModal();
       showToast(" Gagal terhubung ke Server Google. Mohon periksa koneksi internet Anda dan Refresh halaman.");
-      document.getElementById("dashboardBody").innerHTML = `<tr><td colspan='8' style='text-align:center; color:red; font-weight:bold;'>Koneksi Gagal: ${err.message}</td></tr>`;
+      document.getElementById("dashboardBody").innerHTML = `<tr><td colspan='8' style='text-align:center; color:red; font-weight:bold;'>Koneksi Gagal: ${esc(err.message)}</td></tr>`;
     })
     .getAllInitialData();
 }
 
 const tvHeaderPalette = [
-  '#2c3e50', '#27ae60', '#2980b9', '#8e44ad', '#c0392b', '#16a085', '#d35400', '#2d3436', '#6c5ce7', '#0984e3'
+  '#1f3a5f', '#3f8f5f', '#2f6fa8', '#6b5b95', '#a8372f', '#3f8f8b', '#a8681f', '#2c3e55', '#7a6aa8', '#2f6fa8'
 ];
 
 function getRandomHeaderColor() {
@@ -837,11 +843,11 @@ function renderTvDashboard(isSilent = false, preloadedMatData = null) {
         let otherPct = totalMat > 0 ? parseFloat(((otherCount / totalMat) * 100).toFixed(1)) : 0;
         
         let barHtml = "";
-        if (readyCount > 0) barHtml += `<div data-tooltip="${detailedTooltip}" style="width: ${readyPct}%; background-color: #2ecc71; height: 100%; border-right: 1px solid rgba(255,255,255,0.3);"></div>`;
-        if (otherCount > 0) barHtml += `<div data-tooltip="${detailedTooltip}" style="width: ${otherPct}%; background-color: #e74c3c; height: 100%;"></div>`;
+        if (readyCount > 0) barHtml += `<div data-tooltip="${detailedTooltip}" style="width: ${readyPct}%; background-color: #3f8f5f; height: 100%; border-right: 1px solid rgba(255,255,255,0.3);"></div>`;
+        if (otherCount > 0) barHtml += `<div data-tooltip="${detailedTooltip}" style="width: ${otherPct}%; background-color: #b4443b; height: 100%;"></div>`;
         materialHtml = `
         <div style="margin-top: 10px; border-top: 1px dashed #ccc; padding-top: 10px;">
-          <div style="display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 4px;"><span style="font-weight:bold; color:#2c3e50;">MATERIAL STATUS</span><span style="font-weight:bold; color:#2c3e50;">Ready: ${readyCount}/${totalMat} (${readyPct}%)</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 4px;"><span style="font-weight:bold; color:#1f3a5f;">MATERIAL STATUS</span><span style="font-weight:bold; color:#1f3a5f;">Ready: ${readyCount}/${totalMat} (${readyPct}%)</span></div>
           <div style="display: flex; overflow: hidden; height: 10px; border-radius: 4px; background: #eee; cursor: help;">${barHtml}</div>
         </div>`;
         
@@ -850,8 +856,8 @@ function renderTvDashboard(isSilent = false, preloadedMatData = null) {
         const fmtUsd = (num) => "$ " + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         finHtml = `
         <div style="margin-top: 8px; background:#fffcf5; border:1px solid #fde68a; border-radius:6px; padding:8px; display:flex; flex-direction:column; gap:4px;">
-           <div style="font-size: 9px; font-weight: bold; color: #d35400;">COST AVOIDANCE (PENDING NO ACTION)</div>
-           <div style="font-size: 14px; font-weight: 900; color: #d35400;">${fmtUsd(fin.total)}</div>
+           <div style="font-size: 9px; font-weight: bold; color: #a8681f;">COST AVOIDANCE (PENDING NO ACTION)</div>
+           <div style="font-size: 14px; font-weight: 900; color: #a8681f;">${fmtUsd(fin.total)}</div>
            <div style="display:flex; justify-content:space-between; font-size:9px; font-weight:700; color:#475569;">
                <span>JC: <span style="color:#2563EB;">${fmtUsd(fin.jc)}</span></span>
                <span>MDR: <span style="color:#d97706;">${fmtUsd(fin.mdr)}</span></span>
@@ -885,35 +891,35 @@ function renderTvDashboard(isSilent = false, preloadedMatData = null) {
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
             <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
               <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Location</span>
-              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">${esc(hangar)} <br> ${esc(loc)}</strong>
+              <strong style="color: #1f3a5f; font-size: 11px; line-height: 1.2;">${esc(hangar)} <br> ${esc(loc)}</strong>
             </div>
             <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
               <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Maint. Type</span>
-              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">${esc(maintType)} <br> (${esc(acType)})</strong>
+              <strong style="color: #1f3a5f; font-size: 11px; line-height: 1.2;">${esc(maintType)} <br> (${esc(acType)})</strong>
             </div>
             <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
               <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Timeline</span>
-              <strong style="color: #2c3e50; font-size: 11px; line-height: 1.2;">Start: ${esc(startStr)}<br>Target: ${esc(rtsStr)}</strong>
+              <strong style="color: #1f3a5f; font-size: 11px; line-height: 1.2;">Start: ${esc(startStr)}<br>Target: ${esc(rtsStr)}</strong>
             </div>
             <div class="${remainClass}" style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
               <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">${remainLabel}</span>
-              <strong style="color: #2c3e50; font-size: 14px; line-height: 1.2;">${displayDays} Days</strong>
+              <strong style="color: #1f3a5f; font-size: 14px; line-height: 1.2;">${displayDays} Days</strong>
             </div>
           </div>
           
           <div style="margin-bottom: 10px;">
             <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>OVERALL TASK (${esc(taskClose)}/${esc(totalTask)})</span><span>${esc(pctTask)}</span></div>
-            <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #27ae60, #2ecc71); height: 100%; border-radius: 10px; width: ${esc(pctTask)};"></div></div>
+            <div style="background: #e9eef4; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #3f8f5f, #3f8f5f); height: 100%; border-radius: 10px; width: ${esc(pctTask)};"></div></div>
           </div>
           
           <div style="display: flex; gap: 10px; margin-bottom: 5px;">
             <div style="flex: 1;">
               <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>JC (${esc(jcClose)}/${esc(totalJc)})</span><span>${esc(pctJc)}</span></div>
-              <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #2980b9, #3498db); height: 100%; border-radius: 10px; width: ${esc(pctJc)};"></div></div>
+              <div style="background: #e9eef4; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #2f6fa8, #2f6fa8); height: 100%; border-radius: 10px; width: ${esc(pctJc)};"></div></div>
             </div>
             <div style="flex: 1;">
               <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>MDR (${esc(mdrClose)}/${esc(totalMdr)})</span><span>${esc(pctMdr)}</span></div>
-              <div style="background: #ecf0f1; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #d35400, #b45309); height: 100%; border-radius: 10px; width: ${esc(pctMdr)};"></div></div>
+              <div style="background: #e9eef4; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #a8681f, #b45309); height: 100%; border-radius: 10px; width: ${esc(pctMdr)};"></div></div>
             </div>
           </div>
           
@@ -991,8 +997,8 @@ function getActionButtonsHTML(rev, ac, type = 'dashboard') {
   if (isViewOnly) return '<span class="readonly-tag">Read only</span>';
   if (type === 'dashboard') {
     return `<div class="row-actions">
-      <button class="btn-small btn-green" onclick="showInputFormByAc('${jsq(rev)}', '${jsq(ac)}')">Edit</button>
-      <button class="btn-small btn-danger" onclick="confirmDeleteByAc('${jsq(rev)}', '${jsq(ac)}')">Delete</button>
+      <button class="btn-small btn-row" onclick="showInputFormByAc('${jsq(rev)}', '${jsq(ac)}')">Edit</button>
+      <button class="btn-small btn-row btn-row-danger" onclick="confirmDeleteByAc('${jsq(rev)}', '${jsq(ac)}')">Delete</button>
     </div>`;
   }
   return '';
@@ -1111,12 +1117,12 @@ function renderMaterialTable() {
     let tr = document.createElement("tr");
     tr.innerHTML = `<td><b>${esc(rev)}</b></td><td>${esc(ac)}</td><td>${esc(type)}</td><td><b>${esc(platform)}</b></td>
     <td style="color:#1d5fa8; font-weight:bold;">${allMatStr}</td>
-    <td style="color:#d35400; font-weight:bold;">${costAvoidStr}</td>
+    <td style="color:#a8681f; font-weight:bold;">${costAvoidStr}</td>
     <td><span style="font-weight:bold; ${colorText}">${esc(lastUpdate)}</span></td>
     <td style="text-align:center; white-space:nowrap;">
-      <button class="btn-small" style="background:#b45309; color:white; font-weight:bold;" onclick="viewChartByAc('${jsq(rev)}', '${jsq(ac)}')">Chart</button> 
-      <button class="btn-small" style="background:#1abc9c; color:white; font-weight:bold;" onclick="viewMaterialDataByAc('${jsq(rev)}', '${jsq(ac)}')">Detail</button> 
-      ${isViewOnly ? '' : `<button class="btn-small" style="background:#1d5fa8;" onclick="openMrmModalByAc('${jsq(rev)}', '${jsq(ac)}')">Update MRM</button>`}
+      <button class="btn-small btn-row"  onclick="viewChartByAc('${jsq(rev)}', '${jsq(ac)}')">Chart</button> 
+      <button class="btn-small btn-row"  onclick="viewMaterialDataByAc('${jsq(rev)}', '${jsq(ac)}')">Detail</button> 
+      ${isViewOnly ? '' : `<button class="btn-small btn-row btn-row-primary"  onclick="openMrmModalByAc('${jsq(rev)}', '${jsq(ac)}')">Update MRM</button>`}
     </td>`;
     tbody.appendChild(tr);
   });
@@ -1162,9 +1168,9 @@ function renderTrackingTable() {
     <td><span style="color:#1d5fa8; font-weight:bold;">${esc(jcPct)} Closed</span></td><td><span style="color:#b45309; font-weight:bold;">${esc(mdrPct)} Closed</span></td>
     <td><span style="font-size:10px; font-weight:bold; display:block; line-height:1.4;">${lastUpdStr}</span></td>
     <td style="text-align:center; white-space:nowrap;">
-      <button class="btn-small" style="background:#b45309; color:white; font-weight:bold;" onclick="viewTrackingChartByAc('${jsq(rev)}', '${jsq(ac)}')">Chart</button>
-      <button class="btn-small" style="background:#1abc9c; color:white; font-weight:bold;" onclick="viewTrackingDataByAc('${jsq(rev)}', '${jsq(ac)}')">Detail</button> 
-      ${isViewOnly ? '' : `<button class="btn-small" style="background:#9b59b6;" onclick="openTrackingModalByAc('${jsq(rev)}', '${jsq(ac)}')">Update</button>`}
+      <button class="btn-small btn-row"  onclick="viewTrackingChartByAc('${jsq(rev)}', '${jsq(ac)}')">Chart</button>
+      <button class="btn-small btn-row"  onclick="viewTrackingDataByAc('${jsq(rev)}', '${jsq(ac)}')">Detail</button> 
+      ${isViewOnly ? '' : `<button class="btn-small btn-row btn-row-primary"  onclick="openTrackingModalByAc('${jsq(rev)}', '${jsq(ac)}')">Update</button>`}
     </td></tr>`;
   });
   
@@ -1204,9 +1210,9 @@ function renderDailyDashboardTable() {
     let hasHistory = dailyMenuStatsMap && dailyMenuStatsMap[key];
     let actionButtonHtml = "";
     if (hasHistory) {
-        actionButtonHtml = `<button class="btn-small" style="background:#3498db; color:white;" onclick="openDailyMenuFormByAc('${jsq(rev)}', '${jsq(ac)}', 'view')" title="Lihat data terakhir">View Last</button>`;
+        actionButtonHtml = `<button class="btn-small btn-row"  onclick="openDailyMenuFormByAc('${jsq(rev)}', '${jsq(ac)}', 'view')" title="Lihat data terakhir">View Last</button>`;
     } else {
-        actionButtonHtml = isViewOnly ? `<span style="color:#999; font-style:italic;"> No Data</span>` : `<button class="btn-small btn-green" onclick="openDailyMenuFormByAc('${jsq(rev)}', '${jsq(ac)}', 'create')">Create</button>`;
+        actionButtonHtml = isViewOnly ? `<span style="color:#999; font-style:italic;"> No Data</span>` : `<button class="btn-small btn-row btn-row-primary" onclick="openDailyMenuFormByAc('${jsq(rev)}', '${jsq(ac)}', 'create')">Create</button>`;
     }
 
     htmlBuffer += `<tr>
@@ -1273,7 +1279,7 @@ function showInputForm(dataIndex = null) {
   
   let hangarSelect = document.getElementById("f_Hangar");
   if (isSuperAdmin) hangarSelect.innerHTML = '<option value="HANGAR 1">HANGAR 1</option><option value="HANGAR 3">HANGAR 3</option>'; 
-  else hangarSelect.innerHTML = `<option value="${currentHangar}">${currentHangar}</option>`;
+  else hangarSelect.innerHTML = `<option value="${esc(currentHangar)}">${esc(currentHangar)}</option>`;
 
   if(dataIndex !== null) { 
     currentYesterdayData = globalData[dataIndex].yesterday; 
@@ -1998,7 +2004,7 @@ function openChartPanel(ac, rev, key) {
         let bgColor = localColorMap[status];
   
         if (!bgColor) {
-            bgColor = ['#1d5fa8', '#b45309', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#c2410c', '#2ecc71', '#95a5a6'][index % 9];
+            bgColor = ['#1f3a5f', '#3f8f8b', '#c58b2a', '#7a6aa8', '#b4443b', '#8a97a8', '#2f6fa8', '#3f8f5f', '#9bbbd9', '#a8743a'][index % 9];
             if (status.includes("Fulfilled") || status.includes("TBS-5")) bgColor = '#15803d'; 
             if (status.includes("NO ACTION")) bgColor = '#bdc3c7'; 
         }
@@ -2068,7 +2074,7 @@ function showDrilldownChart(mainStatus, detailsData) {
       label: subStatus, 
       data: [pct], 
       rawCount: [count], 
-      backgroundColor: ['#1d5fa8', '#b45309', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#c2410c', '#2ecc71', '#95a5a6', '#15803d'][idx % 10], 
+      backgroundColor: ['#1f3a5f', '#3f8f8b', '#c58b2a', '#7a6aa8', '#b4443b', '#8a97a8', '#2f6fa8', '#3f8f5f', '#9bbbd9', '#a8743a'][idx % 10], 
       borderWidth: 1 
     });
   });
@@ -2287,38 +2293,9 @@ function sendTrackingToBackend(payload) {
   }).processTrackingUpdate(payload);
 }
 
-function viewTrackingData(index) {
-  let row = globalData[index].fullRow, rev = row[10] || "", ac = row[3] || "";
-  document.getElementById("showTrackingTitle").innerText = `TRACKING DETAILS: ${ac} (${rev})`;
-  document.getElementById("bodyTrkJc").innerHTML = "<tr><td colspan='10'>Loading...</td></tr>"; 
-  document.getElementById("bodyTrkMdr").innerHTML = "<tr><td colspan='10'>Loading...</td></tr>";
-  document.getElementById("showTrackingModal").style.display = "flex"; 
-  switchTrackingTab('jc');
-  
-  google.script.run.withSuccessHandler(res => {
-    if(res.status) { 
-        renderShowTrackingTable("TrkJc", res.jc, res.colorMap); 
-        renderShowTrackingTable("TrkMdr", res.mdr, res.colorMap); 
-    } else showToast("Gagal memuat detail: " + res.msg);
-  }).getTrackingDetails(rev, ac);
-}
 
 function closeShowTracking() { document.getElementById("showTrackingModal").style.display = "none"; }
 
-function switchTrackingTab(tab) {
-  document.getElementById('tabTrkJc').classList.remove('active'); 
-  document.getElementById('tabTrkMdr').classList.remove('active');
-  document.getElementById('viewTrkJc').style.display = 'none'; 
-  document.getElementById('viewTrkMdr').style.display = 'none';
-  
-  if(tab === 'jc') { 
-    document.getElementById('tabTrkJc').classList.add('active'); 
-    document.getElementById('viewTrkJc').style.display = 'flex'; 
-  } else { 
-    document.getElementById('tabTrkMdr').classList.add('active');
-    document.getElementById('viewTrkMdr').style.display = 'flex'; 
-  }
-}
 
 function massUpdateGS() {
   if (!isSuperAdmin) {
@@ -2362,158 +2339,11 @@ let currentShowTrackingData = {
   TrkMdr: { headers: [], rows: [], filtered: [], colorMap: {}, sortCol: -1, sortAsc: true, currentPage: 1, rowsPerPage: 100 }
 };
 
-function renderShowTrackingTable(typeId, data, colorMap) {
-  let head = document.getElementById("head" + typeId);
-  let body = document.getElementById("body" + typeId);
-  
-  if(!data || data.length <= 1) { 
-      head.innerHTML = "";
-      body.innerHTML = "<tr><td colspan='10' style='text-align:center;'>No Data Available</td></tr>"; 
-      return; 
-  }
-  
-  let headers = data.shift();
-  currentShowTrackingData[typeId] = { headers: headers, rows: data, filtered: data, colorMap: colorMap || {}, sortCol: -1, sortAsc: true, currentPage: 1, rowsPerPage: 100 };
-  
-  buildShowTrackingHeaders(typeId);
-  renderShowTrackingBody(typeId);
-}
 
-function buildShowTrackingHeaders(typeId) {
-  let head = document.getElementById("head" + typeId);
-  head.innerHTML = "";
-  let trHeader = document.createElement("tr");
-  
-  currentShowTrackingData[typeId].headers.forEach((h, idx) => {
-    let th = document.createElement("th");
-    th.style.verticalAlign = "top"; th.style.whiteSpace = "nowrap"; th.style.padding = "10px 8px"; 
-    
-    let titleDiv = document.createElement("div");
-    titleDiv.innerHTML = `${h} <span id="sort_${typeId}_${idx}" style="font-size:10px; color:#b45309; margin-left:3px;"></span>`;
-    titleDiv.style.cursor = "pointer"; titleDiv.style.marginBottom = "8px"; 
-    titleDiv.onclick = () => sortShowTracking(typeId, idx);
-    
-    let filterInput = document.createElement("input");
-    filterInput.type = "text"; filterInput.placeholder = "Filter..."; filterInput.className = `filter-input-${typeId}`;
-    filterInput.onkeyup = () => filterShowTracking(typeId); filterInput.onclick = (e) => e.stopPropagation(); 
-    filterInput.style.width = "100%"; filterInput.style.minWidth = "60px"; filterInput.style.padding = "4px"; filterInput.style.fontSize = "11px";
-    filterInput.style.boxSizing = "border-box";
-    filterInput.style.border = "1px solid #ccc"; filterInput.style.borderRadius = "3px"; filterInput.style.fontWeight = "normal";
-    
-    th.appendChild(titleDiv); th.appendChild(filterInput); trHeader.appendChild(th);
-  });
-  head.appendChild(trHeader);
-}
 
-function filterShowTracking(typeId) {
-  let inputs = document.getElementsByClassName(`filter-input-${typeId}`);
-  let filters = [];
-  for(let i=0; i<inputs.length; i++) filters.push(inputs[i].value.toLowerCase());
-  
-  let allRows = currentShowTrackingData[typeId].rows;
-  let filtered = allRows.filter(row => {
-    return filters.every((f, idx) => {
-      if(!f) return true;
-      return String(row[idx] || "").toLowerCase().includes(f);
-    });
-  });
-  
-  currentShowTrackingData[typeId].filtered = filtered;
-  currentShowTrackingData[typeId].currentPage = 1; 
-  renderShowTrackingBody(typeId);
-}
 
-function sortShowTracking(typeId, colIdx) {
-  let state = currentShowTrackingData[typeId];
-  if(state.sortCol === colIdx) state.sortAsc = !state.sortAsc;
-  else { state.sortCol = colIdx; state.sortAsc = true; }
-  
-  for(let i=0; i<state.headers.length; i++) {
-    let icon = document.getElementById(`sort_${typeId}_${i}`);
-    if(icon) icon.innerHTML = (i === colIdx) ? (state.sortAsc ? "▲" : "▼") : "";
-  }
-  
-  state.filtered.sort((a, b) => {
-    let valA = String(a[colIdx] || "").toLowerCase(); let valB = String(b[colIdx] || "").toLowerCase();
-    let numA = parseFloat(valA); let numB = parseFloat(valB);
-    if(!isNaN(numA) && !isNaN(numB)) return state.sortAsc ? numA - numB : numB - numA;
-    if (valA < valB) return state.sortAsc ? -1 : 1;
-    if (valA > valB) return state.sortAsc ? 1 : -1;
-    return 0;
-  });
-  
-  state.currentPage = 1; 
-  renderShowTrackingBody(typeId);
-}
 
-function renderShowTrackingBody(typeId) {
-  let body = document.getElementById("body" + typeId);
-  let state = currentShowTrackingData[typeId];
-  let data = state.filtered;
-  let colorMap = state.colorMap;
-  let rawStatusIdx = state.headers.findIndex(h => h === "Raw Status");
-  let pagEl = document.getElementById(typeId === "TrkJc" ? "trkJcPagination" : "trkMdrPagination");
-  
-  if(data.length === 0) {
-    body.innerHTML = `<tr><td colspan="${state.headers.length}" style="text-align:center;"> Data tidak ditemukan / Kosong</td></tr>`;
-    pagEl.style.display = "none";
-    return;
-  }
 
-  pagEl.style.display = "flex";
-  let totalData = data.length;
-  let totalPages = Math.ceil(totalData / state.rowsPerPage);
-  
-  if(state.currentPage > totalPages) state.currentPage = totalPages;
-  if(state.currentPage < 1) state.currentPage = 1;
-  
-  let startIndex = (state.currentPage - 1) * state.rowsPerPage;
-  let endIndex = startIndex + state.rowsPerPage;
-  let pageData = data.slice(startIndex, endIndex);
-  
-  let htmlString = "";
-  for(let i=0; i<pageData.length; i++) {
-    let rowColor = "";
-    if (rawStatusIdx !== -1 && colorMap) {
-        let rawStatusVal = String(pageData[i][rawStatusIdx]).trim();
-        if (colorMap[rawStatusVal] && colorMap[rawStatusVal] !== "#ffffff") { 
-            rowColor = `background-color: ${colorMap[rawStatusVal]};`;
-        }
-    }
-
-    htmlString += `<tr style="${rowColor}">`;
-    pageData[i].forEach((col, idx) => { 
-      let styleStr = "word-wrap: break-word; overflow-wrap: break-word; white-space: normal;";
-      if((typeId==="TrkJc" && idx===14) || (typeId==="TrkMdr" && idx===12)) { 
-         let fontColor = (String(col).toUpperCase()==="CLOSED") ? "#15803d" : "#1d5fa8"; 
-         styleStr += ` font-weight: bold; color: ${fontColor};`;
-      }
-      htmlString += `<td style="${styleStr}">${esc(col)}</td>`; 
-    });
-    htmlString += `</tr>`;
-  }
-  body.innerHTML = htmlString;
-
-  document.getElementById(typeId === "TrkJc" ? "trkJcPageInfo" : "trkMdrPageInfo").innerText = `Page ${state.currentPage} of ${totalPages} (Total: ${totalData})`;
-  let btnP = document.getElementById(typeId === "TrkJc" ? "btnPrevTrkJc" : "btnPrevTrkMdr");
-  let btnN = document.getElementById(typeId === "TrkJc" ? "btnNextTrkJc" : "btnNextTrkMdr");
-  
-  btnP.disabled = (state.currentPage === 1); btnP.style.opacity = btnP.disabled ? "0.5" : "1";
-  btnN.disabled = (state.currentPage === totalPages);
-  btnN.style.opacity = btnN.disabled ? "0.5" : "1";
-}
-
-function trkPrevPage(typeId) { 
-    if(currentShowTrackingData[typeId].currentPage > 1) { 
-        currentShowTrackingData[typeId].currentPage--; renderShowTrackingBody(typeId);
-    } 
-}
-function trkNextPage(typeId) { 
-    let tot = Math.ceil(currentShowTrackingData[typeId].filtered.length / currentShowTrackingData[typeId].rowsPerPage); 
-    if(currentShowTrackingData[typeId].currentPage < tot) { 
-        currentShowTrackingData[typeId].currentPage++; renderShowTrackingBody(typeId);
-    } 
-}
 
 // ==========================================
 // 8. DEFINE STATUS DICTIONARY
@@ -2616,7 +2446,7 @@ function loadAdminData() {
       adminUserList = res.data; 
       tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'> Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian di atas.</td></tr>";
     } else {
-      tbody.innerHTML = `<tr><td colspan='5' style='text-align:center; color:red;'>Gagal memuat data: ${res.msg}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan='5' style='text-align:center; color:red;'>Gagal memuat data: ${esc(res.msg)}</td></tr>`;
     }
   }).getAllUsers();
 }
@@ -2645,7 +2475,7 @@ function searchAdminUsers() {
     
     let statusText = "";
     if(currentStatus === "ADMIN") statusText = "<span style='color:#15803d; font-weight:bold;'>Admin</span>";
-    else if(currentStatus === "EDIT_ALL") statusText = "<span style='color:#9b59b6; font-weight:bold;'>Edit (All Hangar)</span>";
+    else if(currentStatus === "EDIT_ALL") statusText = "<span style='color:#7a6aa8; font-weight:bold;'>Edit (All Hangar)</span>";
     else if(currentStatus === "EDIT") statusText = "<span style='color:#1d5fa8; font-weight:bold;'>Edit User</span>";
     else statusText = "<span style='color:#b45309; font-weight:bold;'>View Only</span>";
     
@@ -2719,7 +2549,7 @@ function filterAdminTable() {
       
       let statusText = "";
       if(currentStatus === "ADMIN") statusText = "<span style='color:#15803d; font-weight:bold;'>Admin</span>";
-      else if(currentStatus === "EDIT_ALL") statusText = "<span style='color:#9b59b6; font-weight:bold;'>Edit (All Hangar)</span>";
+      else if(currentStatus === "EDIT_ALL") statusText = "<span style='color:#7a6aa8; font-weight:bold;'>Edit (All Hangar)</span>";
       else if(currentStatus === "EDIT") statusText = "<span style='color:#1d5fa8; font-weight:bold;'>Edit User</span>";
       else statusText = "<span style='color:#b45309; font-weight:bold;'>View Only</span>";
       
@@ -2738,9 +2568,9 @@ function filterAdminTable() {
       }
 
       rowsHtml += `<tr>
-        <td>${u.empid || "-"}</td>
-        <td>${u.name || "-"}</td>
-        <td>${u.role || "-"}</td>
+        <td>${esc(u.empid || "-")}</td>
+        <td>${esc(u.name || "-")}</td>
+        <td>${esc(u.role || "-")}</td>
         <td>${statusText}</td>
         <td style="text-align:center;">${selectHtml}</td>
       </tr>`;
@@ -2749,7 +2579,7 @@ function filterAdminTable() {
     tbody.innerHTML = rowsHtml;
     
   } catch(err) {
-    document.getElementById("adminTableBody").innerHTML = `<tr><td colspan='5' style='text-align:center; color:red;'>Error JS: ${err.message}</td></tr>`;
+    document.getElementById("adminTableBody").innerHTML = `<tr><td colspan='5' style='text-align:center; color:red;'>Error JS: ${esc(err.message)}</td></tr>`;
   }
 }
 
@@ -3195,7 +3025,7 @@ function enableEditModeDm() {
         btnToggle.style.display = 'inline-block';
         btnToggle.innerHTML = 'View';
         btnToggle.setAttribute('onclick', 'disableEditModeDm()');
-        btnToggle.style.background = '#3498db';
+        btnToggle.style.background = '#2f6fa8';
     }
     
     let dayEl = document.getElementById("dm_day");
@@ -3243,7 +3073,7 @@ function executeDeleteDm() {
         .withFailureHandler(err => {
             showToast(" Backend Error: " + err.message);
         })
-        .deleteDailyMenuRecord(rev, ac, currentEmpid, currentUser);
+        .deleteDailyMenuRecord(rev, ac, currentEmpid, currentUser, document.getElementById('dm_day').value, document.getElementById('dm_shift').value, document.getElementById('dm_manager').value);
     } catch(e) {
         showToast(" Gagal: Versi web belum terupdate.");
     }
@@ -3383,8 +3213,8 @@ function addAvailRow(isFirst = false) {
   div.className = "avail-row";
   
   let btnHtml = isFirst 
-    ? '<button class="btn-small btn-green" type="button" onclick="addAvailRow(false)" style="padding:4px 8px; margin:0; width:30px;">+</button>' 
-    : '<button class="btn-small" type="button" onclick="this.parentElement.remove(); calcDailyMenu();" style="background:#b91c1c; padding:4px 8px; margin:0; width:30px; color:white;">-</button>';
+    ? '<button class="btn-small btn-secondary" type="button" onclick="addAvailRow(false)" style="padding:4px 8px; margin:0; width:30px">+</button>' 
+    : '<button class="btn-small btn-x btn-x-danger" type="button" onclick="this.parentElement.remove(); calcDailyMenu();" style="padding:4px 8px; margin:0; width:30px">-</button>';
   
   div.innerHTML = `
       <input type="number" class="avail-qty" value="1" oninput="calcDailyMenu()">
@@ -3425,7 +3255,7 @@ function addJobRow(isFirst = false) {
   let tr = document.createElement("tr");
   let btnHtml = isFirst 
     ? '' 
-    : '<button class="btn-small" style="background:#b91c1c; padding:4px 0; margin:0; width:30px; color:white; font-size:16px; font-weight:bold;" type="button" onclick="this.closest(\'tr\').remove(); calcDailyMenu();">-</button>';
+    : '<button class="btn-small btn-x btn-x-danger" style="padding:4px 0; margin:0; width:30px; font-size:16px" type="button" onclick="this.closest(\'tr\').remove(); calcDailyMenu();">-</button>';
   
   let defaultStatuses = ["OPEN", "PROGRESS", "PENDING", "CLOSED"];
   let combinedStatuses = [];
@@ -3731,7 +3561,7 @@ function renderFlatStackedChart(canvasId, chartInstance, dataCounts, colorMap) {
   }
 
   let datasets = [];
-  const defaultColors = ['#1d5fa8', '#b45309', '#9b59b6', '#e74c3c', '#1abc9c', '#34495e', '#c2410c', '#2ecc71', '#95a5a6', '#8e44ad', '#d35400', '#27ae60'];
+  const defaultColors = ['#1f3a5f', '#3f8f8b', '#c58b2a', '#7a6aa8', '#b4443b', '#8a97a8', '#2f6fa8', '#3f8f5f', '#9bbbd9', '#a8743a'];
   labels.sort((a,b) => dataCounts[b] - dataCounts[a]);
 
   labels.forEach((lbl, idx) => {
@@ -3809,137 +3639,13 @@ function closeTrackingChart() {
 // ==========================================
 let currentMrmDetailData = { headers: [], rows: [], filtered: [], colorMap: {}, sortCol: -1, sortAsc: true, currentPage: 1, rowsPerPage: 100 };
 
-function viewMaterialData(index) {
-  let row = globalData[index].fullRow, rev = row[10] || "", ac = row[3] || "";
-  document.getElementById("showMaterialTitle").innerText = `MATERIAL DETAILS: ${ac} (${rev})`;
-  document.getElementById("bodyMrmDetail").innerHTML = "<tr><td colspan='10'>Loading...</td></tr>";
-  document.getElementById("mrmPagination").style.display = "none";
-  document.getElementById("showMaterialModal").style.display = "flex";
-  
-  showToast(" Memuat Detail Material, mohon tunggu...");
-  google.script.run.withSuccessHandler(res => {
-    closeAlertModal();
-    if(res.status) { 
-        renderShowMaterialTable(res.data, res.colorMap); 
-    } else showToast("Gagal memuat detail material: " + res.msg);
-  }).getMaterialDetails(rev, ac);
-}
 
 function closeShowMaterial() { document.getElementById("showMaterialModal").style.display = "none"; }
 
-function renderShowMaterialTable(data, colorMap) {
-  let head = document.getElementById("headMrmDetail");
-  let body = document.getElementById("bodyMrmDetail");
-  
-  if(!data || data.length <= 1) { 
-      head.innerHTML = "";
-      body.innerHTML = "<tr><td colspan='10' style='text-align:center;'>No Data Available</td></tr>"; return; 
-  }
-  let headers = data.shift();
-  currentMrmDetailData = { headers: headers, rows: data, filtered: data, colorMap: colorMap || {}, sortCol: -1, sortAsc: true, currentPage: 1, rowsPerPage: 100 };
-  
-  let trHeader = document.createElement("tr"); head.innerHTML = "";
-  headers.forEach((h, idx) => {
-    let th = document.createElement("th");
-    th.style.verticalAlign = "top"; th.style.whiteSpace = "nowrap"; th.style.padding = "10px 8px"; 
-    
-    let titleDiv = document.createElement("div");
-    titleDiv.innerHTML = `${h} <span id="sort_mrm_${idx}" style="font-size:10px; color:#b45309; margin-left:3px;"></span>`;
-    titleDiv.style.cursor = "pointer"; titleDiv.style.marginBottom = "8px"; 
-    titleDiv.onclick = () => sortShowMaterial(idx);
-    
-    let filterInput = document.createElement("input");
-    filterInput.type = "text"; filterInput.placeholder = "Filter..."; filterInput.className = `filter-input-mrm`;
-    filterInput.onkeyup = () => filterShowMaterial(); filterInput.onclick = (e) => e.stopPropagation(); 
-    filterInput.style.width = "100%"; filterInput.style.minWidth = "60px"; filterInput.style.padding = "4px";
-    filterInput.style.fontSize = "11px"; filterInput.style.boxSizing = "border-box"; filterInput.style.border = "1px solid #ccc";
-    
-    th.appendChild(titleDiv); th.appendChild(filterInput); trHeader.appendChild(th);
-  });
-  head.appendChild(trHeader);
-  renderShowMaterialBody();
-}
 
-function filterShowMaterial() {
-  let inputs = document.getElementsByClassName(`filter-input-mrm`), filters = [];
-  for(let i=0; i<inputs.length; i++) filters.push(inputs[i].value.toLowerCase());
-  
-  currentMrmDetailData.filtered = currentMrmDetailData.rows.filter(row => {
-    return filters.every((f, idx) => { if(!f) return true; return String(row[idx] || "").toLowerCase().includes(f); });
-  });
-  
-  currentMrmDetailData.currentPage = 1; 
-  renderShowMaterialBody();
-}
 
-function sortShowMaterial(colIdx) {
-  let state = currentMrmDetailData;
-  if(state.sortCol === colIdx) state.sortAsc = !state.sortAsc; 
-  else { state.sortCol = colIdx; state.sortAsc = true; }
-  
-  for(let i=0; i<state.headers.length; i++) {
-    let icon = document.getElementById(`sort_mrm_${i}`);
-    if(icon) icon.innerHTML = (i === colIdx) ? (state.sortAsc ? "▲" : "▼") : "";
-  }
-  
-  state.filtered.sort((a, b) => {
-    let valA = String(a[colIdx] || "").toLowerCase(), valB = String(b[colIdx] || "").toLowerCase();
-    let numA = parseFloat(valA), numB = parseFloat(valB);
-    if(!isNaN(numA) && !isNaN(numB)) return state.sortAsc ? numA - numB : numB - numA;
-    if (valA < valB) return state.sortAsc ? -1 : 1;
-    if (valA > valB) return state.sortAsc ? 1 : -1;
-    return 0;
-  });
-  
-  state.currentPage = 1; 
-  renderShowMaterialBody();
-}
 
-function renderShowMaterialBody() {
-  let body = document.getElementById("bodyMrmDetail"), state = currentMrmDetailData, data = state.filtered;
-  let defStatusIdx = state.headers.findIndex(h => h === "Define Material Status");
-  let pagEl = document.getElementById("mrmPagination");
-  
-  if(data.length === 0) { 
-      body.innerHTML = `<tr><td colspan="${state.headers.length}" style="text-align:center;"> Data tidak ditemukan / Kosong</td></tr>`;
-      pagEl.style.display = "none";
-      return;
-  }
 
-  pagEl.style.display = "flex";
-  let totalData = data.length;
-  let totalPages = Math.ceil(totalData / state.rowsPerPage);
-  
-  if(state.currentPage > totalPages) state.currentPage = totalPages;
-  if(state.currentPage < 1) state.currentPage = 1;
-  
-  let startIndex = (state.currentPage - 1) * state.rowsPerPage;
-  let endIndex = startIndex + state.rowsPerPage;
-  let pageData = data.slice(startIndex, endIndex);
-  
-  let htmlString = "";
-  for(let i=0; i<pageData.length; i++) {
-    let rowColor = "";
-    if (defStatusIdx !== -1 && state.colorMap) {
-        let defStatusVal = String(pageData[i][defStatusIdx]).trim();
-        if (state.colorMap[defStatusVal] && state.colorMap[defStatusVal] !== "#ffffff") { 
-            rowColor = `background-color: ${state.colorMap[defStatusVal]};`;
-        }
-    }
-    htmlString += `<tr style="${rowColor}">`;
-    pageData[i].forEach(col => { htmlString += `<td style="word-wrap: break-word; overflow-wrap: break-word; white-space: normal;">${esc(col)}</td>`; });
-    htmlString += `</tr>`;
-  }
-  body.innerHTML = htmlString;
-
-  document.getElementById("mrmPageInfo").innerText = `Page ${state.currentPage} of ${totalPages} (Total: ${totalData})`;
-  let btnP = document.getElementById("btnPrevMrm"), btnN = document.getElementById("btnNextMrm");
-  btnP.disabled = (state.currentPage === 1); btnP.style.opacity = btnP.disabled ? "0.5" : "1";
-  btnN.disabled = (state.currentPage === totalPages); btnN.style.opacity = btnN.disabled ? "0.5" : "1";
-}
-
-function mrmPrevPage() { if(currentMrmDetailData.currentPage > 1) { currentMrmDetailData.currentPage--; renderShowMaterialBody(); } }
-function mrmNextPage() { let tot = Math.ceil(currentMrmDetailData.filtered.length / currentMrmDetailData.rowsPerPage); if(currentMrmDetailData.currentPage < tot) { currentMrmDetailData.currentPage++; renderShowMaterialBody(); } }
 
 function showDefineMaterialStatusModal() {
   document.getElementById("defineMaterialStatusModal").style.display = "flex";
@@ -4012,7 +3718,7 @@ function populateRepProjectDropdown() {
       let type = row.fullRow[9] || "-";
       let val = `${rev}|${ac}`;
       let text = `${rev} - ${ac} - ${type}`;
-      sel.innerHTML += `<option value="${val}">${text}</option>`;
+      sel.innerHTML += `<option value="${esc(val)}">${esc(text)}</option>`;
     });
   }
 }
@@ -4571,15 +4277,15 @@ function renderGanttTable() {
       if (isViewOnly) {
           btnHtml = `<span style="color:#999; font-style:italic;"> Read Only</span>`;
           if (revCountNum > 0) {
-              btnHtml += ` <button class="btn-small" style="background:#8e44ad; color:white; font-weight:bold; margin-left:5px;" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Lihat Daftar PDF Histori"> PDF</button>`;
+              btnHtml += ` <button class="btn-small btn-row" style="margin-left:5px" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Lihat Daftar PDF Histori"> PDF</button>`;
           }
       } else {
           if(revCountNum > 0) {
-              btnHtml = `<button class="btn-small" style="background:#1d5fa8; color:white; font-weight:bold;" onclick="openGanttFormByAc('${jsq(rev)}', '${jsq(ac)}')">Edit</button>`;
+              btnHtml = `<button class="btn-small btn-row"  onclick="openGanttFormByAc('${jsq(rev)}', '${jsq(ac)}')">Edit</button>`;
               // TOMBOL PDF SEKARANG MEMBUKA MODAL HISTORI
-              btnHtml += `<button class="btn-small" style="background:#8e44ad; color:white; font-weight:bold; margin-left:5px;" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Lihat Daftar PDF Histori"> PDF</button>`;
+              btnHtml += `<button class="btn-small btn-row" style="margin-left:5px" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Lihat Daftar PDF Histori"> PDF</button>`;
           } else {
-              btnHtml = `<button class="btn-small btn-green" style="font-weight:bold;" onclick="openGanttFormByAc('${jsq(rev)}', '${jsq(ac)}')">Create</button>`;
+              btnHtml = `<button class="btn-small btn-row btn-row-primary"  onclick="openGanttFormByAc('${jsq(rev)}', '${jsq(ac)}')">Create</button>`;
           }
       }
 
@@ -4606,8 +4312,8 @@ function showGanttPdfModal(rev, ac, maxRev) {
         div.innerHTML = `
             <div class="modal-box" style="width: 400px; max-width: 95%;">
                 <div class="header-bar">
-                    <h3 style="margin:0; color:#8e44ad;"> Download Gantt PDF</h3>
-                    <button class="btn-small" style="background:#b91c1c;" onclick="document.getElementById('ganttPdfListModal').style.display='none'">×</button>
+                    <h3 style="margin:0; color:#6b5b95;"> Download Gantt PDF</h3>
+                    <button class="btn-small btn-x"  onclick="document.getElementById('ganttPdfListModal').style.display='none'">×</button>
                 </div>
                 <p style="font-size:12px; color:#555; margin-bottom: 15px;">Pilih versi revisi Gantt Chart yang ingin Anda unduh:</p>
                 <div id="ganttPdfListContainer" style="max-height:300px; overflow-y:auto; border:1px solid #ccc; border-radius:6px; background:#f9f9f9; padding:10px;"></div>
@@ -4622,8 +4328,8 @@ function showGanttPdfModal(rev, ac, maxRev) {
     for(let i = maxRev; i >= 0; i--) {
         html += `
         <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid #ddd; background:#fff; margin-bottom:5px; border-radius:4px;">
-            <span style="font-weight:bold; color:#2c3e50;">${i} x Revision</span>
-            <button class="btn-small" style="background:#8e44ad; color:white; margin:0;" onclick="exportGanttPdfVersion('${jsq(rev)}', '${jsq(ac)}', ${i})"> Download</button>
+            <span style="font-weight:bold; color:#1f3a5f;">${i} x Revision</span>
+            <button class="btn-small btn-row" style="margin:0" onclick="exportGanttPdfVersion('${jsq(rev)}', '${jsq(ac)}', ${i})"> Download</button>
         </div>`;
     }
     listContainer.innerHTML = html;
@@ -4758,8 +4464,8 @@ function validateRowDates(startId, endId, errId) {
     
     if(startInput.value && endInput.value) {
         if(new Date(startInput.value) > new Date(endInput.value)) {
-            startInput.style.border = "2px solid #e74c3c";
-            endInput.style.border = "2px solid #e74c3c";
+            startInput.style.border = "2px solid #b4443b";
+            endInput.style.border = "2px solid #b4443b";
             errDiv.style.display = "block";
         } else {
             startInput.style.border = "1px solid #ccc";
@@ -4936,8 +4642,8 @@ function addGanttRow(type) {
       <input type="date" id="start_${rowId}" class="gantt-date ${type}-start" min="${globalGanttBoundMin}" max="${globalGanttBoundMax}" style="width:120px; padding:7px;" onchange="validateRowDates('start_${rowId}','end_${rowId}','err_${rowId}'); ${syncEv2}">
       <label style="font-size:11px; white-space:nowrap; color:#555;">End:</label>
       <input type="date" id="end_${rowId}" class="gantt-date ${type}-end" min="${globalGanttBoundMin}" max="${globalGanttBoundMax}" style="width:120px; padding:7px;" onchange="validateRowDates('start_${rowId}','end_${rowId}','err_${rowId}'); ${syncEv2}">
-      <button class="btn-small" style="background:#e74c3c; margin:0; padding:8px 12px;" onclick="removeRowAndSync('${rowId}', '${type}')">×</button>
-      <div id="err_${rowId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH (End mendahului Start)</div>
+      <button class="btn-small btn-x btn-x-danger" style="margin:0; padding:8px 12px" onclick="removeRowAndSync('${rowId}', '${type}')">×</button>
+      <div id="err_${rowId}" style="display:none; color:#b4443b; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH (End mendahului Start)</div>
   </div>`;
   container.insertAdjacentHTML('beforeend', html);
   if (type === 'phase') createLinkedHighlight(uniqueId);
@@ -4949,16 +4655,16 @@ function createLinkedHighlight(uniqueId) {
   const LOCKED_STYLE = "background-color: #e9ecef !important; color: #555 !important; border: 1px solid #ccc !important; cursor: not-allowed; opacity: 0.8; pointer-events: none;";
   
   let html = `
-  <div id="${cardId}" style="background:#f0f8ff; border:1px solid #bdc3c7; border-left:5px solid #2980b9; border-radius:6px; margin-bottom:15px; padding:15px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
+  <div id="${cardId}" style="background:#f0f8ff; border:1px solid #bdc3c7; border-left:5px solid #2f6fa8; border-radius:6px; margin-bottom:15px; padding:15px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
       <div style="display:flex; gap:10px; align-items:center; margin-bottom:15px; flex-wrap:wrap; position:relative;">
-          <strong style="color:#2980b9; white-space:nowrap;"> PHASE HIGHLIGHT:</strong>
+          <strong style="color:#2f6fa8; white-space:nowrap;"> PHASE HIGHLIGHT:</strong>
           <input type="text" id="hl_name_${cardId}" class="hl-name" readonly tabindex="-1" placeholder="Auto-Sync dari Phase..." style="flex:1; min-width:250px; padding:8px; font-weight:bold; ${LOCKED_STYLE}">
           <input type="date" id="hl_start_${cardId}" class="gantt-date hl-start" readonly tabindex="-1" title="Start (Locked to Phase)" style="width:120px; padding:7px; ${LOCKED_STYLE}">
           <input type="date" id="hl_end_${cardId}" class="gantt-date hl-end" readonly tabindex="-1" title="End (Locked to Phase)" style="width:120px; padding:7px; ${LOCKED_STYLE}">
-          <div id="err_hl_${cardId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
+          <div id="err_hl_${cardId}" style="display:none; color:#b4443b; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
       </div>
       <div id="sub_${cardId}" style="padding-left:20px; border-left:2px dashed #ccc; margin-left:10px;"></div>
-      <button class="btn-small" style="background:#34495e; color:white; margin-top:10px; margin-left:30px;" onclick="addGanttSubTask('${cardId}')">+ Add Sub-Task (JC/MDR)</button>
+      <button class="btn-small btn-secondary" style="margin-top:10px; margin-left:30px" onclick="addGanttSubTask('${cardId}')">+ Add Sub-Task (JC/MDR)</button>
   </div>`;
   container.insertAdjacentHTML('beforeend', html);
 }
@@ -5004,17 +4710,17 @@ function addGanttHighlight() {
   highlightCounter++;
   let cardId = 'hl_card_manual_' + highlightCounter;
   let html = `
-  <div id="${cardId}" style="background:#fdfdfd; border:1px solid #bdc3c7; border-left:5px solid #8e44ad; border-radius:6px; margin-bottom:15px; padding:15px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
+  <div id="${cardId}" style="background:#fdfdfd; border:1px solid #bdc3c7; border-left:5px solid #6b5b95; border-radius:6px; margin-bottom:15px; padding:15px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
       <div style="display:flex; gap:10px; align-items:center; margin-bottom:15px; flex-wrap:wrap; position:relative;">
-          <strong style="color:#8e44ad; white-space:nowrap;"> MANUAL HIGHLIGHT:</strong>
+          <strong style="color:#6b5b95; white-space:nowrap;"> MANUAL HIGHLIGHT:</strong>
           <input type="text" class="hl-name" list="dynamic_phase_list" placeholder="Pilih Phase / Ketik Manual" style="flex:1; min-width:250px; padding:8px;">
           <input type="date" id="hl_start_${cardId}" class="gantt-date hl-start" title="Start Highlight" min="${globalGanttBoundMin}" max="${globalGanttBoundMax}" style="width:120px; padding:7px;" onchange="updateSubTaskBoundaries('${cardId}'); validateRowDates('hl_start_${cardId}','hl_end_${cardId}','err_hl_${cardId}')">
           <input type="date" id="hl_end_${cardId}" class="gantt-date hl-end" title="End Highlight" min="${globalGanttBoundMin}" max="${globalGanttBoundMax}" style="width:120px; padding:7px;" onchange="updateSubTaskBoundaries('${cardId}'); validateRowDates('hl_start_${cardId}','hl_end_${cardId}','err_hl_${cardId}')">
-          <button class="btn-small" style="background:#e74c3c; margin:0; padding:8px 12px;" onclick="document.getElementById('${cardId}').remove()"> Delete Card</button>
-          <div id="err_hl_${cardId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
+          <button class="btn-small btn-outline-danger" style="margin:0; padding:8px 12px" onclick="document.getElementById('${cardId}').remove()"> Delete Card</button>
+          <div id="err_hl_${cardId}" style="display:none; color:#b4443b; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
       </div>
       <div id="sub_${cardId}" style="padding-left:20px; border-left:2px dashed #ccc; margin-left:10px;"></div>
-      <button class="btn-small" style="background:#34495e; color:white; margin-top:10px; margin-left:30px;" onclick="addGanttSubTask('${cardId}')">+ Add Sub-Task (JC/MDR)</button>
+      <button class="btn-small btn-secondary" style="margin-top:10px; margin-left:30px" onclick="addGanttSubTask('${cardId}')">+ Add Sub-Task (JC/MDR)</button>
   </div>`;
   document.getElementById('ganttHighlightContainer').insertAdjacentHTML('beforeend', html);
 }
@@ -5032,8 +4738,8 @@ function addGanttSubTask(cardId) {
       <input type="text" class="sub-desc desc-input" list="desc-list" placeholder="Description (Ketik Manual / Auto-fill)" style="flex:1; min-width:200px; padding:7px;" onchange="handleHighlightAutofill(this, 'desc')">
       <input type="date" id="start_${subId}" class="gantt-date sub-start" title="Start Job" min="${parentStart}" max="${parentEnd}" style="width:115px; padding:7px;" onchange="updateSubTaskBoundaries('${cardId}')">
       <input type="date" id="end_${subId}" class="gantt-date sub-end" title="End Job" min="${parentStart}" max="${parentEnd}" style="width:115px; padding:7px;" onchange="updateSubTaskBoundaries('${cardId}')">
-      <button class="btn-small" style="background:#c0392b; margin:0; padding:6px 10px;" onclick="document.getElementById('${subId}').remove()">×</button>
-      <div id="err_${subId}" style="display:none; color:#e74c3c; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
+      <button class="btn-small btn-x btn-x-danger" style="margin:0; padding:6px 10px" onclick="document.getElementById('${subId}').remove()">×</button>
+      <div id="err_${subId}" style="display:none; color:#b4443b; font-size:11px; font-weight:bold; width:100%; text-align:right; margin-top:2px;"> TANGGAL SALAH</div>
   </div>`;
   subContainer.insertAdjacentHTML('beforeend', html);
 }
@@ -5159,7 +4865,7 @@ function saveGanttData() {
         if (el.value) {
             if (el.value < globalGanttBoundMin || el.value > globalGanttBoundMax) {
                 outOfBounds = true;
-                el.style.border = "2px solid #e74c3c";
+                el.style.border = "2px solid #b4443b";
             } else {
                 el.style.border = "1px solid #ccc";
             }
@@ -5388,7 +5094,7 @@ function toggleTvScroll() {
   } else {
     isTvScrolling = true;
     btn.innerHTML = " Stop Auto-Scroll";
-    btn.style.background = "#e74c3c"; 
+    btn.style.background = "#b4443b"; 
     
     tvScrollInterval = setInterval(() => {
       let isFull = document.fullscreenElement || document.webkitFullscreenElement;
@@ -5957,7 +5663,7 @@ function renderTVCharts(d) {
         let phaseLabels = d.phaseChartData.map(item => item.label);
         let phaseData = d.phaseChartData.map(item => item.pct);
         // Palette 10 warna yang selaras dan estetis untuk 10 kategori phase baru
-        let phaseColors = ['#059669', '#0284C7', '#2563EB', '#7C3AED', '#C026D3', '#E11D48', '#EA580C', '#D97706', '#65A30D', '#0D9488'];
+        let phaseColors = Array(10).fill('#2f6fa8');
 
         window.tvCharts.phase = new Chart(phaseCanvas, {
             type: 'bar',
@@ -6143,7 +5849,7 @@ function renderTVTable(tableId, dataArray, isRawStatusTable = false, headers) {
         tbody += `</tr>`;
     });
 
-    tableEl.innerHTML = colgroup + "<thead><tr>" + headers.map(h => `<th>${h}</th>`).join('') + "</tr></thead>" + tbody + "</tbody>";
+    tableEl.innerHTML = colgroup + "<thead><tr>" + headers.map(h => `<th>${esc(h)}</th>`).join('') + "</tr></thead>" + tbody + "</tbody>";
 }
 
 
@@ -6454,3 +6160,536 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('visibilitychange', function () {
   if (!document.hidden && currentEmpid && !authLossHandled) refreshLiveDashboardData();
 });
+
+// ==========================================================================
+// DETAIL TRACKING DAN DETAIL MATERIAL (tampilan v6.1)
+// Satu mesin tabel dipakai tiga kali: JOBCARD, MDR, dan Material.
+// ==========================================================================
+const DM_CFG = {
+  TrkJc:  { head: "headTrkJc", body: "bodyTrkJc", pag: "trkJcPagination", info: "trkJcPageInfo", prev: "btnPrevTrkJc", next: "btnNextTrkJc", search: "trkSearchJc", sum: "trkSumJc", shown: "trkShownJc", statusHeader: "Define Tracking Status", statusFallback: 14, colorHeader: "Raw Status", kind: "track" },
+  TrkMdr: { head: "headTrkMdr", body: "bodyTrkMdr", pag: "trkMdrPagination", info: "trkMdrPageInfo", prev: "btnPrevTrkMdr", next: "btnNextTrkMdr", search: "trkSearchMdr", sum: "trkSumMdr", shown: "trkShownMdr", statusHeader: "Define Tracking Status", statusFallback: 12, colorHeader: "Raw Status", kind: "track" },
+  Mrm:    { head: "headMrmDetail", body: "bodyMrmDetail", pag: "mrmPagination", info: "mrmPageInfo", prev: "btnPrevMrm", next: "btnNextMrm", search: "mrmSearch", sum: "mrmSum", shown: "mrmShown", statusHeader: "Define Material Status", statusFallback: -1, colorHeader: "Define Material Status", kind: "mat" }
+};
+const DM_WRAP_RE = /desc|text|remark|detail|keterangan|note|item|material/i;
+const DM_NUM_RE = /(^|\s)(mh|qty|quantity|price|cost|hour|jam|total|plan|actual|amount|avoid)(\s|$)/i;
+
+function dmState(typeId) {
+  if (typeId === "Mrm") return currentMrmDetailData;
+  return currentShowTrackingData[typeId];
+}
+function dmSetState(typeId, st) {
+  if (typeId === "Mrm") currentMrmDetailData = st; else currentShowTrackingData[typeId] = st;
+}
+function dmTrackKind(v) {
+  const u = String(v == null ? "" : v).trim().toUpperCase();
+  if (u === "CLOSED" || u === "CLOSE") return "closed";
+  if (u === "PROGRESS" || u === "PROG") return "prog";
+  if (u === "PENDING" || u === "PEND") return "pend";
+  return "open";
+}
+function dmMatKind(v) {
+  const u = String(v == null ? "" : v).trim().toUpperCase();
+  if (!u || u.indexOf("UNDEFINED") > -1 || u.indexOf("NO ACTION") > -1) return "open";
+  if (u.indexOf("READY") > -1 || u.indexOf("FULFILLED") > -1) return "closed";
+  if (u.indexOf("PEND") > -1 || u.indexOf("WAIT") > -1 || u.indexOf("DELAY") > -1 || u.indexOf("LATE") > -1) return "pend";
+  return "prog";
+}
+function dmKindOf(typeId, v) { return DM_CFG[typeId].kind === "mat" ? dmMatKind(v) : dmTrackKind(v); }
+
+function dmLoading(typeId, cols) {
+  const c = DM_CFG[typeId];
+  document.getElementById(c.head).innerHTML = "";
+  document.getElementById(c.body).innerHTML = `<tr class="dm-empty-row"><td colspan="${cols || 8}"><div class="dm-state"><span class="spinner"></span><div>Memuat data...</div></div></td></tr>`;
+  document.getElementById(c.pag).style.display = "none";
+  const sum = document.getElementById(c.sum); if (sum) sum.innerHTML = "";
+  const shown = document.getElementById(c.shown); if (shown) shown.textContent = "";
+  const s = document.getElementById(c.search); if (s) s.value = "";
+}
+
+function dmLoad(typeId, data, colorMap) {
+  const c = DM_CFG[typeId];
+  if (!data || data.length <= 1) {
+    document.getElementById(c.head).innerHTML = "";
+    document.getElementById(c.body).innerHTML = `<tr class="dm-empty-row"><td colspan="8"><div class="dm-state"><div class="dm-state-title">Belum ada data</div><div>Data belum diunggah untuk proyek ini.</div></div></td></tr>`;
+    document.getElementById(c.pag).style.display = "none";
+    const sum = document.getElementById(c.sum); if (sum) sum.innerHTML = "";
+    dmSetBadge(typeId, 0);
+    return;
+  }
+  const headers = data.shift();
+  let statusIdx = headers.findIndex(h => h === c.statusHeader);
+  if (statusIdx === -1) statusIdx = c.statusFallback;
+  const colorIdx = headers.findIndex(h => h === c.colorHeader);
+  const st = { headers, rows: data, filtered: data, colorMap: colorMap || {}, sortCol: -1, sortAsc: true, currentPage: 1, rowsPerPage: 100, statusIdx, colorIdx, colFilters: headers.map(() => ""), query: "" };
+  dmSetState(typeId, st);
+  dmSetBadge(typeId, data.length);
+  dmHead(typeId);
+  dmApply(typeId);
+  dmSummary(typeId);
+}
+function dmSetBadge(typeId, n) {
+  const id = typeId === "TrkJc" ? "trkCntJc" : typeId === "TrkMdr" ? "trkCntMdr" : null;
+  const el = id && document.getElementById(id);
+  if (el) el.textContent = n;
+}
+
+function dmHead(typeId) {
+  const c = DM_CFG[typeId], st = dmState(typeId);
+  const head = document.getElementById(c.head);
+  head.innerHTML = "";
+  const tr1 = document.createElement("tr"), tr2 = document.createElement("tr");
+  tr2.className = "dm-filter-row";
+  st.headers.forEach((h, idx) => {
+    const th = document.createElement("th");
+    th.className = "dm-th" + (DM_NUM_RE.test(h) ? " num" : "");
+    th.innerHTML = `<span class="dm-th-label">${esc(h)}</span><span class="dm-sort" id="dmsort_${typeId}_${idx}"></span>`;
+    th.title = "Klik untuk mengurutkan";
+    th.addEventListener("click", () => dmSort(typeId, idx));
+    tr1.appendChild(th);
+    const th2 = document.createElement("th");
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.placeholder = "Filter"; inp.className = "dm-col-filter";
+    inp.setAttribute("aria-label", "Filter kolom " + h);
+    inp.addEventListener("input", () => { st.colFilters[idx] = inp.value.toLowerCase(); st.currentPage = 1; dmApply(typeId); });
+    th2.appendChild(inp); tr2.appendChild(th2);
+  });
+  head.appendChild(tr1); head.appendChild(tr2);
+}
+
+function dmApply(typeId) {
+  const st = dmState(typeId);
+  const q = (st.query || "").toLowerCase();
+  const cf = st.colFilters;
+  const any = cf.some(Boolean);
+  st.filtered = st.rows.filter(r => {
+    if (any) { for (let i = 0; i < cf.length; i++) { if (cf[i] && String(r[i] == null ? "" : r[i]).toLowerCase().indexOf(cf[i]) === -1) return false; } }
+    if (q) { let hit = false; for (let i = 0; i < r.length; i++) { if (String(r[i] == null ? "" : r[i]).toLowerCase().indexOf(q) > -1) { hit = true; break; } } if (!hit) return false; }
+    return true;
+  });
+  if (st.sortCol > -1) dmSortRows(st);
+  dmBody(typeId);
+}
+function dmSortRows(st) {
+  const idx = st.sortCol, asc = st.sortAsc;
+  st.filtered.sort((a, b) => {
+    const A = String(a[idx] == null ? "" : a[idx]).toLowerCase(), B = String(b[idx] == null ? "" : b[idx]).toLowerCase();
+    const nA = parseFloat(A.replace(/,/g, "")), nB = parseFloat(B.replace(/,/g, ""));
+    if (!isNaN(nA) && !isNaN(nB)) return asc ? nA - nB : nB - nA;
+    return A < B ? (asc ? -1 : 1) : A > B ? (asc ? 1 : -1) : 0;
+  });
+}
+function dmSort(typeId, idx) {
+  const st = dmState(typeId);
+  if (st.sortCol === idx) st.sortAsc = !st.sortAsc; else { st.sortCol = idx; st.sortAsc = true; }
+  st.headers.forEach((_, i) => { const e = document.getElementById(`dmsort_${typeId}_${i}`); if (e) e.textContent = i === idx ? (st.sortAsc ? "▲" : "▼") : ""; });
+  st.currentPage = 1;
+  dmSortRows(st);
+  dmBody(typeId);
+}
+function dmSearch(typeId, value) {
+  const st = dmState(typeId); if (!st || !st.rows) return;
+  st.query = value || ""; st.currentPage = 1; dmApply(typeId);
+}
+function dmReset(typeId) {
+  const st = dmState(typeId); if (!st || !st.rows) return;
+  st.query = ""; st.colFilters = st.headers.map(() => ""); st.sortCol = -1; st.sortAsc = true; st.currentPage = 1;
+  const s = document.getElementById(DM_CFG[typeId].search); if (s) s.value = "";
+  document.querySelectorAll(`#${DM_CFG[typeId].head} .dm-col-filter`).forEach(i => { i.value = ""; });
+  document.querySelectorAll(`#${DM_CFG[typeId].head} .dm-sort`).forEach(e => { e.textContent = ""; });
+  st.filtered = st.rows; dmBody(typeId);
+}
+function dmPage(typeId, delta) {
+  const st = dmState(typeId); if (!st || !st.filtered) return;
+  const tot = Math.max(1, Math.ceil(st.filtered.length / st.rowsPerPage));
+  st.currentPage = Math.min(tot, Math.max(1, st.currentPage + delta));
+  dmBody(typeId);
+  const box = document.getElementById(DM_CFG[typeId].body).closest(".dm-scroll"); if (box) box.scrollTop = 0;
+}
+function trkPrevPage(typeId) { dmPage(typeId, -1); }
+function trkNextPage(typeId) { dmPage(typeId, 1); }
+function mrmPrevPage() { dmPage("Mrm", -1); }
+function mrmNextPage() { dmPage("Mrm", 1); }
+
+function dmCell(typeId, st, col, idx) {
+  const h = st.headers[idx] || "";
+  const v = col == null ? "" : col;
+  if (idx === st.statusIdx) return `<td class="dm-status">${`<span class="pill pill-${dmKindOf(typeId, v)}">${esc(String(v).trim() || "-")}</span>`}</td>`;
+  const cls = [];
+  if (DM_NUM_RE.test(h)) cls.push("num");
+  if (DM_WRAP_RE.test(h) && String(v).length > 28) cls.push("wrap");
+  return `<td${cls.length ? ` class="${cls.join(" ")}"` : ""}>${esc(v)}</td>`;
+}
+
+function dmBody(typeId) {
+  const c = DM_CFG[typeId], st = dmState(typeId);
+  const body = document.getElementById(c.body), pag = document.getElementById(c.pag);
+  const data = st.filtered;
+  const shown = document.getElementById(c.shown);
+  if (shown) shown.textContent = data.length === st.rows.length ? `${st.rows.length} baris` : `${data.length} dari ${st.rows.length} baris`;
+  if (data.length === 0) {
+    body.innerHTML = `<tr class="dm-empty-row"><td colspan="${st.headers.length}"><div class="dm-state"><div class="dm-state-title">Tidak ada hasil</div><div>Ubah atau hapus kata kunci pencarian dan filter kolom.</div></div></td></tr>`;
+    pag.style.display = "none";
+    return;
+  }
+  const totalPages = Math.ceil(data.length / st.rowsPerPage);
+  if (st.currentPage > totalPages) st.currentPage = totalPages;
+  if (st.currentPage < 1) st.currentPage = 1;
+  const from = (st.currentPage - 1) * st.rowsPerPage;
+  const pageRows = data.slice(from, from + st.rowsPerPage);
+  let html = "";
+  for (let i = 0; i < pageRows.length; i++) {
+    const r = pageRows[i];
+    let tint = "";
+    if (st.colorIdx > -1 && st.colorMap) {
+      const col = st.colorMap[String(r[st.colorIdx]).trim()];
+      if (col && String(col).toLowerCase() !== "#ffffff" && /^#[0-9a-f]{3,8}$/i.test(col)) tint = ` style="--row-tint:${col}" class="has-tint"`;
+    }
+    html += `<tr${tint}>`;
+    for (let k = 0; k < r.length; k++) html += dmCell(typeId, st, r[k], k);
+    html += "</tr>";
+  }
+  body.innerHTML = html;
+  pag.style.display = "flex";
+  document.getElementById(c.info).textContent = `Halaman ${st.currentPage} dari ${totalPages}`;
+  const range = document.getElementById(c.info).parentElement.querySelector(".dm-range");
+  if (range) range.textContent = `${from + 1}-${from + pageRows.length} dari ${data.length}`;
+  const bp = document.getElementById(c.prev), bn = document.getElementById(c.next);
+  bp.disabled = st.currentPage === 1; bn.disabled = st.currentPage === totalPages;
+}
+
+function dmSummary(typeId) {
+  const c = DM_CFG[typeId], st = dmState(typeId), el = document.getElementById(c.sum);
+  if (!el) return;
+  const n = st.rows.length;
+  if (c.kind === "track") {
+    const cnt = { closed: 0, prog: 0, pend: 0, open: 0 };
+    st.rows.forEach(r => { cnt[dmTrackKind(r[st.statusIdx])]++; });
+    const pct = n ? (cnt.closed / n * 100) : 0;
+    const seg = (k) => cnt[k] ? `<span class="dm-bar-seg seg-${k}" style="width:${(cnt[k] / n * 100).toFixed(2)}%"></span>` : "";
+    el.innerHTML = `
+      <div class="dm-stat"><div class="dm-stat-label">Total</div><div class="dm-stat-value">${n.toLocaleString("id-ID")}</div></div>
+      <div class="dm-stat"><div class="dm-stat-label">Closed</div><div class="dm-stat-value">${pct.toFixed(1)}%</div><div class="dm-stat-sub">${cnt.closed.toLocaleString("id-ID")} task</div></div>
+      <div class="dm-stat-bar">
+        <div class="dm-bar">${seg("closed")}${seg("prog")}${seg("pend")}${seg("open")}</div>
+        <div class="dm-legend">
+          <span><i class="dot seg-closed"></i>Closed ${cnt.closed}</span><span><i class="dot seg-prog"></i>Progress ${cnt.prog}</span>
+          <span><i class="dot seg-pend"></i>Pending ${cnt.pend}</span><span><i class="dot seg-open"></i>Open ${cnt.open}</span>
+        </div>
+      </div>`;
+  } else {
+    const cnt = {}, kinds = { closed: 0, prog: 0, pend: 0, open: 0 };
+    st.rows.forEach(r => { const v = String(r[st.statusIdx] == null ? "" : r[st.statusIdx]).split("|")[0].trim() || "UNDEFINED"; cnt[v] = (cnt[v] || 0) + 1; kinds[dmMatKind(v)]++; });
+    const pct = n ? (kinds.closed / n * 100) : 0;
+    const seg = (k) => kinds[k] ? `<span class="dm-bar-seg seg-${k}" style="width:${(kinds[k] / n * 100).toFixed(2)}%"></span>` : "";
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 4).map(k => `<span><i class="dot seg-${dmMatKind(k)}"></i>${esc(k)} ${cnt[k]}</span>`).join("");
+    el.innerHTML = `
+      <div class="dm-stat"><div class="dm-stat-label">Total Item</div><div class="dm-stat-value">${n.toLocaleString("id-ID")}</div></div>
+      <div class="dm-stat"><div class="dm-stat-label">Ready</div><div class="dm-stat-value">${pct.toFixed(1)}%</div><div class="dm-stat-sub">${kinds.closed.toLocaleString("id-ID")} item</div></div>
+      <div class="dm-stat-bar"><div class="dm-bar">${seg("closed")}${seg("prog")}${seg("pend")}${seg("open")}</div><div class="dm-legend">${top}</div></div>`;
+  }
+}
+
+// ---- titik masuk lama dipertahankan ----
+function renderShowTrackingTable(typeId, data, colorMap) { dmLoad(typeId, data, colorMap); }
+function renderShowMaterialTable(data, colorMap) { dmLoad("Mrm", data, colorMap); }
+function renderShowTrackingBody(typeId) { dmApply(typeId); }
+function renderShowMaterialBody() { dmApply("Mrm"); }
+function filterShowTracking(typeId) { dmApply(typeId); }
+function filterShowMaterial() { dmApply("Mrm"); }
+function sortShowTracking(typeId, i) { dmSort(typeId, i); }
+function sortShowMaterial(i) { dmSort("Mrm", i); }
+
+function dmMeta(index, elId) {
+  const row = (globalData[index] || {}).fullRow || [];
+  const parts = [row[3] && `<span class="chip chip-strong">${esc(row[3])}</span>`, row[10] && `<span class="chip">Rev ${esc(row[10])}</span>`,
+    row[4] && `<span class="chip">${esc(row[4])}</span>`, row[9] && `<span class="chip">${esc(row[9])}</span>`, row[2] && `<span class="chip">${esc(row[2])}</span>`].filter(Boolean);
+  const el = document.getElementById(elId); if (el) el.innerHTML = parts.join("");
+}
+
+function viewTrackingData(index) {
+  const row = globalData[index].fullRow, rev = row[10] || "", ac = row[3] || "";
+  document.getElementById("showTrackingTitle").textContent = "Detail Tracking";
+  dmMeta(index, "trkMeta");
+  dmLoading("TrkJc", 12); dmLoading("TrkMdr", 12);
+  dmSetBadge("TrkJc", "..."); dmSetBadge("TrkMdr", "...");
+  document.getElementById("showTrackingModal").style.display = "flex";
+  switchTrackingTab("jc");
+  google.script.run.withSuccessHandler(res => {
+    if (res.status) { dmLoad("TrkJc", res.jc, res.colorMap); dmLoad("TrkMdr", res.mdr, res.colorMap); }
+    else { showToast("Gagal memuat detail: " + res.msg); dmSetBadge("TrkJc", "0"); dmSetBadge("TrkMdr", "0"); }
+  }).withFailureHandler(err => showToast("Koneksi terputus: " + err.message)).getTrackingDetails(rev, ac);
+}
+
+function viewMaterialData(index) {
+  const row = globalData[index].fullRow, rev = row[10] || "", ac = row[3] || "";
+  document.getElementById("showMaterialTitle").textContent = "Detail Material";
+  dmMeta(index, "mrmMeta");
+  dmLoading("Mrm", 12);
+  document.getElementById("showMaterialModal").style.display = "flex";
+  google.script.run.withSuccessHandler(res => {
+    if (res.status) dmLoad("Mrm", res.data, res.colorMap);
+    else showToast("Gagal memuat detail material: " + res.msg);
+  }).withFailureHandler(err => showToast("Koneksi terputus: " + err.message)).getMaterialDetails(rev, ac);
+}
+
+function switchTrackingTab(tab) {
+  const jc = tab === "jc";
+  document.getElementById("tabTrkJc").classList.toggle("active", jc);
+  document.getElementById("tabTrkMdr").classList.toggle("active", !jc);
+  document.getElementById("viewTrkJc").style.display = jc ? "flex" : "none";
+  document.getElementById("viewTrkMdr").style.display = jc ? "none" : "flex";
+}
+
+
+// ==========================================================================
+// ANALYTICS (menu baru)
+// ==========================================================================
+const CHART_COL = {
+  navy: "#1f3a5f", blue: "#2f6fa8", sky: "#9bbbd9", teal: "#3f8f8b", green: "#3f8f5f", amber: "#c58b2a", red: "#b4443b",
+  slate: "#8a97a8", grey: "#d5dce6", grid: "#e8edf3", ink: "#0f1b2d",
+  status: { closed: "#3f8f5f", prog: "#2f6fa8", pend: "#c58b2a", open: "#cfd8e3" },
+  series: ["#1f3a5f", "#3f8f8b", "#c58b2a", "#7a6aa8", "#b4443b", "#8a97a8"]
+};
+let anlData = null, anlPeriod = "daily", anlFilter = "all", anlSort = { key: "risk", asc: true }, anlLoading = false, anlLoadedAt = 0;
+const anlCharts = {};
+const ANL_RISK = {
+  late:    { label: "Terlambat",        cls: "pill-late",   rank: 0 },
+  stalled: { label: "Tidak bergerak",   cls: "pill-late",   rank: 1 },
+  risk:    { label: "Berisiko",         cls: "pill-pend",   rank: 2 },
+  slow:    { label: "Lambat",           cls: "pill-pend",   rank: 3 },
+  unknown: { label: "Data belum cukup", cls: "pill-open",   rank: 4 },
+  ontrack: { label: "On track",         cls: "pill-closed", rank: 5 },
+  done:    { label: "Selesai",          cls: "pill-closed", rank: 6 },
+  nodata:  { label: "Belum ada task",   cls: "pill-open",   rank: 7 }
+};
+
+function anlFmtInt(n) { return (Number(n) || 0).toLocaleString("id-ID"); }
+function anlFmtPct(n) { return n === null || n === undefined ? "-" : Number(n).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%"; }
+function anlFmtUsd(n) {
+  const v = Number(n) || 0;
+  if (v >= 1e6) return "$" + (v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }) + "M";
+  if (v >= 1e3) return "$" + (v / 1e3).toLocaleString("en-US", { maximumFractionDigits: 1 }) + "K";
+  return "$" + v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+}
+function anlDestroy(id) { if (anlCharts[id]) { anlCharts[id].destroy(); delete anlCharts[id]; } }
+function anlBaseOpts(extra) {
+  return Object.assign({
+    responsive: true, maintainAspectRatio: false, animation: { duration: 350 },
+    plugins: { legend: { position: "bottom", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11 } } }, tooltip: { backgroundColor: "#0f1b2d", padding: 10, cornerRadius: 6, titleFont: { size: 12 }, bodyFont: { size: 12 } } },
+    scales: {}
+  }, extra || {});
+}
+function anlAxis(extra) { return Object.assign({ grid: { color: CHART_COL.grid, drawBorder: false }, border: { display: false }, ticks: { font: { size: 11 }, color: "#64748b" } }, extra || {}); }
+
+function loadAnalytics(force) {
+  if (anlLoading) return;
+  if (!force && anlData && Date.now() - anlLoadedAt < 60000) { renderAnalytics(); return; }
+  anlLoading = true;
+  const st = document.getElementById("anlStatus");
+  if (st) st.textContent = "Memuat data...";
+  google.script.run.withSuccessHandler(res => {
+    anlLoading = false;
+    if (!res || !res.status) { if (st) st.textContent = "Gagal memuat"; showToast("Gagal memuat analytics: " + ((res && res.msg) || "")); return; }
+    anlData = res; anlLoadedAt = Date.now();
+    renderAnalytics();
+  }).withFailureHandler(err => {
+    anlLoading = false; if (st) st.textContent = "Gagal memuat";
+    showToast("Koneksi terputus: " + err.message);
+  }).getAnalyticsData();
+}
+
+function setAnlPeriod(p) {
+  anlPeriod = p;
+  document.querySelectorAll("#anlPeriodSeg button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  if (anlData) { renderAnlTrend(); renderAnlKpis(); renderAnlInsights(); }
+}
+function setAnlFilter(f) {
+  anlFilter = f;
+  document.querySelectorAll("#anlFilterSeg button").forEach(b => b.classList.toggle("on", b.dataset.f === f));
+  renderAnlTable();
+}
+function sortAnlTable(key) {
+  if (anlSort.key === key) anlSort.asc = !anlSort.asc; else { anlSort.key = key; anlSort.asc = true; }
+  renderAnlTable();
+}
+
+function renderAnalytics() {
+  if (!anlData) return;
+  const d = anlData;
+  const st = document.getElementById("anlStatus");
+  if (st) st.textContent = `Data per ${d.asOf} - ${d.scope === "ALL" ? "semua hangar" : d.scope}`;
+  renderAnlKpis(); renderAnlInsights(); renderAnlTrend(); renderAnlLoad(); renderAnlStatus(); renderAnlPhase(); renderAnlMaterial(); renderAnlTable();
+}
+
+function anlSeries() { return anlData.trend[anlPeriod]; }
+function anlPeriodLabel() { return anlPeriod === "daily" ? "hari" : anlPeriod === "weekly" ? "minggu" : "bulan"; }
+
+function renderAnlKpis() {
+  const k = anlData.kpi, s = anlSeries();
+  const last = s[s.length - 1] || {};
+  const rts = k.rts;
+  const riskN = anlData.projects.filter(p => ["late", "stalled", "risk"].includes(p.risk)).length;
+  const cards = [
+    { cls: "k-navy", label: "Proyek aktif", value: anlFmtInt(k.projects), sub: Object.keys(k.byHangar).map(h => `${esc(h)}: ${k.byHangar[h]}`).join(" &middot; ") || "-" },
+    { cls: "k-green", label: "Task closed", value: anlFmtPct(k.tasks.pct), sub: `${anlFmtInt(k.tasks.c)} dari ${anlFmtInt(k.tasks.t)} task (JC ${anlFmtInt(k.jc.c)} &middot; MDR ${anlFmtInt(k.mdr.c)})` },
+    { cls: "k-blue", label: `Task closed per ${anlPeriodLabel()}`, value: anlFmtInt(last.thr || 0), sub: `7 hari: ${anlFmtInt(k.thr7)} &middot; 30 hari: ${anlFmtInt(k.thr30)}` },
+    { cls: "k-amber", label: "Material ready", value: anlFmtPct(k.mat.pct), sub: k.mat.t ? `${anlFmtInt(k.mat.r)} dari ${anlFmtInt(k.mat.t)} item &middot; cost avoidance ${anlFmtUsd(k.mat.ca)}` : "Belum ada data material" },
+    { cls: riskN ? "k-red" : "k-green", label: "Perlu perhatian", value: anlFmtInt(riskN), sub: "proyek berisiko, terlambat, atau tidak bergerak" },
+    { cls: rts.late ? "k-red" : "k-navy", label: "RTS 7 hari / terlambat", value: `${anlFmtInt(rts.due7)} / ${anlFmtInt(rts.late)}`, sub: `${anlFmtInt(rts.ok)} proyek masih lebih dari 7 hari` }
+  ];
+  document.getElementById("anlKpis").innerHTML = cards.map(c => `<div class="kpi ${c.cls}"><div class="kpi-label">${c.label}</div><div class="kpi-value">${c.value}</div><div class="kpi-sub">${c.sub}</div></div>`).join("");
+}
+
+function renderAnlInsights() {
+  const d = anlData, k = d.kpi, ds = d.trend.daily, out = [];
+  const bad = d.projects.filter(p => ["late", "stalled", "risk"].includes(p.risk));
+  if (bad.length) {
+    const names = bad.slice(0, 4).map(p => `${esc(p.ac)} (${ANL_RISK[p.risk].label.toLowerCase()})`).join(", ");
+    out.push({ t: "warn", h: `${bad.length} proyek perlu perhatian`, b: `${names}${bad.length > 4 ? ", dan lainnya" : ""}. Perkiraan selesai dihitung dari kecepatan close 7 hari terakhir.` });
+  } else if (d.projects.length) out.push({ t: "ok", h: "Semua proyek on track", b: "Kecepatan close saat ini cukup untuk mencapai RTS." });
+  if (ds.length >= 14) {
+    const a = ds.slice(-7).reduce((x, y) => x + y.thr, 0), b = ds.slice(-14, -7).reduce((x, y) => x + y.thr, 0);
+    if (a + b > 0) {
+      const ch = b > 0 ? Math.round((a - b) / b * 100) : null;
+      out.push({ t: ch !== null && ch < -15 ? "warn" : "info", h: `Throughput 7 hari: ${anlFmtInt(a)} task`, b: ch === null ? "Tidak ada pembanding pada minggu sebelumnya." : `${ch >= 0 ? "Naik" : "Turun"} ${Math.abs(ch)}% dibanding 7 hari sebelumnya (${anlFmtInt(b)} task).` });
+    }
+  }
+  const soon = d.projects.filter(p => p.remain !== null && p.remain >= 0 && p.remain <= 7 && p.open > 0 && p.pct < 80);
+  if (soon.length) out.push({ t: "warn", h: "RTS dalam 7 hari, progres di bawah 80%", b: soon.slice(0, 4).map(p => `${esc(p.ac)} ${anlFmtPct(p.pct)} (H-${p.remain})`).join(", ") + "." });
+  const mats = d.projects.filter(p => p.matT > 0 && p.matPct !== null).sort((a, b) => a.matPct - b.matPct);
+  if (mats.length && mats[0].matPct < 70) out.push({ t: "info", h: "Material terendah", b: `${esc(mats[0].ac)} baru ${anlFmtPct(mats[0].matPct)} ready, ${anlFmtInt(mats[0].matOpen)} item belum ready.` });
+  const lowPhase = d.phases.filter(p => p.t >= 10).sort((a, b) => a.pct - b.pct)[0];
+  if (lowPhase) out.push({ t: "info", h: `Fase paling tertinggal: ${esc(lowPhase.label)}`, b: `${anlFmtPct(lowPhase.pct)} closed (${anlFmtInt(lowPhase.c)} dari ${anlFmtInt(lowPhase.t)} jobcard).` });
+  const n = d.notes;
+  if (n.historyDays < 8) out.push({ t: "note", h: "Riwayat masih pendek", b: `Baru ${n.historyDays} hari riwayat. Tren menjadi lebih akurat seiring bertambahnya data harian.` });
+  if (n.matHistory < 2) out.push({ t: "note", h: "Tren material baru dimulai", b: "Riwayat material direkam otomatis sekali sehari mulai hari ini." });
+  document.getElementById("anlInsights").innerHTML = out.map(i => `<li class="ins ins-${i.t}"><div class="ins-h">${i.h}</div><div class="ins-b">${i.b}</div></li>`).join("") || `<li class="ins ins-note"><div class="ins-b">Belum ada data.</div></li>`;
+}
+
+function renderAnlTrend() {
+  anlDestroy("trend");
+  const s = anlSeries();
+  const ctx = document.getElementById("anlChartTrend");
+  anlCharts.trend = new Chart(ctx, {
+    data: {
+      labels: s.map(x => x.label),
+      datasets: [
+        { type: "bar", label: `Task closed per ${anlPeriodLabel()}`, data: s.map(x => x.thr), backgroundColor: CHART_COL.sky, borderRadius: 3, maxBarThickness: 22, yAxisID: "y1", order: 2 },
+        { type: "line", label: "% Task closed (portofolio)", data: s.map(x => x.pct), borderColor: CHART_COL.navy, backgroundColor: CHART_COL.navy, borderWidth: 2.2, pointRadius: s.length > 20 ? 0 : 3, pointHoverRadius: 5, tension: .25, spanGaps: true, yAxisID: "y", order: 1 }
+      ]
+    },
+    options: anlBaseOpts({
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: anlAxis({ grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { size: 11 }, color: "#64748b" } }),
+        y: anlAxis({ position: "left", min: 0, max: 100, ticks: { callback: v => v + "%", font: { size: 11 }, color: "#64748b" } }),
+        y1: anlAxis({ position: "right", beginAtZero: true, grid: { display: false }, ticks: { precision: 0, font: { size: 11 }, color: "#64748b" } })
+      }
+    })
+  });
+  const hasData = s.some(x => x.total > 0);
+  document.getElementById("anlTrendEmpty").style.display = hasData ? "none" : "flex";
+}
+
+function renderAnlLoad() {
+  anlDestroy("load");
+  const list = anlData.projects.slice().sort((a, b) => b.open - a.open).slice(0, 12);
+  document.getElementById("anlLoadCard").style.display = list.length ? "" : "none";
+  if (!list.length) return;
+  document.getElementById("anlChartLoadWrap").style.height = Math.max(180, list.length * 30 + 60) + "px";
+  anlCharts.load = new Chart(document.getElementById("anlChartLoad"), {
+    type: "bar",
+    data: {
+      labels: list.map(p => `${p.ac} (${p.rev})`),
+      datasets: [
+        { label: "Closed", data: list.map(p => p.jcC + p.mdrC), backgroundColor: CHART_COL.status.closed, borderRadius: 2 },
+        { label: "Belum closed", data: list.map(p => p.open), backgroundColor: CHART_COL.status.open, borderRadius: 2 }
+      ]
+    },
+    options: anlBaseOpts({ indexAxis: "y", scales: { x: anlAxis({ stacked: true, beginAtZero: true, ticks: { precision: 0, font: { size: 11 }, color: "#64748b" } }), y: anlAxis({ stacked: true, grid: { display: false } }) } })
+  });
+}
+
+function renderAnlStatus() {
+  anlDestroy("status");
+  const k = anlData.kpi;
+  const defs = [["closed", "Closed", "c"], ["prog", "Progress", "p"], ["pend", "Pending", "e"], ["open", "Open", "o"]];
+  anlCharts.status = new Chart(document.getElementById("anlChartStatus"), {
+    type: "bar",
+    data: { labels: ["Jobcard", "MDR"], datasets: defs.map(([key, label, f]) => ({ label, data: [k.jc[f], k.mdr[f]], backgroundColor: CHART_COL.status[key], borderRadius: 2 })) },
+    options: anlBaseOpts({
+      indexAxis: "y",
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11 } } }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${anlFmtInt(c.parsed.x)}` } } },
+      scales: { x: anlAxis({ stacked: true, beginAtZero: true, ticks: { precision: 0, font: { size: 11 }, color: "#64748b" } }), y: anlAxis({ stacked: true, grid: { display: false } }) }
+    })
+  });
+}
+
+function renderAnlPhase() {
+  anlDestroy("phase");
+  const p = anlData.phases;
+  anlCharts.phase = new Chart(document.getElementById("anlChartPhase"), {
+    type: "bar",
+    data: { labels: p.map(x => x.label), datasets: [{ label: "% closed", data: p.map(x => x.pct), backgroundColor: CHART_COL.blue, borderRadius: 3, maxBarThickness: 18 }] },
+    options: anlBaseOpts({
+      indexAxis: "y",
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${anlFmtPct(c.parsed.x)} (${anlFmtInt(p[c.dataIndex].c)} dari ${anlFmtInt(p[c.dataIndex].t)})` } } },
+      scales: { x: anlAxis({ min: 0, max: 100, ticks: { callback: v => v + "%", font: { size: 11 }, color: "#64748b" } }), y: anlAxis({ grid: { display: false } }) }
+    })
+  });
+}
+
+function renderAnlMaterial() {
+  anlDestroy("mat"); anlDestroy("matTrend");
+  const k = anlData.kpi.mat;
+  const empty = document.getElementById("anlMatEmpty");
+  if (!k.t) { empty.style.display = "flex"; } else { empty.style.display = "none"; }
+  if (k.t) {
+    const top = k.status.slice(0, 5), rest = k.status.slice(5).reduce((a, b) => a + b.n, 0);
+    const labels = top.map(x => x.label).concat(rest ? ["Lainnya"] : []);
+    const data = top.map(x => x.n).concat(rest ? [rest] : []);
+    anlCharts.mat = new Chart(document.getElementById("anlChartMat"), {
+      type: "doughnut",
+      data: { labels, datasets: [{ data, backgroundColor: CHART_COL.series.concat([CHART_COL.grey]), borderWidth: 2, borderColor: "#fff" }] },
+      options: anlBaseOpts({ cutout: "64%", plugins: { legend: { position: "right", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11 } } }, tooltip: { callbacks: { label: c => ` ${c.label}: ${anlFmtInt(c.parsed)} item` } } } })
+    });
+  }
+  const s = anlSeries();
+  const pts = s.filter(x => x.matPct !== null);
+  const note = document.getElementById("anlMatTrendNote");
+  if (pts.length >= 2) {
+    note.style.display = "none";
+    anlCharts.matTrend = new Chart(document.getElementById("anlChartMatTrend"), {
+      type: "line",
+      data: { labels: s.map(x => x.label), datasets: [{ label: "% material ready", data: s.map(x => x.matPct), borderColor: CHART_COL.teal, backgroundColor: CHART_COL.teal, borderWidth: 2.2, pointRadius: 3, tension: .25, spanGaps: true }] },
+      options: anlBaseOpts({ plugins: { legend: { display: false } }, scales: { x: anlAxis({ grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { size: 11 }, color: "#64748b" } }), y: anlAxis({ min: 0, max: 100, ticks: { callback: v => v + "%", font: { size: 11 }, color: "#64748b" } }) } })
+    });
+  } else {
+    note.style.display = "flex";
+  }
+}
+
+function renderAnlTable() {
+  const rows = anlData.projects.filter(p => anlFilter === "all" ? true : anlFilter === "attention" ? ["late", "stalled", "risk"].includes(p.risk) : p.risk === "ontrack" || p.risk === "done");
+  const key = anlSort.key, dir = anlSort.asc ? 1 : -1;
+  const val = p => key === "risk" ? ANL_RISK[p.risk].rank : key === "ac" ? p.ac.toLowerCase() : key === "cust" ? p.cust.toLowerCase() : key === "remain" ? (p.remain === null ? 9999 : p.remain) : (p[key] === null || p[key] === undefined ? -1 : p[key]);
+  rows.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || (a.remain - b.remain); });
+  document.getElementById("anlCount").textContent = `${rows.length} proyek`;
+  const th = (label, k, cls) => `<th class="sortable ${cls || ""}" onclick="sortAnlTable('${k}')">${label}${anlSort.key === k ? (anlSort.asc ? " &#9650;" : " &#9660;") : ""}</th>`;
+  document.getElementById("anlTableHead").innerHTML = `<tr>${th("Proyek", "ac")}${th("Customer", "cust")}${th("RTS", "remain")}${th("% Task", "pct")}${th("% JC", "jcPct")}${th("% MDR", "mdrPct")}${th("Material", "matPct")}${th("Sisa task", "open", "num")}${th("Kecepatan", "pace", "num")}${th("Perkiraan", "eta", "num")}${th("Status", "risk")}</tr>`;
+  const bar = (v, color) => `<div class="mini"><div class="mini-track"><div class="mini-fill" style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${color}"></div></div><span>${anlFmtPct(v)}</span></div>`;
+  document.getElementById("anlTableBody").innerHTML = rows.map(p => {
+    const rem = p.remain === null ? `<span class="muted">-</span>` : p.remain < 0 ? `<span class="pill pill-late">Lewat ${-p.remain} hari</span>` : `<span class="pill ${p.remain <= 7 ? "pill-pend" : "pill-open"}">${p.remain} hari</span>`;
+    const r = ANL_RISK[p.risk];
+    return `<tr>
+      <td><div class="cell-main">${esc(p.ac)}</div><div class="cell-sub">Rev ${esc(p.rev)} &middot; ${esc(p.acType || "")} &middot; ${esc(p.hangar)}</div></td>
+      <td>${esc(p.cust)}<div class="cell-sub">${esc(p.type)}</div></td>
+      <td class="nw">${rem}</td>
+      <td>${bar(p.pct, CHART_COL.navy)}</td><td>${bar(p.jcPct, CHART_COL.blue)}</td><td>${bar(p.mdrPct, CHART_COL.slate)}</td>
+      <td>${p.matPct === null ? `<span class="muted">-</span>` : bar(p.matPct, CHART_COL.teal)}${p.matOpen > 0 ? `<div class="cell-sub">${anlFmtInt(p.matOpen)} item belum ready</div>` : ""}</td>
+      <td class="num">${anlFmtInt(p.open)}</td>
+      <td class="num">${p.pace === null ? "-" : p.pace.toLocaleString("id-ID") + "/hari"}</td>
+      <td class="num">${p.eta === null ? "-" : p.eta + " hari"}</td>
+      <td class="nw"><span class="pill ${r.cls}">${r.label}</span></td></tr>`;
+  }).join("") || `<tr><td colspan="11"><div class="dm-state"><div>Tidak ada proyek pada filter ini.</div></div></td></tr>`;
+}
