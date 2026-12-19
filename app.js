@@ -4906,7 +4906,7 @@ setInterval(function() {
         })
         .getProjectTVData(activeTvAcReg, activeTvRev);
   }
-}, 1 * 60 * 1000);
+}, 15 * 60 * 1000);
 
 let liveRefreshBusy = false, lastLiveSig = "";
 function refreshLiveDashboardData() {
