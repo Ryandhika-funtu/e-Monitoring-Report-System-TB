@@ -902,7 +902,7 @@ function renderMaterialTable() {
     let lastUpdate = materialConfigMap[key] ? materialConfigMap[key].lastUpdate : "Not Updated Yet";
     let platform = materialConfigMap[key] ? (materialConfigMap[key].platform || "-") : "-"; 
     
-    let colorText = isOlderThan6Hours(lastUpdate) ? "color:#b91c1c;" : "color:#15803d;";
+    let colorText = isOlderThan6Hours(lastUpdate, platform) ? "color:#b91c1c;" : "color:#15803d;";
     
     let allMatValue = 0;
     let costAvoid = 0;
@@ -951,11 +951,11 @@ function renderTrackingTable() {
     let lastUpdArr = [];
     
     if (lastUpdJc) {
-      let colJc = isOlderThan6Hours(lastUpdJc) ? '#b91c1c' : '#15803d';
+      let colJc = isOlderThan6Hours(lastUpdJc, platJc) ? '#b91c1c' : '#15803d';
       lastUpdArr.push(`<span style="color:${colJc}">${esc(lastUpdJc)} (Jobcard)</span>`);
     }
     if (lastUpdMdr) {
-      let colMdr = isOlderThan6Hours(lastUpdMdr) ? '#b91c1c' : '#15803d';
+      let colMdr = isOlderThan6Hours(lastUpdMdr, platMdr) ? '#b91c1c' : '#15803d';
       lastUpdArr.push(`<span style="color:${colMdr}">${esc(lastUpdMdr)} (MDR)</span>`);
     }
     
@@ -1840,11 +1840,11 @@ function openChartPanel(ac, rev, key) {
       flexContainer.style.marginBottom = '20px'; 
       
       flexContainer.innerHTML = `
-          <div style="padding: 10px 0;">
-              <div style="display: flex; overflow: hidden; height: 35px; background: #eee; border-radius: 8px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 15px;">
+          <div style="padding: 10px 0; width: 100%; box-sizing: border-box; position: relative; z-index: 1;">
+              <div style="display: flex; overflow: hidden; height: 28px; width: 100%; background: #eee; border-radius: 8px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 12px;">
                   ${barHtml}
               </div>
-              <div style="display: flex; flex-wrap: wrap; justify-content: center; padding-top: 5px;">
+              <div style="display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px 12px; padding-top: 5px; max-height: 180px; overflow-y: auto;">
                   ${legendHtml}
               </div>
           </div>
@@ -6200,13 +6200,25 @@ function formatForcedDate(dateStr) {
   const d = new Date(dateStr);
   return isNaN(d.getTime()) ? dateStr : fmtDMY(d);
 }
-// "dd/MM/yyyy HH:mm:ss" atau format baru; benar-benar membaca jam
-function isOlderThan6Hours(dateStr) {
+// Logika warna Last Update:
+// - Xpream: Hijau selama <= 24 jam (1 hari). Lewat 1 hari -> Merah.
+// - Google Sheet: Hijau jika tanggal update sama dengan hari ini (terkena mass-update hari ini). Beda hari -> Merah.
+function isOlderThan6Hours(dateStr, platform) {
   if (!dateStr || dateStr === "Not Updated Yet") return true;
   const p = parseDMY(String(dateStr));
   if (!p) return true;
   const t = new Date(p.y, p.m, p.d, p.hh, p.mi, p.ss);
-  return (new Date() - t) / 3600000 > 6;
+  const now = new Date();
+  const plat = String(platform || "").trim().toUpperCase();
+
+  if (plat === "GOOGLE SHEET") {
+    const isSameDay = t.getFullYear() === now.getFullYear() &&
+                      t.getMonth() === now.getMonth() &&
+                      t.getDate() === now.getDate();
+    return !isSameDay;
+  }
+  // Default (Xpream / lainnya): batas 24 jam (1 hari)
+  return (now - t) / 3600000 > 24;
 }
 
 // ---- sapuan DOM: setiap teks tanggal yang tampil diseragamkan
