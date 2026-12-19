@@ -742,205 +742,6 @@ function getRandomHeaderColor() {
   return '#0a365c'; // warna tetap; sebelumnya acak setiap render sehingga kartu berganti warna
 }
 
-function renderTvDashboard(isSilent = false, preloadedMatData = null) {
-  applyLiveRemainingDays();
-  let container = document.getElementById("tvCardContainer");
-  if (!container) return;
-  
-  // PAKSA JARAK GRID AMAN (Atas-bawah dan Kiri-kanan)
-  container.style.gap = "25px";
-  container.style.alignItems = "stretch";
-  container.style.paddingBottom = "40px";
-
-  if (globalData.length === 0) {
-    container.innerHTML = "<h3 style='text-align:center; width:100%; color:#888; grid-column: 1 / -1;'>Tidak ada Data Pesawat yang sedang dikerjakan.</h3>";
-    return;
-  }
-
-  if (!isSilent) {
-    container.innerHTML = "<h3 style='text-align:center; width:100%; color:#1d5fa8; grid-column: 1 / -1;'>Sedang Memuat Live Dashboard & Data Material...</h3>";
-  }
-
-  const buildUI = (matData) => {
-    let countH1 = 0, countH3 = 0, countGa = 0, countNonGa = 0;
-    let rts7List = [], overdueList = [];
-
-    globalData.forEach(row => {
-      let r = row.fullRow;
-      let hangar = (r[2] || "").toString().toUpperCase();
-      let acReg = r[3] || "-";
-      let cust = (r[4] || "").toString().toUpperCase();
-      let remainDays = parseInt(r[15]);
-
-      if (hangar.includes("HANGAR 1")) countH1++;
-      if (hangar.includes("HANGAR 3")) countH3++;
-      if (cust.includes("GARUDA INDONESIA")) countGa++; else countNonGa++;
-
-      if (!isNaN(remainDays)) {
-        if (remainDays < 0) overdueList.push(`${esc(acReg)} (${Math.abs(remainDays)}d)`);
-        else if (remainDays <= 7) rts7List.push(`${esc(acReg)} (${remainDays}d)`);
-      }
-    });
-
-    let htmlString = `
-    <div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 5px; padding-bottom: 15px; border-bottom: 2px dashed #e2e8f0; align-items: center;">
-      <div style="background: #f1f5f9; color: #334155; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"> HANGAR 1 : <span style="color:#0f172a;">${countH1}</span></div>
-      <div style="background: #f1f5f9; color: #334155; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"> HANGAR 3 : <span style="color:#0f172a;">${countH3}</span></div>
-      <div style="background: #e0f2fe; color: #0284c7; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #bae6fd; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">GARUDA : <span style="color:#0369a1;">${countGa}</span></div>
-      <div style="background: #f3f4f6; color: #4b5563; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">NON-GARUDA : <span style="color:#1f2937;">${countNonGa}</span></div>
-      <div style="flex-grow: 1;"></div> 
-      <div style="background: #fef9c3; color: #ca8a04; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #fef08a; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"> RTS-7 : <span style="color:#a16207;">${rts7List.length > 0 ? rts7List.join(', ') : '-'}</span></div>
-      <div style="background: #fee2e2; color: #ef4444; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #fecaca; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"> OVERDUE : <span style="color:#b91c1c;">${overdueList.length > 0 ? overdueList.join(', ') : '-'}</span></div>
-    </div>`;
-
-    globalData.forEach((row) => {
-      let r = row.fullRow;
-      let hangar = r[2] || "-", acReg = r[3] || "-", cust = r[4] || "-", loc = r[6] || "-";
-      let acType = r[7] || "-", maintType = r[9] || "-", rev = r[10] || "-";
-      let tat = r[11] || "-", start = r[12] || "", planRts = r[13] || "", revRts = r[14] || "";
-      let remainDays = r[15] || "-";
-      let totalJc = r[16] || 0, jcClose = r[18] || 0, pctJc = r[19] || "0%";
-      let totalMdr = r[20] || 0, mdrClose = r[22] || 0, pctMdr = r[23] || "0%";
-      let totalTask = r[24] || 0, taskClose = r[25] || 0, pctTask = r[26] || "0%";
-
-      let startStr = start ? formatDateDDMMMYYYY(start) : "-";
-      let rtsTarget = revRts ? revRts : planRts;
-      let rtsStr = rtsTarget ? formatDateDDMMMYYYY(rtsTarget) : "-";
-
-      let remainInt = parseInt(remainDays);
-      let remainClass = (!isNaN(remainInt) && remainInt <= 3) ? "tv-overdue" : "";
-      let remainLabel = (!isNaN(remainInt) && remainInt < 0) ? "OVERDUE" : "REMAINING";
-      let displayDays = !isNaN(remainInt) ? Math.abs(remainInt) : remainDays;
-
-      let isGaruda = cust.toString().toUpperCase().includes("GARUDA INDONESIA");
-      let headerStyle = isGaruda ? `background: #003366; color: white; border-bottom: 4px solid #4AC7EC;` : `background: ${getRandomHeaderColor()}; color: white;`;
-      let key = rev + " (" + acReg + ")";
-      let acMat = matData[key];
-      let materialHtml = "";
-      let finHtml = ""; // Variabel penampung box Cost Avoidance
-      
-      if (acMat) {
-        let totalMat = 0, readyCount = 0, otherCount = 0, detailedTooltip = "";
-        
-        // 1. Jangan hitung "_FIN" ke dalam perhitungan part quantity!
-        for (let status in acMat) { 
-            if (status !== "_FIN") totalMat += acMat[status].count; 
-        }
-
-        // 2. Olah visual Bar Progress Material
-        for (let status in acMat) {
-          if (status === "_FIN") continue; // Bypass data financial
-          
-          let count = acMat[status].count;
-          let pct = totalMat > 0 ? parseFloat(((count / totalMat) * 100).toFixed(1)) : 0;
-          detailedTooltip += `<div style='margin-bottom:3px;'>&bull; ${esc(esc(status))}: <strong style='color:#4AC7EC;'>${count}</strong> Pcs (${pct}%)</div>`;
-          let sUpper = status.toUpperCase();
-          if (sUpper.includes("FULFILLED") || sUpper.includes("READY")) readyCount += count;
-          else otherCount += count;
-        }
-        
-        let readyPct = totalMat > 0 ? parseFloat(((readyCount / totalMat) * 100).toFixed(1)) : 0;
-        let otherPct = totalMat > 0 ? parseFloat(((otherCount / totalMat) * 100).toFixed(1)) : 0;
-        
-        let barHtml = "";
-        if (readyCount > 0) barHtml += `<div data-tooltip="${detailedTooltip}" style="width: ${readyPct}%; background-color: #3f8f5f; height: 100%; border-right: 1px solid rgba(255,255,255,0.3);"></div>`;
-        if (otherCount > 0) barHtml += `<div data-tooltip="${detailedTooltip}" style="width: ${otherPct}%; background-color: #b4443b; height: 100%;"></div>`;
-        materialHtml = `
-        <div style="margin-top: 10px; border-top: 1px dashed #ccc; padding-top: 10px;">
-          <div style="display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 4px;"><span style="font-weight:bold; color:#1f3a5f;">MATERIAL STATUS</span><span style="font-weight:bold; color:#1f3a5f;">Ready: ${readyCount}/${totalMat} (${readyPct}%)</span></div>
-          <div style="display: flex; overflow: hidden; height: 10px; border-radius: 4px; background: #eee; cursor: help;">${barHtml}</div>
-        </div>`;
-        
-        // 3. Olah visual Cost Avoidance (jika ada data _FIN)
-        let fin = acMat["_FIN"] || {total:0, jc:0, mdr:0};
-        const fmtUsd = (num) => "$ " + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        finHtml = `
-        <div style="margin-top: 8px; background:#fffcf5; border:1px solid #fde68a; border-radius:6px; padding:8px; display:flex; flex-direction:column; gap:4px;">
-           <div style="font-size: 9px; font-weight: bold; color: #a8681f;">COST AVOIDANCE (PENDING NO ACTION)</div>
-           <div style="font-size: 14px; font-weight: 900; color: #a8681f;">${fmtUsd(fin.total)}</div>
-           <div style="display:flex; justify-content:space-between; font-size:9px; font-weight:700; color:#475569;">
-               <span>JC: <span style="color:#2563EB;">${fmtUsd(fin.jc)}</span></span>
-               <span>MDR: <span style="color:#d97706;">${fmtUsd(fin.mdr)}</span></span>
-           </div>
-        </div>`;
-        
-      } else {
-         materialHtml = `
-         <div style="margin-top: 10px; border-top: 1px dashed #ccc; padding-top: 10px;">
-          <div style="display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 4px;"><span style="font-weight:bold; color:#7f8c8d;">MATERIAL STATUS</span><span style="color:#aaa;">No Data</span></div>
-          <div style="height: 10px; border-radius: 4px; background: #eee;"></div>
-         </div>`;
-      }
-
-      // KARTU DENGAN INLINE CSS KHUSUS (BEBAS KONFLIK)
-      htmlString += `
-      <div style="box-sizing: border-box; background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); overflow: hidden; display: flex; flex-direction: column; border: 1px solid #e0e6ed; cursor: pointer; transition: all 0.2s ease-in-out; height: 100%; min-height: 280px;" 
-           onclick="openTVDashboard('${jsq(acReg)}', '${jsq(rev)}')" 
-           onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='0 12px 24px rgba(0,0,0,0.15)'; this.style.zIndex='10'; this.style.position='relative';" 
-           onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 10px rgba(0,0,0,0.08)'; this.style.zIndex='1';">
-        
-        <div style="${headerStyle} padding: 12px 15px; display: flex; justify-content: space-between; align-items: center;">
-          <h3 style="margin: 0; font-size: 16px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="white" style="margin-right: 6px; flex-shrink: 0;"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg> 
-            ${esc(acReg)} <span style="font-size:12px; font-weight:normal; opacity: 0.8; margin-left: 4px;">(${esc(rev)})</span>
-          </h3>
-          <span style="background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%;">${esc(cust)}</span>
-        </div>
-        
-        <div style="padding: 15px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; background: white;">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
-            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
-              <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Location</span>
-              <strong style="color: #1f3a5f; font-size: 11px; line-height: 1.2;">${esc(hangar)} <br> ${esc(loc)}</strong>
-            </div>
-            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
-              <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Maint. Type</span>
-              <strong style="color: #1f3a5f; font-size: 11px; line-height: 1.2;">${esc(maintType)} <br> (${esc(acType)})</strong>
-            </div>
-            <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
-              <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">Timeline</span>
-              <strong style="color: #1f3a5f; font-size: 11px; line-height: 1.2;">Start: ${esc(startStr)}<br>Target: ${esc(rtsStr)}</strong>
-            </div>
-            <div class="${remainClass}" style="background: #f8f9fa; padding: 8px; border-radius: 6px; border-left: 4px solid #15803d;">
-              <span style="display: block; color: #7f8c8d; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; font-weight: bold;">${remainLabel}</span>
-              <strong style="color: #1f3a5f; font-size: 14px; line-height: 1.2;">${displayDays} Days</strong>
-            </div>
-          </div>
-          
-          <div style="margin-bottom: 10px;">
-            <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>OVERALL TASK (${esc(taskClose)}/${esc(totalTask)})</span><span>${esc(pctTask)}</span></div>
-            <div style="background: #e9eef4; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #3f8f5f, #3f8f5f); height: 100%; border-radius: 10px; width: ${esc(pctTask)};"></div></div>
-          </div>
-          
-          <div style="display: flex; gap: 10px; margin-bottom: 5px;">
-            <div style="flex: 1;">
-              <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>JC (${esc(jcClose)}/${esc(totalJc)})</span><span>${esc(pctJc)}</span></div>
-              <div style="background: #e9eef4; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #2f6fa8, #2f6fa8); height: 100%; border-radius: 10px; width: ${esc(pctJc)};"></div></div>
-            </div>
-            <div style="flex: 1;">
-              <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; margin-bottom: 4px; color: #555;"><span>MDR (${esc(mdrClose)}/${esc(totalMdr)})</span><span>${esc(pctMdr)}</span></div>
-              <div style="background: #e9eef4; border-radius: 10px; height: 10px; width: 100%; overflow: hidden;"><div style="background: linear-gradient(90deg, #a8681f, #b45309); height: 100%; border-radius: 10px; width: ${esc(pctMdr)};"></div></div>
-            </div>
-          </div>
-          
-          ${finHtml}
-          ${materialHtml}
-        </div>
-      </div>`;
-    });
-
-    container.innerHTML = htmlString;
-  };
-
-  if (preloadedMatData !== null) {
-    buildUI(preloadedMatData);
-  } else {
-    google.script.run.withSuccessHandler(res => {
-      let matData = (res && res.status && res.data) ? res.data : {};
-      buildUI(matData);
-    }).getMaterialChartData();
-  }
-}
 
 function initCustomTooltip() {
   if (document.getElementById("customTooltip")) return; 
@@ -2625,7 +2426,11 @@ function closeAlertModal() {
   const root = document.getElementById('toastRoot');
   if (root) root.querySelectorAll('.toast-busy').forEach(removeToast);
 }
-function cancelInput() { document.getElementById('customModal').style.display = 'flex'; }
+function cancelInput() {
+  const gf = document.getElementById('ganttFormContainer');
+  if (typeof ganttViewMode !== 'undefined' && ganttViewMode && gf && gf.style.display === 'block') { confirmCancel(); return; }
+  document.getElementById('customModal').style.display = 'flex';
+}
 function closeModal() { document.getElementById('customModal').style.display = 'none'; }
 function confirmCancel() {
   activeFormKey = ""; 
@@ -4274,19 +4079,16 @@ function renderGanttTable() {
       let lastEditedBy = historyData ? historyData.lastEditedBy : "-";
       
       let btnHtml = "";
-      if (isViewOnly) {
-          btnHtml = `<span style="color:#999; font-style:italic;"> Read Only</span>`;
-          if (revCountNum > 0) {
-              btnHtml += ` <button class="btn-small btn-row" style="margin-left:5px" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Lihat Daftar PDF Histori"> PDF</button>`;
-          }
+      let hasHist = !!historyData;
+      let argRA = `'${jsq(rev)}', '${jsq(ac)}'`;
+      if (hasHist) {
+          btnHtml = `<button class="btn-small btn-row" onclick="openGanttFormByAc(${argRA}, 'view')" title="Lihat Gantt tanpa mengubah">View</button>`;
+          if (!isViewOnly) btnHtml += `<button class="btn-small btn-row btn-row-primary" style="margin-left:5px" onclick="openGanttFormByAc(${argRA})" title="Ubah Gantt">Edit</button>`;
+          btnHtml += `<button class="btn-small btn-row" style="margin-left:5px" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Daftar PDF histori">PDF</button>`;
+      } else if (isViewOnly) {
+          btnHtml = `<span style="color:#94a3b8; font-style:italic;">Belum dibuat</span>`;
       } else {
-          if(revCountNum > 0) {
-              btnHtml = `<button class="btn-small btn-row"  onclick="openGanttFormByAc('${jsq(rev)}', '${jsq(ac)}')">Edit</button>`;
-              // TOMBOL PDF SEKARANG MEMBUKA MODAL HISTORI
-              btnHtml += `<button class="btn-small btn-row" style="margin-left:5px" onclick="showGanttPdfModal('${jsq(rev)}', '${jsq(ac)}', ${revCountNum})" title="Lihat Daftar PDF Histori"> PDF</button>`;
-          } else {
-              btnHtml = `<button class="btn-small btn-row btn-row-primary"  onclick="openGanttFormByAc('${jsq(rev)}', '${jsq(ac)}')">Create</button>`;
-          }
+          btnHtml = `<button class="btn-small btn-row btn-row-primary" onclick="openGanttFormByAc(${argRA})">Create</button>`;
       }
 
       let tr = document.createElement("tr");
@@ -4481,7 +4283,9 @@ function autoFillSubtaskDesc(selectEl) {
     if(selectEl.value !== "") descInput.value = selectedOpt.getAttribute('data-desc') || "";
 }
 
-function openGanttForm(index) {
+let ganttViewMode = false;
+function openGanttForm(index, mode) {
+  ganttViewMode = (mode === 'view');
   let row = globalData[index].fullRow;
   let key = row[10] + "_" + row[3];
   activeFormKey = key;
@@ -4559,6 +4363,7 @@ function openGanttForm(index) {
               document.getElementById('g_signDivHead').value = "";
           }
       }
+      applyGanttMode();
   }).getOrdersForDailyMenu(row[10], row[3]);
 }
 
@@ -4608,6 +4413,7 @@ function loadGanttRevisionVersion() {
                      updateGanttBoundaries();
                 }
             } catch(e) { showToast(" Error parsing JSON"); }
+            applyGanttMode();
         } else {
             showToast(" Gagal memuat revisi: " + res.msg);
             document.getElementById("g_revision_dropdown").value = currentLoadedGanttRev; // Kembalikan ke nilai awal
@@ -4853,6 +4659,7 @@ function closeGanttForm() {
 }
 
 function saveGanttData() {
+    if (ganttViewMode) return showToast(" Mode lihat: klik Edit pada daftar untuk mengubah Gantt.");
     let rev = document.getElementById('g_revision')?.value;
     if(!rev) {
         showToast(" Pilih Revision terlebih dahulu!");
@@ -5239,7 +5046,7 @@ function viewChartByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !==
 function viewMaterialDataByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) viewMaterialData(i); }
 function openMrmModalByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) openMrmModal(i); }
 function openDailyMenuFormByAc(rev, acReg, mode) { let i = findDataIndex(rev, acReg); if(i !== -1) openDailyMenuForm(i, mode); }
-function openGanttFormByAc(rev, acReg) { let i = findDataIndex(rev, acReg); if(i !== -1) openGanttForm(i); }
+function openGanttFormByAc(rev, acReg, mode) { let i = findDataIndex(rev, acReg); if(i !== -1) openGanttForm(i, mode); }
 
 function escapeHTML(str) {
   if (str === null || str === undefined) return "";
@@ -6161,6 +5968,196 @@ document.addEventListener('visibilitychange', function () {
   if (!document.hidden && currentEmpid && !authLossHandled) refreshLiveDashboardData();
 });
 
+
+// Mode lihat untuk Gantt yang sudah pernah dibuat
+function applyGanttMode() {
+  const box = document.getElementById('ganttFormContainer');
+  if (!box) return;
+  box.classList.toggle('gantt-ro', !!ganttViewMode);
+  box.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.id === 'g_revision_dropdown') return;
+    el.disabled = !!ganttViewMode;
+  });
+  const ttl = document.getElementById('ganttFormTitle');
+  if (ttl) ttl.textContent = ganttViewMode ? 'VIEW GANTT CHART' : 'UPDATE GANTT CHART';
+  let bn = document.getElementById('ganttViewBanner');
+  if (ganttViewMode) {
+    if (!bn) {
+      bn = document.createElement('div'); bn.id = 'ganttViewBanner'; bn.className = 'gantt-view-banner';
+      bn.textContent = 'Mode lihat: data tidak dapat diubah. Untuk mengubah, kembali ke daftar lalu klik Edit.';
+      box.insertBefore(bn, box.firstChild);
+    }
+    bn.style.display = 'block';
+  } else if (bn) { bn.style.display = 'none'; }
+}
+
+
+// ==========================================
+// TV DASHBOARD v9: kartu profesional, warna operator
+// ==========================================
+const TV_OP_PALETTE = ["#3f8f8b", "#7a6aa8", "#a8743a", "#8a4f6f", "#4f7a5a", "#5a6f8a", "#9a6b2f", "#6b7f3f"];
+const TV_GARUDA = "#1f3a5f";
+
+function tvPrefix(acReg) {
+  const s = String(acReg || "").trim().toUpperCase();
+  const i = s.indexOf("-");
+  return i > 0 ? s.substring(0, i) : (s || "-");
+}
+function tvPct(v) { const n = parseFloat(String(v).replace("%", "")); return isNaN(n) ? 0 : Math.max(0, Math.min(100, n)); }
+function tvFmtUsd(n) { return "$ " + (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+function renderTvDashboard(isSilent = false, preloadedMatData = null) {
+  applyLiveRemainingDays();
+  const container = document.getElementById("tvCardContainer");
+  if (!container) return;
+  container.classList.add("tv2-grid");
+
+  if (globalData.length === 0) {
+    container.innerHTML = "<div class='tv2-empty'>Tidak ada data pesawat yang sedang dikerjakan.</div>";
+    return;
+  }
+  if (!isSilent) container.innerHTML = "<div class='tv2-empty'>Memuat live dashboard dan data material...</div>";
+
+  const buildUI = (matData) => {
+    const isGa = r => String(r[4] || "").toUpperCase().includes("GARUDA INDONESIA");
+
+    // warna operator non-Garuda mengikuti prefix registrasi (urut abjad agar stabil)
+    const prefixes = [];
+    globalData.forEach(row => { const r = row.fullRow; if (!isGa(r)) { const p = tvPrefix(r[3]); if (prefixes.indexOf(p) < 0) prefixes.push(p); } });
+    prefixes.sort();
+    const opColor = (r) => isGa(r) ? TV_GARUDA : TV_OP_PALETTE[prefixes.indexOf(tvPrefix(r[3])) % TV_OP_PALETTE.length];
+
+    let h1 = 0, h3 = 0, ga = 0, nonGa = 0;
+    const rts7 = [], overdue = [], prefCount = {};
+    globalData.forEach(row => {
+      const r = row.fullRow, hg = String(r[2] || "").toUpperCase(), rd = parseInt(r[15]);
+      if (hg.includes("HANGAR 1")) h1++;
+      if (hg.includes("HANGAR 3")) h3++;
+      if (isGa(r)) ga++; else { nonGa++; const p = tvPrefix(r[3]); prefCount[p] = (prefCount[p] || 0) + 1; }
+      if (!isNaN(rd)) {
+        if (rd < 0) overdue.push(`${esc(r[3] || "-")} <b>${Math.abs(rd)}d</b>`);
+        else if (rd <= 7) rts7.push(`${esc(r[3] || "-")} <b>${rd}d</b>`);
+      }
+    });
+
+    let html = `
+    <div class="tv2-summary">
+      <div class="tv2-sumrow">
+        <span class="tv2-chip"><i>Hangar 1</i><b>${h1}</b></span>
+        <span class="tv2-chip"><i>Hangar 3</i><b>${h3}</b></span>
+        <span class="tv2-sep"></span>
+        <span class="tv2-chip"><i class="tv2-dot" style="background:${TV_GARUDA}"></i><i>Garuda</i><b>${ga}</b></span>
+        ${prefixes.map(p => `<span class="tv2-chip"><i class="tv2-dot" style="background:${TV_OP_PALETTE[prefixes.indexOf(p) % TV_OP_PALETTE.length]}"></i><i>${esc(p)}-</i><b>${prefCount[p]}</b></span>`).join("")}
+      </div>
+      <div class="tv2-sumrow">
+        <span class="tv2-alert tv2-alert-bad"><i>Overdue</i>${overdue.length ? overdue.map(x => `<em>${x}</em>`).join("") : "<em>tidak ada</em>"}</span>
+        <span class="tv2-alert tv2-alert-warn"><i>RTS 7 hari</i>${rts7.length ? rts7.map(x => `<em>${x}</em>`).join("") : "<em>tidak ada</em>"}</span>
+      </div>
+    </div>`;
+
+    globalData.forEach(row => {
+      const r = row.fullRow;
+      const hangar = r[2] || "-", acReg = r[3] || "-", cust = r[4] || "-", loc = r[6] || "-";
+      const acType = r[7] || "-", maintType = r[9] || "-", rev = r[10] || "-";
+      const start = r[12] || "", planRts = r[13] || "", revRts = r[14] || "";
+      const totalJc = r[16] || 0, jcClose = r[18] || 0, pctJc = r[19] || "0%";
+      const totalMdr = r[20] || 0, mdrClose = r[22] || 0, pctMdr = r[23] || "0%";
+      const totalTask = r[24] || 0, taskClose = r[25] || 0, pctTask = r[26] || "0%";
+      const startStr = start ? formatDateDDMMMYYYY(start) : "-";
+      const rtsTarget = revRts ? revRts : planRts;
+      const rtsStr = rtsTarget ? formatDateDDMMMYYYY(rtsTarget) : "-";
+
+      const rd = parseInt(r[15]);
+      let dayCls = "ok", dayLabel = "Sisa waktu", dayVal = isNaN(rd) ? "-" : rd + " hari";
+      if (!isNaN(rd)) {
+        if (rd < 0) { dayCls = "bad"; dayLabel = "Terlambat"; dayVal = Math.abs(rd) + " hari"; }
+        else if (rd <= 3) dayCls = "bad";
+        else if (rd <= 7) dayCls = "warn";
+      }
+
+      const color = opColor(r);
+      const key = rev + " (" + acReg + ")";
+      const acMat = matData[key];
+      let matHtml = "", finHtml = "";
+      if (acMat) {
+        let totalMat = 0, ready = 0, other = 0, tip = "";
+        for (const s in acMat) if (s !== "_FIN") totalMat += acMat[s].count;
+        for (const s in acMat) {
+          if (s === "_FIN") continue;
+          const c = acMat[s].count, pc = totalMat > 0 ? parseFloat((c / totalMat * 100).toFixed(1)) : 0;
+          tip += `<div style='margin-bottom:3px;'>&bull; ${esc(esc(s))}: <strong style='color:#9bbbd9;'>${c}</strong> Pcs (${pc}%)</div>`;
+          const su = s.toUpperCase();
+          if (su.includes("FULFILLED") || su.includes("READY")) ready += c; else other += c;
+        }
+        const rp = totalMat > 0 ? parseFloat((ready / totalMat * 100).toFixed(1)) : 0;
+        const op = totalMat > 0 ? parseFloat((other / totalMat * 100).toFixed(1)) : 0;
+        matHtml = `
+        <div class="tv2-block">
+          <div class="tv2-lbl"><span>Material</span><span>Ready ${ready}/${totalMat} <b>(${rp}%)</b></span></div>
+          <div class="tv2-track tv2-track-mat" data-tooltip="${tip}">
+            ${ready > 0 ? `<div style="width:${rp}%; background:#3f8f5f"></div>` : ""}${other > 0 ? `<div style="width:${op}%; background:#c9a1a0"></div>` : ""}
+          </div>
+        </div>`;
+        const fin = acMat["_FIN"] || { total: 0, jc: 0, mdr: 0 };
+        finHtml = `
+        <div class="tv2-fin">
+          <span>Cost avoidance (pending no action)</span>
+          <b>${tvFmtUsd(fin.total)}</b>
+          <small>JC ${tvFmtUsd(fin.jc)} &middot; MDR ${tvFmtUsd(fin.mdr)}</small>
+        </div>`;
+      } else {
+        matHtml = `
+        <div class="tv2-block">
+          <div class="tv2-lbl"><span>Material</span><span class="tv2-muted">Tidak ada data</span></div>
+          <div class="tv2-track"></div>
+        </div>`;
+      }
+
+      html += `
+      <div class="tv2-card" style="--op:${color}" onclick="openTVDashboard('${jsq(acReg)}', '${jsq(rev)}')">
+        <div class="tv2-head">
+          <div class="tv2-reg"><b>${esc(acReg)}</b><span>${esc(rev)}</span></div>
+          <span class="tv2-cust" title="${esc(cust)}">${esc(cust)}</span>
+        </div>
+        <div class="tv2-body">
+          <div class="tv2-meta">
+            <div><i>Lokasi</i><b>${esc(hangar)}</b><small>${esc(loc)}</small></div>
+            <div><i>Pekerjaan</i><b>${esc(maintType)}</b><small>${esc(acType)}</small></div>
+          </div>
+          <div class="tv2-time">
+            <div class="tv2-dates"><span><i>Mulai</i><b>${esc(startStr)}</b></span><span class="tv2-arrow">&rarr;</span><span><i>Target RTS</i><b>${esc(rtsStr)}</b></span></div>
+            <div class="tv2-days tv2-${dayCls}"><i>${dayLabel}</i><b>${esc(dayVal)}</b></div>
+          </div>
+          <div class="tv2-block">
+            <div class="tv2-lbl"><span>Overall task ${esc(taskClose)}/${esc(totalTask)}</span><b>${esc(pctTask)}</b></div>
+            <div class="tv2-track tv2-track-lg"><div style="width:${tvPct(pctTask)}%; background:var(--op)"></div></div>
+          </div>
+          <div class="tv2-two">
+            <div class="tv2-block">
+              <div class="tv2-lbl"><span>JC ${esc(jcClose)}/${esc(totalJc)}</span><b>${esc(pctJc)}</b></div>
+              <div class="tv2-track"><div style="width:${tvPct(pctJc)}%; background:#2f6fa8"></div></div>
+            </div>
+            <div class="tv2-block">
+              <div class="tv2-lbl"><span>MDR ${esc(mdrClose)}/${esc(totalMdr)}</span><b>${esc(pctMdr)}</b></div>
+              <div class="tv2-track"><div style="width:${tvPct(pctMdr)}%; background:#c58b2a"></div></div>
+            </div>
+          </div>
+          ${matHtml}
+          ${finHtml}
+        </div>
+      </div>`;
+    });
+    container.innerHTML = html;
+  };
+
+  if (preloadedMatData !== null) buildUI(preloadedMatData);
+  else {
+    google.script.run.withSuccessHandler(res => {
+      buildUI((res && res.status && res.data) ? res.data : {});
+    }).getMaterialChartData();
+  }
+}
+
 // ==========================================================================
 // DETAIL TRACKING DAN DETAIL MATERIAL (tampilan v6.1)
 // Satu mesin tabel dipakai tiga kali: JOBCARD, MDR, dan Material.
@@ -6220,7 +6217,8 @@ function dmLoad(typeId, data, colorMap) {
   let statusIdx = headers.findIndex(h => h === c.statusHeader);
   if (statusIdx === -1) statusIdx = c.statusFallback;
   const colorIdx = headers.findIndex(h => h === c.colorHeader);
-  const st = { headers, rows: data, filtered: data, colorMap: colorMap || {}, sortCol: -1, sortAsc: true, currentPage: 1, rowsPerPage: 100, statusIdx, colorIdx, colFilters: headers.map(() => ""), query: "" };
+  const lk = dmLockOrder(typeId, headers);
+  const st = { order: lk.order, locks: lk.locks, headers, rows: data, filtered: data, colorMap: colorMap || {}, sortCol: -1, sortAsc: true, currentPage: 1, rowsPerPage: 100, statusIdx, colorIdx, colFilters: headers.map(() => ""), query: "" };
   dmSetState(typeId, st);
   dmSetBadge(typeId, data.length);
   dmHead(typeId);
@@ -6233,20 +6231,47 @@ function dmSetBadge(typeId, n) {
   if (el) el.textContent = n;
 }
 
+// kolom terkunci di kiri: Seq, Seq GA, Order (Tracking) dan Order (Material)
+const DM_LOCKS = {
+  TrkJc: [{ re: /^seq$/i, w: 92 }, { re: /^seq\s*ga$/i, w: 104 }, { re: /^order(\s*no\.?)?$/i, w: 128 }],
+  TrkMdr: [{ re: /^seq$/i, w: 92 }, { re: /^seq\s*ga$/i, w: 104 }, { re: /^order(\s*no\.?)?$/i, w: 128 }],
+  Mrm: [{ re: /^order(\s*no\.?)?$/i, w: 128 }]
+};
+function dmLockOrder(typeId, headers) {
+  const locks = {}; const first = []; let left = 0;
+  (DM_LOCKS[typeId] || []).forEach(spec => {
+    const i = headers.findIndex((h, k) => first.indexOf(k) < 0 && spec.re.test(String(h == null ? "" : h).trim()));
+    if (i > -1) { first.push(i); locks[i] = { left: left, w: spec.w }; left += spec.w; }
+  });
+  const rest = []; headers.forEach((_, i) => { if (first.indexOf(i) < 0) rest.push(i); });
+  const order = first.concat(rest);
+  if (first.length) locks[first[first.length - 1]].last = true;
+  return { order: order, locks: locks };
+}
+function dmLockAttr(st, idx) {
+  const L = st.locks && st.locks[idx];
+  if (!L) return { cls: "", style: "" };
+  return { cls: " dm-lock" + (L.last ? " dm-lock-last" : ""), style: `left:${L.left}px;min-width:${L.w}px;max-width:${L.w}px;width:${L.w}px;` };
+}
+
 function dmHead(typeId) {
   const c = DM_CFG[typeId], st = dmState(typeId);
   const head = document.getElementById(c.head);
   head.innerHTML = "";
   const tr1 = document.createElement("tr"), tr2 = document.createElement("tr");
   tr2.className = "dm-filter-row";
-  st.headers.forEach((h, idx) => {
+  st.order.forEach((idx) => {
+    const h = st.headers[idx];
+    const lk = dmLockAttr(st, idx);
     const th = document.createElement("th");
-    th.className = "dm-th" + (DM_NUM_RE.test(h) ? " num" : "");
+    th.className = "dm-th" + (DM_NUM_RE.test(h) ? " num" : "") + lk.cls;
+    if (lk.style) th.style.cssText = lk.style;
     th.innerHTML = `<span class="dm-th-label">${esc(h)}</span><span class="dm-sort" id="dmsort_${typeId}_${idx}"></span>`;
     th.title = "Klik untuk mengurutkan";
     th.addEventListener("click", () => dmSort(typeId, idx));
     tr1.appendChild(th);
     const th2 = document.createElement("th");
+    if (lk.cls) { th2.className = lk.cls.trim(); th2.style.cssText = lk.style; }
     const inp = document.createElement("input");
     inp.type = "text"; inp.placeholder = "Filter"; inp.className = "dm-col-filter";
     inp.setAttribute("aria-label", "Filter kolom " + h);
@@ -6313,11 +6338,13 @@ function mrmNextPage() { dmPage("Mrm", 1); }
 function dmCell(typeId, st, col, idx) {
   const h = st.headers[idx] || "";
   const v = col == null ? "" : col;
-  if (idx === st.statusIdx) return `<td class="dm-status">${`<span class="pill pill-${dmKindOf(typeId, v)}">${esc(String(v).trim() || "-")}</span>`}</td>`;
+  if (idx === st.statusIdx && !(st.locks && st.locks[idx])) return `<td class="dm-status">${`<span class="pill pill-${dmKindOf(typeId, v)}">${esc(String(v).trim() || "-")}</span>`}</td>`;
   const cls = [];
   if (DM_NUM_RE.test(h)) cls.push("num");
-  if (DM_WRAP_RE.test(h) && String(v).length > 28) cls.push("wrap");
-  return `<td${cls.length ? ` class="${cls.join(" ")}"` : ""}>${esc(v)}</td>`;
+  const lk = dmLockAttr(st, idx);
+  if (lk.cls) cls.push(lk.cls.trim());
+  else if (DM_WRAP_RE.test(h) && String(v).length > 28) cls.push("wrap");
+  return `<td${cls.length ? ` class="${cls.join(" ")}"` : ""}${lk.style ? ` style="${lk.style}"` : ""}>${esc(v)}</td>`;
 }
 
 function dmBody(typeId) {
@@ -6345,7 +6372,7 @@ function dmBody(typeId) {
       if (col && String(col).toLowerCase() !== "#ffffff" && /^#[0-9a-f]{3,8}$/i.test(col)) tint = ` style="--row-tint:${col}" class="has-tint"`;
     }
     html += `<tr${tint}>`;
-    for (let k = 0; k < r.length; k++) html += dmCell(typeId, st, r[k], k);
+    for (let o = 0; o < st.order.length; o++) { const k = st.order[o]; html += dmCell(typeId, st, r[k], k); }
     html += "</tr>";
   }
   body.innerHTML = html;
@@ -6481,6 +6508,42 @@ function anlBaseOpts(extra) {
 }
 function anlAxis(extra) { return Object.assign({ grid: { color: CHART_COL.grid, drawBorder: false }, border: { display: false }, ticks: { font: { size: 11 }, color: "#64748b" } }, extra || {}); }
 
+let anlHangar = "ALL";
+
+function anlIso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function anlParseDay(s) { const p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function anlWeekStr(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dn = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - dn + 3);
+  const fy = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
+  const wk = 1 + Math.round(((t - fy) / 86400000 - 3 + ((fy.getUTCDay() + 6) % 7)) / 7);
+  return t.getUTCFullYear() + "-W" + String(wk).padStart(2, "0");
+}
+function anlWeekToMonday(s) {
+  const m = /^(\d{4})-W(\d{2})$/.exec(s || ""); if (!m) return "";
+  const jan4 = new Date(Date.UTC(+m[1], 0, 4)), dn = (jan4.getUTCDay() + 6) % 7;
+  const mon = new Date(jan4.getTime() + ((+m[2] - 1) * 7 - dn) * 86400000);
+  return mon.getUTCFullYear() + "-" + String(mon.getUTCMonth() + 1).padStart(2, "0") + "-" + String(mon.getUTCDate()).padStart(2, "0");
+}
+function anlAddDaysStr(s, n) { const d = anlParseDay(s); d.setDate(d.getDate() + n); return anlIso(d); }
+
+// rentang dari kolom input sesuai periode aktif; kosong = bawaan server
+function anlCollectOpts() {
+  const v = id => (document.getElementById(id) || {}).value || "";
+  let from = "", to = "";
+  if (anlPeriod === "daily") { from = v("anlFromD"); to = v("anlToD"); }
+  else if (anlPeriod === "weekly") {
+    const f = anlWeekToMonday(v("anlFromW")), t = anlWeekToMonday(v("anlToW"));
+    from = f; to = t ? anlAddDaysStr(t, 6) : "";
+  } else {
+    const f = v("anlFromM"), t = v("anlToM");
+    if (f) from = f + "-01";
+    if (t) { const p = t.split("-"); to = anlIso(new Date(+p[0], +p[1], 0)); }
+  }
+  if (from && to && from > to) { const x = from; from = to; to = x; }
+  return { mode: anlPeriod, hangar: anlHangar, from: from, to: to };
+}
+
 function loadAnalytics(force) {
   if (anlLoading) return;
   if (!force && anlData && Date.now() - anlLoadedAt < 60000) { renderAnalytics(); return; }
@@ -6495,14 +6558,49 @@ function loadAnalytics(force) {
   }).withFailureHandler(err => {
     anlLoading = false; if (st) st.textContent = "Gagal memuat";
     showToast("Koneksi terputus: " + err.message);
-  }).getAnalyticsData();
+  }).getAnalyticsData(anlCollectOpts());
 }
 
+function anlShowRange() {
+  ["Daily", "Weekly", "Monthly"].forEach(n => {
+    const el = document.getElementById("anlRange" + n);
+    if (el) el.style.display = (n.toLowerCase() === anlPeriod) ? "flex" : "none";
+  });
+}
 function setAnlPeriod(p) {
   anlPeriod = p;
   document.querySelectorAll("#anlPeriodSeg button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
-  if (anlData) { renderAnlTrend(); renderAnlKpis(); renderAnlInsights(); }
+  anlShowRange();
+  loadAnalytics(true);
 }
+function setAnlHangar(h) {
+  anlHangar = h;
+  document.querySelectorAll("#anlHangarSeg button").forEach(b => b.classList.toggle("on", b.dataset.h === h));
+  loadAnalytics(true);
+}
+function applyAnlRange() { loadAnalytics(true); }
+function anlFillRange(fromStr, toStr) {
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+  set("anlFromD", fromStr); set("anlToD", toStr);
+  set("anlFromW", anlWeekStr(anlParseDay(fromStr))); set("anlToW", anlWeekStr(anlParseDay(toStr)));
+  set("anlFromM", fromStr.substring(0, 7)); set("anlToM", toStr.substring(0, 7));
+}
+function resetAnlRange() {
+  ["anlFromD", "anlToD", "anlFromW", "anlToW", "anlFromM", "anlToM"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  loadAnalytics(true);
+}
+function setAnlPreset(kind) {
+  const today = anlIso(new Date()), t = anlParseDay(today);
+  let from = today;
+  if (kind === "7d") from = anlAddDaysStr(today, -6);
+  else if (kind === "30d") from = anlAddDaysStr(today, -29);
+  else if (kind === "90d") from = anlAddDaysStr(today, -89);
+  else if (kind === "month") from = anlIso(new Date(t.getFullYear(), t.getMonth(), 1));
+  else if (kind === "year") from = anlIso(new Date(t.getFullYear(), 0, 1));
+  anlFillRange(from, today);
+  loadAnalytics(true);
+}
+
 function setAnlFilter(f) {
   anlFilter = f;
   document.querySelectorAll("#anlFilterSeg button").forEach(b => b.classList.toggle("on", b.dataset.f === f));
@@ -6517,11 +6615,11 @@ function renderAnalytics() {
   if (!anlData) return;
   const d = anlData;
   const st = document.getElementById("anlStatus");
-  if (st) st.textContent = `Data per ${d.asOf} - ${d.scope === "ALL" ? "semua hangar" : d.scope}`;
+  if (st) { const hs = d.hangarSel && d.hangarSel !== "ALL" ? d.hangarSel : (d.scope === "ALL" ? "semua hangar" : d.scope); const rg = d.range && d.range.from ? ` - rentang ${d.range.from} s/d ${d.range.to}` : ""; st.textContent = `Data per ${d.asOf} - ${hs}${rg}`; }
   renderAnlKpis(); renderAnlInsights(); renderAnlTrend(); renderAnlLoad(); renderAnlStatus(); renderAnlPhase(); renderAnlMaterial(); renderAnlTable();
 }
 
-function anlSeries() { return anlData.trend[anlPeriod]; }
+function anlSeries() { return anlData.trend.custom || anlData.trend[anlPeriod] || []; }
 function anlPeriodLabel() { return anlPeriod === "daily" ? "hari" : anlPeriod === "weekly" ? "minggu" : "bulan"; }
 
 function renderAnlKpis() {
