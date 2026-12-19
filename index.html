@@ -1,1 +1,1505 @@
-a
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TB Daily Report System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <?!= HtmlService.createHtmlOutputFromFile('css').getContent(); ?>
+</head>
+<body>
+
+<datalist id="order-list"></datalist>
+<datalist id="desc-list"></datalist>
+
+  <div class="card" id="loginPage">
+    <div class="logoBox">
+      <img src="https://drive.google.com/thumbnail?id=1yo6Q3gFTLM2DuIpCMRLPnujiPSufbr5N&sz=w400" alt="TB Logo" class="logoImg" onerror="this.src='https://lh3.googleusercontent.com/d/1yo6Q3gFTLM2DuIpCMRLPnujiPSufbr5N'">
+      <div class="logoTitle">TB DAILY REPORT SYSTEM</div>
+    </div>
+    <div id="stepEmpId">
+      <input id="loginEmp" placeholder="Emp ID (6 digit)/ TAD (without 9)" maxlength="6" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+      <button id="checkEmpBtn" onclick="checkEmp()">NEXT <span id="checkEmpSpin" style="display:none" class="spinner"></span></button>
+    </div>
+    <div id="stepLogin" style="display:none;">
+      <div id="welcomeLogin" style="text-align:center; font-size: 14px; font-weight:bold; color:#3B75B4; margin-bottom:15px;"></div>
+      <div class="passwordBox">
+        <input id="loginPass" type="password" placeholder="Password">
+        <span class="eye" onclick="togglePass('loginPass')">👁</span>
+      </div>
+      <button id="loginBtn" onclick="login()">LOGIN <span id="loginSpin" style="display:none" class="spinner"></span></button>
+      <div class="link" onclick="backToEmpId()">🔙 Ubah Emp ID</div>
+      <div class="link" style="color:#f39c12; margin-top:10px;" onclick="showForgotPassword()">Forgot Password?</div>
+    </div>
+    <div id="stepSetup" style="display:none;">
+      <div id="welcomeSetup" style="text-align:center; font-size: 14px; font-weight:bold; color:#71B15A; margin-bottom:5px;"></div>
+      <p style="text-align:center; font-size:12px; margin-top:0; margin-bottom:15px; color:#555;">Silahkan lengkapi data & create password</p>
+      <select id="setupHangar">
+        <option value="HANGAR 1">HANGAR 1</option>
+        <option value="HANGAR 3">HANGAR 3</option>
+      </select>
+      <div class="passwordBox">
+        <input id="setupPass" type="password" placeholder="Password (Min 8 | Aa1@)">
+        <span class="eye" onclick="togglePass('setupPass')">👁</span>
+      </div>
+      <div class="passwordBox">
+        <input id="setupPass2" type="password" placeholder="Re-input Password">
+        <span class="eye" onclick="togglePass('setupPass2')">👁</span>
+      </div>
+      <button class="btn-green" id="setupBtn" onclick="setupAccount()">SAVE & LOGIN <span id="setupSpin" style="display:none" class="spinner"></span></button>
+      <div class="link" onclick="backToEmpId()">🔙 Ubah Emp ID</div>
+    </div>
+    <div class="copyright-container">
+      <div class="copyright-text">© 2026 Created by IGNPRPP</div><br>
+      <div class="qr-container">
+        <p class="qr-instruction qr-login">If you encounter any issues, please contact the admin via WhatsApp using this QR code or go to the Login.</p>
+        <a href="https://wa.me/6281318427266" target="_blank">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://wa.me/6281318427266" alt="WhatsApp QR Code" class="qr-image">
+        </a>
+        <p class="qr-url">wa.me/+6281318427266</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card wide-card" id="mainWorkspacePage" style="display:none;">
+    <div class="header-bar" style="display: block;">
+      
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px dashed #ccc; padding-bottom: 10px;">
+        <div>
+          <div class="logoTitle" id="mainTitleHeader" style="font-size: 24px; margin-bottom: 6px; letter-spacing: 1px;">TB DAILY REPORT SYSTEM</div>
+          <div class="user-greeting" id="workspaceGreeting" style="font-size: 13px;"></div>
+        </div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+          <img src="https://drive.google.com/thumbnail?id=1yo6Q3gFTLM2DuIpCMRLPnujiPSufbr5N&sz=w400" alt="TB Logo" style="height: 42px; width: auto; object-fit: contain;" onerror="this.src='https://lh3.googleusercontent.com/d/1yo6Q3gFTLM2DuIpCMRLPnujiPSufbr5N'">
+          <img src="https://upload.wikimedia.org/wikipedia/en/e/e2/GMF_AeroAsia_logo.svg" alt="GMF Logo" style="height: 30px; width: auto; object-fit: contain;">
+        </div>
+      </div>
+ 
+      <div style="display:flex; align-items:center; gap:15px; flex-wrap: wrap; justify-content: space-between; margin-top: 10px;">
+      
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button id="btnMassUpdate" class="btn-small" style="background:#2ecc71; color:#fff; font-weight:bold; margin:0;" onclick="massUpdateGS()">
+          🔄 Sync GSheet <span id="massSpin" style="display:none" class="spinner"></span>
+        </button>
+        <span id="lastSyncLabel" style="font-size:11px; font-weight:bold; color:#666;">Last Sync GS Data: Belum ada</span>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="adminBtn" class="btn-small" style="background:#f39c12; display:none; margin:0;" onclick="showAdminPanel()">⚙️ Admin Panel</button>
+        <button id="viewLogsBtn" class="btn-small" style="background:#17a2b8; display:none; margin:0;" onclick="showLogPanel()">📋 Logs</button>
+        <button class="btn-small" style="background:#dc3545; margin:0;" onclick="logout()">Logout</button>
+      </div>
+      
+    </div>
+    </div>
+
+    <div class="top-nav" style="overflow-x:auto; white-space:nowrap;">
+      <button class="nav-btn active" id="tabDashboard" onclick="switchTab('dashboard')">Daily Report</button>
+      <button class="nav-btn" id="tabDaily" onclick="switchTab('daily')">Daily Menu</button>
+      <button class="nav-btn" id="tabGantt" onclick="switchTab('gantt')">Gantt Chart</button>
+      <button class="nav-btn" id="tabMaterial" onclick="switchTab('material')">Material Data</button>
+      <button class="nav-btn" id="tabTracking" onclick="switchTab('tracking')">Master Tracking Data</button>
+      <button class="nav-btn" id="tabReporting" onclick="switchTab('reporting')">Reporting</button>
+      <button class="nav-btn" id="tabTv" onclick="switchTab('tv')" style="background-color: #2c3e50; color: white;">Dashboard</button>
+</div>
+
+      <div id="viewDashboard">
+      <div style="margin-bottom: 10px; display: flex; justify-content: flex-end; gap: 8px;">
+        <span style="font-size: 11px; color: #666; font-style: italic; margin-right: 4px;">
+        *(refreshed every 1 minute)
+    </span>
+    <button id="btnRefreshDashboard" class="btn-small" style="background:#3B75B4; color:white; font-weight:bold;" onclick="manualRefreshDashboard()">Refresh</button>
+    <button id="btnAddAircraft" class="btn-green btn-small" onclick="showInputForm()">+ Add New Aircraft</button>
+</div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" onclick="sortTable(10, this, false, 'dashboard')">Revision <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortTable(3, this, false, 'dashboard')">AC Reg <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortTable(4, this, false, 'dashboard')">Customer <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortTable(2, this, false, 'dashboard')">Hangar <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortTable(9, this, false, 'dashboard')">Maintenance Type <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortTable(6, this, false, 'dashboard')">Location <span class="sort-icon"></span></th>
+              <th class="sortable" onclick="sortTable(26, this, true, 'dashboard')">% Closed <span class="sort-icon"></span></th>
+              
+              <th class="sortable" onclick="sortTable(0, this, false, 'dashboard')" style="text-align:center;">Last Update <span class="sort-icon"></span></th>
+              
+              <th style="text-align:center;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="dashboardBody"></tbody>
+        </table>
+      </div>
+      
+      <div style="margin-top: 35px; width: 100%; border-top: 2px dashed #ccc; padding-top: 20px;">
+        <div style="margin-bottom: 15px; text-align: left;">
+  <div class="logoTitle" style="font-size: 18px; margin: 0; color: #333;">
+    ✈️ AIRCRAFT PARKING LAYOUT
+  </div>
+  <div style="font-size: 11px; color: #7f8c8d; font-style: italic; margin-top: 3px; font-weight: normal;">
+    *(refreshed every 1 minute)
+  </div>
+</div>
+        
+        <div id="layoutWrapper" style="display: flex; justify-content: center; align-items: flex-start; position: relative; width: 100%; overflow: hidden !important; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); background: #ffffff;">
+          <div id="layoutScaleBox" style="position: relative; overflow: hidden;">
+            <iframe 
+              id="layoutIframe"
+              src="https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false" 
+              style="position: absolute; top: 0; left: 0; border: none; pointer-events: none; overflow: hidden !important; transform-origin: top left;" 
+              scrolling="no">
+            </iframe>
+          </div>
+        </div>
+      </div>
+    </div> 
+    <script>
+      function autoScaleLayout() {
+        const wrapper = document.getElementById('layoutWrapper');
+        const scaleBox = document.getElementById('layoutScaleBox');
+        const iframe = document.getElementById('layoutIframe');
+        if (!wrapper || !scaleBox || !iframe) return;
+
+        // Ambil lebar aktual container
+        const layarLebar = wrapper.getBoundingClientRect().width || wrapper.parentElement.getBoundingClientRect().width;
+        if (!layarLebar || layarLebar <= 0) return;
+
+        // Ukuran asli aktual konten gambar & tabel di Google Sheet (tanpa ruang kosong kanan)
+        const kontenLebar = 2060; 
+        const kontenTinggi = 1350; 
+        
+        iframe.style.width = kontenLebar + "px";
+        iframe.style.height = kontenTinggi + "px";
+        
+        // Skala proporsional (0.65 agar ukuran tampilannya tetap sama seperti screenshot Anda, ubah ke 1.0 jika ingin full width)
+        const skala = (layarLebar / kontenLebar) * 0.65;
+        
+        // Terapkan scale ke iframe
+        iframe.style.transform = `scale(${skala})`;
+        
+        // Set ukuran kotak pembungkus persis sebesar hasil scale agar flexbox menempatkannya tepat di tengah
+        const hasilLebar = Math.ceil(kontenLebar * skala);
+        const hasilTinggi = Math.ceil(kontenTinggi * skala);
+        
+        scaleBox.style.width = hasilLebar + "px";
+        scaleBox.style.height = hasilTinggi + "px";
+        wrapper.style.height = hasilTinggi + "px";
+      }
+
+      // Pantau perubahan ukuran container secara real-time (saat zoom browser, resize jendela, atau pindah tab)
+      (function initLayoutObserver() {
+        const wrapper = document.getElementById('layoutWrapper');
+        if (wrapper && 'ResizeObserver' in window) {
+          const observer = new ResizeObserver(() => autoScaleLayout());
+          observer.observe(wrapper);
+        }
+        window.addEventListener('load', autoScaleLayout);
+        window.addEventListener('resize', autoScaleLayout);
+        setTimeout(autoScaleLayout, 300);
+      })();
+
+// Variabel penyimpan timer agar tidak bocor
+let layoutRefreshInterval = null;
+function refreshParkingLayout(isManual = false) {
+  console.log("🚀 Setup Auto-Refresh Layout (1 Menit) - Mode Aman...");
+  let iframe = document.getElementById('layoutIframe');
+  if (!iframe) return;
+
+  // 1. Bersihkan interval lama jika user memencet tombol berkali-kali
+  if (layoutRefreshInterval !== null) {
+    clearInterval(layoutRefreshInterval);
+  }
+
+  // Jika manual diklik, beri tahu user
+  if (isManual && typeof showToast === "function") {
+    showToast("🔄 Menyinkronkan Layout dengan Server...");
+  }
+
+  // 2. Fungsi Inti Penarik Data (TANPA DIKOSONGKAN)
+  const tarikDataAman = () => {
+    let baseUrl = "https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false";
+    let uniqueID = "&t=" + new Date().getTime() + "&r=" + Math.random();
+    
+    // Setel tindakan ketika gambar baru sudah selesai dimuat
+    iframe.onload = function() {
+      console.log("✅ Layout baru berhasil dimuat!");
+      // Panggil auto scale agar ukurannya selalu pas
+      if (typeof autoScaleLayout === "function") {
+        setTimeout(autoScaleLayout, 500);
+      }
+    };
+    
+    // Tembak link baru. 
+    // CATATAN: Gambar lama akan tetap tayang di layar sampai link baru ini 100% selesai berputar di background. Jadi TIDAK AKAN BLANK!
+    iframe.src = baseUrl + uniqueID;
+  };
+
+  // 3. Tarik data untuk pertama kalinya saat ini juga
+  tarikDataAman();
+
+  // 4. Jadwalkan background refresh setiap 60.000 ms (1 Menit)
+  layoutRefreshInterval = setInterval(tarikDataAman, 60000);
+}
+
+// Fungsi inti untuk mengeksekusi penarikan data
+function tarikDataLayout(iframe, isHardRefresh) {
+  const baseUrl = "https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false";
+  
+  // Parameter acak berlapis agar menembus cache
+  let forceUpdate = "&t=" + new Date().getTime() + "&r=" + Math.random() + "&ver=" + Math.floor(Math.random() * 10000);
+
+  if (isHardRefresh) {
+    // Kalau Hard Refresh (pertama buka / klik tombol), kosongkan layar dan sembunyikan
+    iframe.src = "about:blank";
+    iframe.style.opacity = "0";
+  } else {
+    console.log("🔄 Background Polling: mengecek update layout baru...");
+  }
+
+  // Siapkan penanganan kalau data sudah berhasil dimuat ulang
+  iframe.onload = function() {
+    iframe.style.opacity = "1";
+    console.log("✅ Layout selesai dimuat dari server!");
+    
+    // Panggil fungsi scale agar layout selalu pas di layar
+    if (typeof autoScaleLayout === "function") {
+      setTimeout(autoScaleLayout, 1000);
+    }
+  };
+
+  // Tembakkan link baru (jika isHardRefresh=false, gambar lama tetap tayang sampai terganti gambar baru)
+  iframe.src = baseUrl + forceUpdate;
+}
+      
+      // Event listener agar layout tetap fit saat layar diputar/di-resize
+      window.addEventListener('resize', autoScaleLayout);
+      
+      // Initial trigger saat Dashboard pertama kali dibuka
+      setTimeout(autoScaleLayout, 500);
+      setTimeout(autoScaleLayout, 3000); // Cadangan jika koneksi lambat
+    </script>
+
+    <div id="viewMaterial" style="display:none;">
+      
+      <div id="materialChartContainer" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #3B75B4; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+        <div class="header-bar" style="margin-bottom: 10px; border-bottom: 2px dashed #ccc; padding-bottom: 10px;">
+          <div class="logoTitle" id="chartTitle" style="font-size: 16px; margin: 0; color: #3B75B4;">MATERIAL STATUS: </div>
+          <button class="btn-small" style="background:#dc3545; margin:0;" onclick="closeChart()">✖ Close Chart</button>
+        </div>
+        <p style="font-size: 11px; color: #888; margin-top: 0; margin-bottom: 5px;"><i>💡 Hint: Click on any colored bar below to view detailed breakdown.</i></p>
+        <div style="position: relative; height: 120px; width: 100%;"><canvas id="mrmChart"></canvas></div>
+        <div id="drilldownContainer" style="display:none; margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ccc;">
+          <div class="logoTitle" id="drilldownTitle" style="font-size: 14px; text-align: center; color: #f39c12; margin-bottom:10px;">BREAKDOWN DETAILS</div>
+          <div style="position: relative; height: 120px; width: 100%;"><canvas id="drilldownChart"></canvas></div>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 10px; display: flex; justify-content: flex-end;">
+        <div id="defineMaterialWrapper" style="display:none; flex-direction:column; align-items:flex-end;">
+          <button id="btnCheckMissing" class="btn-small" style="background:#f39c12; margin:0; margin-bottom:5px;" onclick="checkMissingPricesUI()">🔍 Check Missing Prices <span id="missingSpin" style="display:none" class="spinner"></span></button>
+          <button class="btn-small" style="background:#9b59b6; margin:0;" onclick="showDefineMaterialStatusModal()">⚙️ Define Material Color</button>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Revision</th>
+              <th>AC Reg</th>
+              <th>Maintenance Type</th>
+              <th>Platform</th> 
+              <th>Last Update Material</th>
+              <th style="text-align:center;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="materialBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="viewTracking" style="display:none;">
+      <div id="trackingChartContainer" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #3B75B4; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+        <div class="header-bar" style="margin-bottom: 10px; border-bottom: 2px dashed #ccc; padding-bottom: 10px;">
+          <div class="logoTitle" id="trkChartTitle" style="font-size: 16px; margin: 0; color: #3B75B4;">OUTSTANDING TRACKING CHART</div>
+          <button class="btn-small" style="background:#dc3545; margin:0;" onclick="closeTrackingChart()">✖ Close Chart</button>
+        </div>
+        <p style="font-size: 11px; color: #888; margin-top: 0; margin-bottom: 15px;"><i>💡 Hint: Menampilkan distribusi Raw Status & Area untuk Task yang belum CLOSED. Hover pada bar chart untuk melihat jumlah detail.</i></p>
+        
+        <div class="form-grid" style="gap: 15px;">
+            <div class="form-group col-span-6" style="border: 1px solid #ddd; padding: 10px; border-radius: 6px; background: white;">
+                <h4 style="margin: 0 0 10px 0; font-size: 13px; color: #3B75B4; text-align: center;">📊 JOBCARD OPEN PROGRESS</h4>
+                <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px; color:#555;">By Raw Status:</div>
+                <div style="position: relative; height: 85px; width: 100%; margin-bottom: 15px;"><canvas id="jcStatusChart"></canvas></div>
+                <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px; color:#555;">By Area:</div>
+                <div style="position: relative; height: 85px; width: 100%;"><canvas id="jcAreaChart"></canvas></div>
+            </div>
+            <div class="form-group col-span-6" style="border: 1px solid #ddd; padding: 10px; border-radius: 6px; background: white;">
+                <h4 style="margin: 0 0 10px 0; font-size: 13px; color: #f39c12; text-align: center;">📊 MDR OPEN PROGRESS</h4>
+                <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px; color:#555;">By Raw Status:</div>
+                <div style="position: relative; height: 85px; width: 100%; margin-bottom: 15px;"><canvas id="mdrStatusChart"></canvas></div>
+                <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px; color:#555;">By Area:</div>
+                <div style="position: relative; height: 85px; width: 100%;"><canvas id="mdrAreaChart"></canvas></div>
+            </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 10px; display: flex; justify-content: flex-end;">
+        <div id="defineStatusWrapper" style="display:none; flex-direction:column; align-items:flex-end;">
+          <button id="defineStatusBtn" class="btn-small" style="background:#9b59b6; margin:0;" onclick="showDefineStatusModal()">⚙️ Define Tracking Status</button>
+          <span id="defineNotif" style="color:#dc3545; font-size:10px; font-weight:bold; margin-top:4px; display:none; background:#ffebeb; padding:2px 6px; border-radius:4px; border:1px solid #dc3545;">
+            ⚠️ <span id="undefinedCountText">0</span> Unmapped!
+          </span>
+        </div>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Revision</th>
+              <th>AC Reg</th>
+              <th>Maintenance Type</th>
+              <th>Platform</th> 
+              <th>Jobcard Status</th>
+              <th>MDR Status</th>
+              <th>Last Update Tracking</th>
+              <th style="text-align:center;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="trackingBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="viewDaily" style="display:none;">
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Revision</th>
+              <th>AC Reg</th>
+              <th>Maintenance Type</th>
+              <th>Start Date</th>
+              <th>Day</th>
+              <th>Last Shift Update</th>
+              <th>Last Update</th>
+              <th>MHRS Capability</th>
+              <th>MHRS Avail</th>
+              <th>MHRS Burn</th>
+              <th>MHRS Util</th>
+              <th style="text-align:center;">Update By</th>
+              <th style="text-align:center;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="dailyMenuBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+        <div id="viewGantt" class="workspace-card" style="display:none; padding: 20px;">
+        
+        <div id="ganttTableContainer">
+            <div class="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Revision</th>
+                    <th>AC Reg</th>
+                    <th>Maintenance Type</th>
+                    <th>Customer</th>
+                    <th style="text-align:center;">Gantt Rev. Count</th>
+                    <th>Last Edited By</th> <th style="text-align:center;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="ganttTableBody"></tbody>
+              </table>
+            </div>
+        </div>
+
+        <div id="ganttFormContainer" style="display:none;">
+            <div class="header-bar">
+                <div>
+                    <div class="logoTitle" id="ganttFormTitle">UPDATE GANTT CHART</div>
+                    <div class="user-greeting" id="ganttGreeting"></div>
+                </div>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <div style="background:#f1f5f9; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; display:flex; align-items:center; gap:8px;">
+                        <label style="font-size:11px; font-weight:bold; color:#334155; margin:0;">Versi:</label>
+                        <select id="g_revision_dropdown" onchange="loadGanttRevisionVersion()" style="padding:4px; font-size:12px; font-weight:bold; color:#8e44ad; border:1px solid #ccc; border-radius:4px; cursor:pointer;">
+                            </select>
+                    </div>
+                    <button class="btn-small" style="background:#6c757d; margin:0;" onclick="cancelInput()">🔙 Back</button>
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-top: 15px; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 2px dashed #ccc;">
+                <div class="form-section-title" style="margin-top:0;">Project & Aircraft Detail</div>
+                <div class="form-group col-span-4"><label>AC Reg</label><input type="text" id="g_acReg" readonly></div>
+                <div class="form-group col-span-4"><label>Aircraft Type</label><input type="text" id="g_acType" readonly></div>
+                <div class="form-group col-span-4"><label>Maintenance Type</label><input type="text" id="g_maintType" readonly></div>
+                
+                <div class="form-group col-span-4"><label>Customer</label><input type="text" id="g_customer" readonly></div>
+                <div class="form-group col-span-4"><label>Revision</label><input type="text" id="g_revision" readonly></div>
+                <div class="form-group col-span-4"><label style="color:#d35400;">WO Number (Manual)</label><input type="text" id="g_wo" style="border:1px solid #d35400; background:#fffcf2;" placeholder="Ketik WO Manual"></div>
+                
+                <div class="form-section-title">Schedule Information</div>
+                <div class="form-group col-span-4"><label>Date Start</label><input type="date" id="g_start" onchange="updateGanttBoundaries()"></div>
+                <div class="form-group col-span-4">
+                    <label>Target RTS Source</label>
+                    <select id="g_rtsChoice" onchange="updateGanttBoundaries()">
+                        <option value="plan">Gunakan Plan RTS</option>
+                        <option value="revised">Gunakan Revised RTS</option>
+                    </select>
+                    <input type="hidden" id="g_planRts">
+                    <input type="hidden" id="g_revRts">
+                </div>
+                <div class="form-group col-span-4"><label>Gantt End Date</label><input type="date" id="g_end" onchange="updateGanttBoundaries()"></div>
+                
+                <div id="ganttCustomDateWarning" class="form-group col-span-12" style="display:none; background:#fff3cd; color:#856404; padding:10px 15px; border-left:5px solid #ffeeba; border-radius:4px; align-items:center; justify-content:space-between; margin-top:-10px; margin-bottom:15px;">
+                    <div><strong>⚠️ Custom Date Applied</strong><br><span style="font-size:11px;">Tanggal Gantt Chart ini telah dimodifikasi secara manual (berbeda dari jadwal asli di WIP TB).</span></div>
+                    <button type="button" class="btn-small" style="background:#f39c12; margin:0; font-weight:bold; color:#fff; border:none;" onclick="resetGanttDates()">🔄 Reset to Original</button>
+                </div>
+            </div>
+
+            <datalist id="milestone_list">
+                <option value="HANGAR IN"></option><option value="DEFUELING"></option><option value="REFUELING"></option>
+                <option value="POWER ON"></option><option value="POWER OFF"></option><option value="LAST MDR ISSUED"></option>
+                <option value="LAST MATERIAL REQUEST"></option><option value="LAST PO ISSUED"></option>
+                <option value="HYD & PNEU ON"></option><option value="EGR"></option>
+                <option value="RECTIFICATION AFTER EGR"></option><option value="CRS ISSUED (RTS)"></option>
+            </datalist>
+            <datalist id="phase_list">
+              <option value="Preliminary Inspection"></option><option value="Opening & Removal"></option><option value="Inspection"></option>
+              <option value="Repair/Rectification"></option><option value="Servicing/Lubrication"></option><option value="Functional Check/Operational Check"></option>
+              <option value="Installation & Restoration"></option><option value="A/C Weighing"></option><option value="Engine Ground Run"></option>
+              <option value="After EGR Rectification"></option><option value="Final Check/Pre-flight/PMTL"></option><option value="Crew Acceptance"></option>
+              <option value="Rectification after Crew Acceptance"></option><option value="Final Documents and RTS"></option>
+            </datalist>
+            <datalist id="dynamic_phase_list"></datalist>
+
+            <hr style="margin:20px 0; border:1px dashed #ccc;">
+
+            <h3 style="color:#2c3e50;">Maintenance Milestone</h3>
+            <div id="ganttMilestoneContainer"></div>
+            <button class="btn-small" style="background:#27ae60; color:white; margin-bottom:30px;" onclick="addGanttRow('milestone')">+ Add Milestone</button>
+
+            <h3 style="color:#2c3e50;">Phase</h3>
+            <div id="ganttPhaseContainer"></div>
+            <button class="btn-small" style="background:#2980b9; color:white; margin-bottom:30px;" onclick="addGanttRow('phase')">+ Add Phase</button>
+
+            <h3 style="color:#2c3e50;">Highlight & Jobcards</h3>
+            <div id="ganttHighlightContainer"></div>
+            <button class="btn-small" style="background:#8e44ad; color:white; margin-bottom:30px;" onclick="addGanttHighlight()">+ Add Highlight Card</button>
+
+            <hr style="margin:30px 0; border:1px dashed #ccc;">
+
+            <h3 style="color:#2c3e50;">Signatures</h3>
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 20px; background:#f9f9f9; padding:15px; border-radius:8px;">
+                <div><label>Project Leader</label><input type="text" id="g_signLeader" style="width:100%;"></div>
+                <div><label>Project Owner</label><input type="text" id="g_signOwner" disabled class="disabled-input" style="width:100%; background-color:#e9ecef;"></div>
+                <div><label>Division Head</label><input type="text" id="g_signDivHead" style="width:100%;"></div>
+            </div>
+
+            <div style="margin-top: 25px; display: flex; gap: 15px;">
+                <button class="btn-green" id="btnSaveGantt" onclick="saveGanttData()" style="padding:15px; font-size:15px; margin:0;">💾 SAVE & DOWNLOAD GANTT PDF <span id="ganttSpin" style="display:none" class="spinner"></span></button>
+                <button type="button" onclick="cancelInput()" style="background:#dc3545; padding:15px; font-size:15px; margin:0;">✖ CANCEL</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="viewReporting" style="display:none;">
+      <div style="margin-bottom: 10px;">
+        <label style="font-size: 11px; font-weight: bold; color: #555;">SELECT PROJECT:</label>
+        <select id="repProject" style="width: 100%; font-weight: bold; color: #3B75B4;" onchange="repProjectChanged()">
+          <option value="">-- Pilih Project (Revision - AC Reg - Maint. Type) --</option>
+        </select>
+      </div>
+
+      <div style="margin-bottom: 15px; max-width: 300px;">
+        <label style="font-size: 11px; font-weight: bold; color: #555;">DATA TYPE:</label>
+        <select id="repDataType" onchange="repDataTypeChanged()" disabled>
+          <option value="">-- Pilih Data --</option>
+          <option value="Material">Material</option>
+          <option value="Jobcard">Jobcard</option>
+          <option value="MDR">MDR</option>
+        </select>
+      </div>
+
+      <hr style="border: 0; border-top: 2px dashed #ccc; margin-bottom: 15px;">
+
+      <div id="repControls" style="display:none; background: white; padding: 15px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+        
+        <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 15px; align-items: flex-end; border-bottom: 1px dashed #ccc; padding-bottom: 15px;">
+          <div style="flex-grow: 1; min-width: 200px;">
+            <label style="font-size: 11px; font-weight: bold; color: #555;">HIGHLIGHT BY:</label>
+            <select id="repHighlight" style="margin: 0;" onchange="repApplyHighlight()">
+              <option value="">-- No Highlight --</option>
+            </select>
+          </div>
+          <div style="flex-grow: 2; min-width: 250px;">
+            <label style="font-size: 12px; font-weight: bold; color: #dc3545;">REPORT TITLE: *</label>
+            <input type="text" id="repTitle" style="margin: 0; border: 2px solid #f39c12; background-color: #fffcf2; box-shadow: 0 0 8px rgba(243, 156, 18, 0.3); font-weight: bold;" placeholder="⚠️ WAJIB DIISI: Ketik Judul Report di sini...">
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn-pal-8" style="margin: 0; padding: 10px 20px;" onclick="exportReportingData('PDF')">
+                📄 EXPORT PDF <span id="spinPdf" style="display:none" class="spinner"></span>
+            </button>
+            <button class="btn-pal-10" style="margin: 0; padding: 10px 20px;" onclick="exportReportingData('EXCEL')">
+                📊 EXPORT EXCEL <span id="spinExcel" style="display:none" class="spinner"></span>
+            </button>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <div style="font-size: 12px; font-weight: bold; color: #3B75B4; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
+            <span>⚙️ DATA FILTERS</span>
+            <button class="btn-small" style="background:#dc3545; color:white; margin:0; padding:4px 10px;" onclick="repClearAllFilters()">🧹 CLEAR ALL FILTERS</button>
+          </div>
+          
+          <div style="margin-bottom: 15px;">
+            <input type="text" id="repGlobalSearch" placeholder="🔍 Cari apa saja di tabel ini (misal: Part No, Deskripsi, Nama Orang, dll)..." 
+                   style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px;"
+                   onkeyup="filterReportingTable()">
+          </div>
+          
+          <div id="repFilterContainer" style="display: flex; flex-wrap: wrap; gap: 8px;">
+          </div>
+        </div>
+
+        <div id="reportingTableContainer" style="background: white; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
+          <h2 id="printRepTitle" style="text-align: center; margin-top: 0; color: #333; display: none;">REPORT TITLE</h2>
+          <div class="table-container" style="max-height: 55vh;">
+            <table style="min-width: 1200px; font-size: 10px; table-layout: auto; word-wrap: break-word;">
+              <thead id="headReporting"></thead>
+              <tbody id="bodyReporting"></tbody>
+            </table>
+          </div>
+          <div id="repPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd;">
+             <button class="btn-small" id="btnPrevPage" onclick="repPrevPage()" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
+             <span id="repPageInfo" style="font-size:12px; font-weight:bold; color:#3B75B4;">Page 1 of 1</span>
+             <button class="btn-small" id="btnNextPage" onclick="repNextPage()" style="margin:0; background:#3B75B4; font-weight:bold;">Next &raquo;</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    
+    <div id="viewTvDashboard" style="display:none; padding: 20px;">
+      
+      <div class="tv-header-sticky">
+        <div class="logoTitle" style="font-size: 22px; margin: 0; color: #2c3e50; font-weight: bold; letter-spacing: 1px;">
+          LIVE AIRCRAFT PROGRESS DASHBOARD
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button id="btnTvScroll" class="btn-small btn-green" onclick="toggleTvScroll()">▶️ Start Auto-Scroll</button>
+          <button class="btn-small" style="background:#34495e; color:white;" onclick="toggleFullScreen()">⛶ Fullscreen</button>
+        </div>
+      </div>
+      
+      <div id="tvCardContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px;">
+      </div>
+    </div>
+
+    <div class="copyright-container">
+      <div class="copyright-text">© 2026 Created by IGNPRPP</div><br>
+      <div class="qr-container">
+        <p class="qr-instruction">If you encounter any issues, please contact the admin via WhatsApp using this QR code or go to the Login.</p>
+        <a href="https://wa.me/6281318427266" target="_blank">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://wa.me/6281318427266" alt="WhatsApp QR Code" class="qr-image">
+        </a>
+        <p class="qr-url">wa.me/+6281318427266</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card wide-card" id="inputPage" style="display:none;">
+    <div class="header-bar">
+      <div>
+        <div class="logoTitle" id="formTitle">UPDATE REPORT</div>
+        <div class="user-greeting" id="inputGreeting"></div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn-small" style="background:#6c757d;" onclick="cancelInput()">🔙 Back</button>
+      </div>
+    </div>
+    <input type="hidden" id="editRowIndex" value="">
+    <div class="form-grid" id="mainFormGrid"></div>
+    <input type="hidden" id="Join Text">
+    <div style="margin-top: 25px;">
+      <button class="btn-green" id="saveBtn" onclick="saveReport()" style="padding:15px; font-size:16px;">💾 SAVE REPORT <span id="saveSpin" style="display:none" class="spinner"></span></button>
+      <button type="button" onclick="cancelInput()" style="background:#dc3545; padding:12px; font-size:15px; margin-top: 10px;">✖ CANCEL</button>
+    </div>
+    <div style="margin-top: 30px; border-top: 2px dashed #ccc; padding-top: 20px;">
+      <div class="logoTitle" style="font-size: 15px;">AUTO SUMMARY (LIVE PREVIEW)</div>
+      <textarea id="summaryText" rows="22" style="font-family: monospace; resize: vertical; background: #f9f9f9;" readonly></textarea>
+      <button class="btn-small" style="background:#3B75B4;" onclick="copySummary()">📋 Copy to Clipboard</button>
+    </div>
+    <div class="copyright-container">
+      <div class="copyright-text">© 2026 Created by IGNPRPP</div><br>
+    </div>
+  </div>
+
+  <div class="card wide-card" id="dailyMenuFormPage" style="display:none;">
+   <div class="header-bar" style="display: block;">
+      <div style="margin-bottom: 10px;">
+        <div class="logoTitle" id="dmFormTitle">UPDATE DAILY MENU</div>
+        <div class="user-greeting" id="dmGreeting"></div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+        <button class="btn-small" id="btnEditDm" style="background:#f39c12; display:none; margin:0;" onclick="enableEditModeDm()">✏️ Edit</button>
+        <button class="btn-small" style="background:#6c757d; margin:0;" onclick="cancelInput()">🔙 Back</button>
+      </div>
+    </div>
+    
+    <div class="form-grid" style="margin-top:15px;">
+      <div class="form-section-title" style="margin-top:0;">Aircraft Detail</div>
+      <div class="form-group col-span-2"><label>Revision</label><input type="text" id="dm_rev" readonly></div>
+      <div class="form-group col-span-2"><label>AC Reg</label><input type="text" id="dm_ac" readonly></div>
+      <div class="form-group col-span-3"><label>Maint. Type</label><input type="text" id="dm_type" readonly></div>
+      <div class="form-group col-span-2"><label>Start Date</label><input type="text" id="dm_start" readonly></div>
+      
+      <div class="form-group col-span-2">
+          <label>Day</label>
+          <div style="display:flex; gap:5px; align-items:center;">
+              <select id="dm_day" onchange="handleDmDropdownChange(false, 'day')" style="flex:1; margin:0; padding:8px; border:1px solid #ccc; border-radius:4px;"></select>
+              <button type="button" class="btn-small" id="btnCopyToday" onclick="copyDmToToday()" style="background:#1abc9c; display:none; padding:4px 8px; margin:0; font-weight:bold;" title="Copy data ini ke Hari Ini">⬇️ Copy</button>
+          </div>
+      </div>
+      
+      <div class="form-group col-span-1"><label>Phase</label><input type="text" id="dm_phase" readonly></div>
+
+      <div class="form-section-title">Administrasi & Shift Setup</div>
+      <div class="form-group col-span-4">
+        <label>Shift</label>
+        <select id="dm_shift" onchange="handleDmDropdownChange(false, 'shift')">
+           <option value="Morning">Morning</option>
+           <option value="Noon">Noon</option>
+           <option value="Night">Night</option>
+        </select>
+      </div>
+
+      <div class="form-group col-span-4">
+        <label>Manager</label>
+        <select id="dm_manager" onchange="handleDmDropdownChange(false, 'manager')">
+          <option value="">-- Pilih Manager --</option>
+          <option value="SEBASTIANUS WENDRA">SEBASTIANUS WENDRA</option>
+          <option value="EDI BUDHI HARTONO">EDI BUDHI HARTONO</option>
+          <option value="MASAD">MASAD</option>
+          <option value="MARYADI">MARYADI</option>
+          <option value="ANDIK SARWONO">ANDIK SARWONO</option>
+          <option value="SETYOKO NGESTHI WALUYO">SETYOKO NGESTHI WALUYO</option>
+          <option value="TRIYANTO">TRIYANTO</option>
+          <option value="NOVIA MARDIANI">NOVIA MARDIANI</option>
+          <option value="YULI SETIYAWAN">YULI SETIYAWAN</option>
+          <option value="AGUNG DANI SUPRAPTO">AGUNG DANI SUPRAPTO</option>
+          <option value="ERWANTO">ERWANTO</option>
+          <option value="PRASTYAWAN">PRASTYAWAN</option>
+          <option value="ARIF FABYANTO">ARIF FABYANTO</option>
+          <option value="SANDI RAMDANI">SANDI RAMDANI</option>
+          <option value="HANDOKO">HANDOKO</option>
+          <option value="SHOOHIBUS ZUHRY">SHOOHIBUS ZUHRY</option>
+          <option value="WAHYU WIJAYANTO">WAHYU WIJAYANTO</option>
+          <option value="AHMAD ABRARI KHOLIQ">AHMAD ABRARI KHOLIQ</option>
+          <option value="JEFRI YURISTIANTO">JEFRI YURISTIANTO</option>
+          <option value="FAHREZAH IGI SUROHMAN">FAHREZAH IGI SUROHMAN</option>
+        </select>
+      </div>
+      
+      <div class="form-group col-span-4">
+        <label>Production Control</label>
+        <input type="text" id="dm_prod_control" list="pcList" placeholder="Pilih atau Ketik Nama">
+        <datalist id="pcList">
+          <option value="I G.N.P RYANDHIKA P.P"></option>
+          <option value="AQILLA RIZQI"></option>
+          <option value="SEPTRIANING TYAS"></option>
+          <option value="ARIFAH HARYANI WULAN SARI"></option>
+          <option value="DELLA NANDA RESTA"></option>
+          <option value="AMELIA SALSABILA PUTRI"></option>
+          <option value="RAGA RIZKI SETIANDY"></option>
+          <option value="AHNAF FADHIL"></option>
+        </datalist>
+      </div>
+
+      <div class="form-section-title">Manpower & Availability</div>
+      <div class="form-group col-span-12"><label>Koefisien MH</label><input type="number" id="dm_koef" value="5.5" step="0.1" oninput="calcDailyMenu()"></div>
+      <div class="form-group col-span-6"><label>Capacity (Persons)</label><input type="number" id="dm_cap" oninput="calcDailyMenu()"></div>
+      <div class="form-group col-span-6"><label>Capability (MH)</label><input type="text" id="dm_cap_mh" readonly style="font-weight:bold; color:#3B75B4;"></div>
+      
+      <div class="form-group col-span-6">
+        <label>Availability Breakdown</label> <div id="dm_avail_container"></div>
+        <div id="dm_avail_error" style="display:none; color:#dc3545; font-size:11px; font-weight:bold; margin-top:5px;"></div>
+      </div>
+      <div class="form-group col-span-6"><label>Total Avail (MH)</label><input type="text" id="dm_avail_mh" readonly style="font-weight:bold; color:#71B15A;"></div>
+
+      <div class="form-group col-span-3"><label>Burned (MH)</label><input type="text" id="dm_burned" readonly style="font-weight:bold; color:#dc3545; background:#e9ecef;"></div>
+      <div class="form-group col-span-3"><label>Utilization</label><input type="text" id="dm_util" readonly style="font-weight:bold; color:#f39c12;"></div>
+
+      <div class="form-section-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 5px;">
+        <span>Job Daily Menu</span>
+        <button type="button" id="btnAddJobRow" class="btn-small btn-green" onclick="addJobRow(false)" style="padding: 2px 0; margin: 0; width: 30px; font-size: 16px; font-weight: bold;" title="Add Job Row">+</button>
+      </div>
+      
+      <div class="form-group col-span-12">
+        <div class="table-container" style="max-height: 400px; overflow-y: auto; overflow-x: auto; margin-bottom: 10px;">
+          <table style="min-width: 900px; table-layout: fixed; margin-bottom: 0;">
+            <thead style="position: sticky; top: 0; background: #f2f2f2; z-index: 10;">
+              <tr>
+                <th style="width: 120px;">Task Category</th>
+                <th style="width: 130px;">Order No</th>
+                <th style="width: 80px; text-align: center;">Plan MH</th>
+                <th style="width: 80px; text-align: center;">Act MH</th>
+                <th style="width: 180px;">Description</th>
+                <th style="width: 100px;">PIC Area</th>
+                <th style="width: 120px;">Status</th>
+                <th style="width: 140px;">Remark</th>
+                <th style="width: 50px; text-align: center;">Act</th>
+              </tr>
+            </thead>
+            <tbody id="dm_job_container"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    
+    <div id="dmSaveActionWrapper" style="margin-top: 25px; display: flex; gap: 15px; align-items: stretch;">
+      
+  <button class="btn-green" id="btnSaveDm" onclick="saveDailyMenu()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; border-radius: 4px; border: none;">
+    💾 SAVE & DOWNLOAD PDF <span id="saveDmSpin" style="display: none;" class="spinner"></span>
+  </button>
+  
+  <button type="button" id="btnExportPdfOnly" onclick="exportDailyMenuPdf()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; background: #3498db; color: white; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box;">
+    📄 EXPORT PDF
+  </button>
+  
+  <button type="button" onclick="cancelInput()" style="flex: 1; height: 100%; padding: 15px; font-size: 15px; margin: 0; background: #dc3545; color: white; border: none; border-radius: 4px; display: flex; justify-content: center; align-items: center; box-sizing: border-box;">
+    ✖ CANCEL
+  </button>
+
+</div>
+  </div>
+
+  <div id="mrmUpdateModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box modal-box-lg">
+      <div class="header-bar">
+          <h3 style="margin:0; color:#3B75B4;">⚙️ UPDATE MRM DATA</h3>
+          <button class="btn-small" style="background:#dc3545;" onclick="closeMrmModal()">✖</button>
+      </div>
+      <div class="form-grid" style="margin-top: 15px;">
+          <div class="form-group col-span-4"><label>Revision</label><input type="text" id="mrmRev" readonly></div>
+          <div class="form-group col-span-4"><label>AC Reg</label><input type="text" id="mrmAcReg" readonly></div>
+          <div class="form-group col-span-4"><label>Maintenance Type</label><input type="text" id="mrmType" readonly></div>
+          <div class="form-group col-span-12" style="margin-top: 10px; border-top: 1px solid #eee; padding-top: 10px;">
+              <label>MRM PLATFORM</label>
+              <select id="mrmPlatform" onchange="toggleMrmFields()">
+                  <option value="" disabled selected>-- Select Platform --</option>
+                  <option value="Google Sheet">Google Sheet</option>
+                  <option value="Xpream">Xpream</option>
+              </select>
+          </div>
+      </div>
+      
+      <div id="mrmGsFields" class="form-grid" style="display:none; margin-top: 10px; background: #f9f9f9; padding: 15px; border-radius: 8px;">
+          <div class="form-group col-span-12">
+            <label>Link Google Sheet MRM</label>
+            <input type="text" id="mrmGsLink" placeholder="https://docs.google.com/spreadsheets/d/...">
+            <p style="font-size:10px; color:#dc3545; margin-top:4px; font-weight:bold; line-height:1.2;">⚠️ Pastikan ini adalah link yang sudah benar. Copy paste dulu ke browser lalu enter untuk memastikan link sudah bisa dibuka.</p>
+          </div>
+          <div class="form-group col-span-12"><label>Sheet Name MRM</label><input type="text" id="mrmGsSheet" placeholder="e.g. MRM Tracking"></div>
+          
+          <div class="form-group col-span-3"><label>Col Order</label><input type="text" id="mrmColOrder" placeholder="e.g. A" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col PN</label><input type="text" id="mrmColPn" placeholder="e.g. B" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col Alt PN</label><input type="text" id="mrmColAltPn" placeholder="e.g. C" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col Description</label><input type="text" id="mrmColDesc" placeholder="e.g. D" maxlength="2"></div>
+          
+          <div class="form-group col-span-3"><label>Col Mat Type</label><input type="text" id="mrmColType" placeholder="e.g. E" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col Qty</label><input type="text" id="mrmColQty" placeholder="e.g. F" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col UoM</label><input type="text" id="mrmColUom" placeholder="e.g. G" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col Fullfilment</label><input type="text" id="mrmColStatus" placeholder="e.g. H" maxlength="2"></div>
+
+          <div class="form-group col-span-3"><label>Col STO Number</label><input type="text" id="mrmColSto" placeholder="e.g. I" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col DN</label><input type="text" id="mrmColDn" placeholder="e.g. J" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col TO/Batch</label><input type="text" id="mrmColToBatch" placeholder="e.g. K" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col PO Number</label><input type="text" id="mrmColPoNum" placeholder="e.g. L" maxlength="2"></div>
+
+          <div class="form-group col-span-3"><label>Col Date of PO</label><input type="text" id="mrmColPoDate" placeholder="e.g. M" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col PO Value</label><input type="text" id="mrmColPoVal" placeholder="e.g. N" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col AWB Number</label><input type="text" id="mrmColAwb" placeholder="e.g. O" maxlength="2"></div>
+          <div class="form-group col-span-3"><label>Col ETA AWB</label><input type="text" id="mrmColEta" placeholder="e.g. P" maxlength="2"></div>
+      </div>
+      
+      <div id="mrmXpreamFields" style="display:none; margin-top: 10px;">
+          <div class="file-drop-area" onclick="document.getElementById('mrmExcelFile').click()">
+              <span style="font-size: 24px;">📁</span><br>
+              <span id="fileNameLabel" style="font-weight:bold; color:#3B75B4;">Click to Upload Excel File (.xlsx)</span>
+              <p style="font-size:11px; color:#777; margin-top:5px;">Mapping: Order(H), PN(D), AltPN(E), Desc(F), Type(G), Qty(Q), UoM(S), Status(C), STO(AK), DN(AL), TOBatch(AM), PO(AE), DatePO(AF), POVal(U), AWB(AG), ETA(AH)</p>
+          </div>
+          <input type="file" id="mrmExcelFile" accept=".xlsx, .xls" style="display:none" onchange="updateFileName(this, 'fileNameLabel')">
+      </div>
+      
+      <button id="btnProcessMrm" class="btn-green" style="margin-top:20px; display:none;" onclick="processMrmUpdate()">🔄 PROCESS UPDATE MRM <span id="mrmSpin" style="display:none" class="spinner"></span></button>
+    </div>
+  </div>
+
+  <div id="trackingUpdateModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box modal-box-lg">
+      <div class="header-bar">
+          <h3 style="margin:0; color:#3B75B4;">⚙️ UPDATE TRACKING DATA</h3>
+          <button class="btn-small" style="background:#dc3545;" onclick="closeTrackingModal()">✖</button>
+      </div>
+      <div class="form-grid" style="margin-top: 15px;">
+          <div class="form-group col-span-4"><label>Revision</label><input type="text" id="trkRev" readonly></div>
+          <div class="form-group col-span-4"><label>AC Reg</label><input type="text" id="trkAcReg" readonly></div>
+          <div class="form-group col-span-4"><label>Maintenance Type</label><input type="text" id="trkType" readonly></div>
+          <div class="form-group col-span-12" style="margin-top: 10px; border-top: 1px solid #eee; padding-top: 10px;">
+              <label>TRACKING PLATFORM</label>
+              <select id="trkPlatform" onchange="toggleTrackingFields()">
+                  <option value="" disabled selected>-- Select Platform --</option>
+                  <option value="Google Sheet">Google Sheet</option>
+                  <option value="Xpream">Xpream</option>
+              </select>
+          </div>
+      </div>
+      <div id="trkGsFields" style="display:none; margin-top: 10px;">
+          <div class="form-group">
+            <label>Link Google Sheet</label>
+            <input type="text" id="trkGsLink" style="width:100%" placeholder="https://docs.google.com/spreadsheets/d/...">
+          </div>
+          <div style="margin-top:10px;">
+              <label style="font-size:11px; font-weight:bold; color:#555;">PILIH DATA UNTUK DI-MAPPING:</label>
+              <select id="trkGsDataType" onchange="toggleTrackingGsDataType()" style="width:100%; margin-bottom:10px;">
+                  <option value="" disabled selected>-- Select Data Type --</option>
+                  <option value="JOBCARD">JOBCARD</option>
+                  <option value="MDR">MDR</option>
+              </select>
+          </div>
+          <div id="trkGsJobcardFields" class="form-grid" style="display:none; background: #f9f9f9; padding: 15px; border-radius: 8px;">
+              <div class="form-group col-span-12"><label>Sheet Name JOBCARD</label><input type="text" id="trkJcSheet" placeholder="e.g. Jobcard Tracking"></div>
+              <div class="form-group col-span-3"><label>Col Seq</label><input type="text" id="trkJcSeq" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Seq GA</label><input type="text" id="trkJcSeqGa" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Order No</label><input type="text" id="trkJcOrder" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Desc</label><input type="text" id="trkJcDesc" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Plan MH</label><input type="text" id="trkJcMh" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Skill</label><input type="text" id="trkJcSkill" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Area</label><input type="text" id="trkJcArea" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Phase</label><input type="text" id="trkJcPhase" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Interval</label><input type="text" id="trkJcInt" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Status</label><input type="text" id="trkJcStatus" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Date Close</label><input type="text" id="trkJcDate" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Remark</label><input type="text" id="trkJcRem" maxlength="2"></div>
+              <div class="form-group col-span-6"><label>Col Free Text</label><input type="text" id="trkJcFree" maxlength="2"></div>
+              <div class="form-group col-span-6"><label>Col Day</label><input type="text" id="trkJcDay" maxlength="2"></div>
+          </div>
+          <div id="trkGsMdrFields" class="form-grid" style="display:none; background: #eef5eb; padding: 15px; border-radius: 8px;">
+              <div class="form-group col-span-12"><label>Sheet Name MDR</label><input type="text" id="trkMdrSheet" placeholder="e.g. MDR Tracking"></div>
+              <div class="form-group col-span-3"><label>Col Seq</label><input type="text" id="trkMdrSeq" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Order No</label><input type="text" id="trkMdrOrder" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Orig JC</label><input type="text" id="trkMdrOrig" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Desc</label><input type="text" id="trkMdrDesc" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Plan MH</label><input type="text" id="trkMdrMh" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Skill</label><input type="text" id="trkMdrSkill" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Area</label><input type="text" id="trkMdrArea" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Status</label><input type="text" id="trkMdrStatus" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Date Close</label><input type="text" id="trkMdrDate" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Remark</label><input type="text" id="trkMdrRem" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Free Text</label><input type="text" id="trkMdrFree" maxlength="2"></div>
+              <div class="form-group col-span-3"><label>Col Day</label><input type="text" id="trkMdrDay" maxlength="2"></div>
+          </div>
+      </div>
+      <div id="trkXpreamFields" style="display:none; margin-top: 10px;">
+          <div class="form-grid">
+            <div class="form-group col-span-6">
+              <div class="file-drop-area" onclick="document.getElementById('trkExcelJc').click()" style="border-color:#3B75B4;">
+                  <span style="font-size: 24px;">📄</span><br>
+                  <span id="fileJcLabel" style="font-weight:bold; color:#3B75B4;">Upload Excel JOBCARD</span>
+              </div>
+              <input type="file" id="trkExcelJc" accept=".xlsx, .xls" style="display:none" onchange="updateFileName(this, 'fileJcLabel')">
+            </div>
+            <div class="form-group col-span-6">
+              <div class="file-drop-area" onclick="document.getElementById('trkExcelMdr').click()" style="border-color:#f39c12;">
+                  <span style="font-size: 24px;">📄</span><br>
+                  <span id="fileMdrLabel" style="font-weight:bold; color:#f39c12;">Upload Excel MDR</span>
+              </div>
+              <input type="file" id="trkExcelMdr" accept=".xlsx, .xls" style="display:none" onchange="updateFileName(this, 'fileMdrLabel')">
+            </div>
+          </div>
+      </div>
+      <button id="btnProcessTracking" class="btn-green" style="margin-top:20px; display:none;" onclick="processTrackingUpdate()">🔄 PROCESS UPDATE TRACKING <span id="trkSpin" style="display:none" class="spinner"></span></button>
+    </div>
+  </div>
+
+  <div id="showTrackingModal" class="modal-overlay" style="display:none; z-index:9000;">
+    <div class="modal-box" style="width: 95%; max-width: 1200px; height: 90vh; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="header-bar" style="flex-shrink:0;">
+          <h3 id="showTrackingTitle" style="margin:0; color:#3B75B4;">TRACKING DETAILS</h3>
+          <button class="btn-small" style="background:#dc3545;" onclick="closeShowTracking()">✖ Close</button>
+      </div>
+      <div class="top-nav" style="margin-top: 15px; flex-shrink:0;">
+        <button class="nav-btn active" id="tabTrkJc" onclick="switchTrackingTab('jc')">JOBCARD Data</button>
+        <button class="nav-btn" id="tabTrkMdr" onclick="switchTrackingTab('mdr')">MDR Data</button>
+      </div>
+      <div id="viewTrkJc" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column;">
+        <div class="table-container" style="flex-grow: 1; max-height:none; overflow:auto;">
+          <table style="min-width: 1200px; font-size:11px; table-layout: fixed; word-wrap: break-word;">
+            <thead id="headTrkJc"></thead>
+            <tbody id="bodyTrkJc"></tbody>
+          </table>
+        </div>
+        <div id="trkJcPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
+           <button class="btn-small" id="btnPrevTrkJc" onclick="trkPrevPage('TrkJc')" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
+           <span id="trkJcPageInfo" style="font-size:12px; font-weight:bold; color:#3B75B4;">Page 1 of 1</span>
+           <button class="btn-small" id="btnNextTrkJc" onclick="trkNextPage('TrkJc')" style="margin:0; background:#3B75B4; font-weight:bold;">Next &raquo;</button>
+        </div>
+      </div>
+      <div id="viewTrkMdr" style="display:none; flex-grow: 1; overflow: hidden; flex-direction: column;">
+        <div class="table-container" style="flex-grow: 1; max-height:none; overflow:auto;">
+          <table style="min-width: 1200px; font-size:11px; table-layout: fixed; word-wrap: break-word;">
+            <thead id="headTrkMdr"></thead>
+            <tbody id="bodyTrkMdr"></tbody>
+          </table>
+        </div>
+        <div id="trkMdrPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
+           <button class="btn-small" id="btnPrevTrkMdr" onclick="trkPrevPage('TrkMdr')" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
+           <span id="trkMdrPageInfo" style="font-size:12px; font-weight:bold; color:#f39c12;">Page 1 of 1</span>
+           <button class="btn-small" id="btnNextTrkMdr" onclick="trkNextPage('TrkMdr')" style="margin:0; background:#3B75B4; font-weight:bold;">Next &raquo;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="missingPricesModal" class="modal-overlay" style="display:none; z-index:10010;">
+      <div class="modal-box modal-box-lg" style="width:750px; max-width:95%; display:flex; flex-direction:column; height:85vh;">
+          <div class="header-bar">
+              <h3 style="margin:0; color:#f39c12;">🔍 REKONSILIASI HARGA MATERIAL (NO ACTION)</h3>
+              <button class="btn-small" style="background:#dc3545;" onclick="document.getElementById('missingPricesModal').style.display='none'">✖</button>
+          </div>
+          
+          <div style="display:flex; gap:10px; margin-top:10px;">
+              <div style="flex:1; background:#fff8e1; border:1px dashed #f39c12; padding:12px; border-radius:6px; text-align:center; cursor:pointer;" onclick="downloadMissingPricesExcel()">
+                  <span style="font-size:18px;">📥</span> <strong style="color:#d35400; font-size:12px;">Download Data Missing (Excel)</strong>
+              </div>
+              <div style="flex:1; background:#f8fafc; border:1px dashed #3B75B4; padding:12px; border-radius:6px; text-align:center; cursor:pointer;" onclick="document.getElementById('missingExcelFile').click()">
+                  <span style="font-size:18px;">📁</span> <strong style="color:#3B75B4; font-size:12px;">Upload File Perbaikan Excel Disini</strong>
+                  <input type="file" id="missingExcelFile" accept=".xlsx, .xls" style="display:none;" onchange="processMissingExcel(this)">
+              </div>
+          </div>
+
+          <p style="font-size:11px; color:#555; margin:10px 0 5px 0;">Atau isi nominal harga secara langsung pada kolom tabel antarmuka di bawah ini:</p>
+          
+          <div style="flex-grow:1; overflow-y:auto; border:1px solid #ccc; background:#fff; border-radius:6px;">
+              <table style="min-width:100%; font-size:12px;">
+                  <thead style="position:sticky; top:0; background:#f2f2f2; z-index:5;">
+                      <tr>
+                          <th style="width:35%; text-align:left; padding:8px;">Part Number</th>
+                          <th style="width:45%; text-align:left; padding:8px;">Description</th>
+                          <th style="width:20%; text-align:center; padding:8px;">Price (USD)</th>
+                      </tr>
+                  </thead>
+                  <tbody id="missingPricesTableBody"></tbody>
+              </table>
+          </div>
+          
+          <button class="btn-green" id="btnSaveMissingPrices" style="margin-top:12px; padding:12px; font-size:14px;" onclick="saveMissingPricesInline()">💾 SIMPAN PERUBAHAN HARGA <span id="saveMissingSpin" style="display:none;" class="spinner"></span></button>
+      </div>
+  </div>
+
+  <div id="defineStatusModal" class="modal-overlay" style="display:none;
+z-index:9500;">
+    <div class="modal-box" style="width: 550px; max-width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="header-bar" style="flex-shrink:0;">
+          <h3 style="margin:0; color:#9b59b6;">⚙️ DEFINE TRACKING STATUS</h3>
+          <button class="btn-small" style="background:#dc3545;" onclick="closeDefineStatusModal()">✖</button>
+      </div>
+      <p style="font-size:12px; color:#555; flex-shrink:0; margin-bottom: 10px;">Pilih Defined Status baku pada kolom di sebelah kanan.</p>
+      <div style="flex-grow: 1; overflow-y: auto; overflow-x: hidden; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 10px; background: #fff;">
+        <table style="width: 100%; min-width: 100%; border-collapse: collapse; table-layout: fixed; display: table !important; white-space: normal !important;">
+          <thead style="position: sticky; top: 0; background: #f2f2f2; z-index: 1;">
+            <tr>
+              <th style="width: 45%; padding: 12px 10px; text-align: left; border-bottom: 2px solid #ddd; font-size: 12px; box-sizing: border-box;">RAW STATUS (Sistem)</th>
+              <th style="width: 35%; padding: 12px 10px; text-align: left; border-bottom: 2px solid #ddd; font-size: 12px; box-sizing: border-box;">DEFINED STATUS</th>
+              <th style="width: 20%; padding: 12px 10px; text-align: center; border-bottom: 2px solid #ddd; font-size: 12px; box-sizing: border-box;">ROW COLOR</th>
+            </tr>
+          </thead>
+          <tbody id="defineStatusBody" style="font-size: 12px;"></tbody>
+        </table>
+      </div>
+      <button class="btn-green" id="btnSaveMapping" style="margin-top:10px; flex-shrink:0;" onclick="saveDefineStatus()">💾 Save & Update All Data <span id="mapSpin" style="display:none" class="spinner"></span></button>
+    </div>
+  </div>
+
+  <div id="customModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <h3 style="margin-top:0; color:#dc3545;">⚠️ Warning</h3>
+      <p style="font-size:14px; color:#555;">Are you sure you want to leave this page? Unsaved changes will be lost.</p>
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button onclick="closeModal()" style="background:#6c757d; margin:0; width:100%;">No, Stay</button>
+        <button onclick="confirmCancel()" style="background:#dc3545; margin:0; width:100%;">Yes, Leave</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="syncModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:9999; justify-content:center; align-items:center; backdrop-filter: blur(2px);">
+    <div class="card" style="text-align: center; max-width: 350px; padding: 30px;">
+      <h3 style="color:#f39c12; margin-top:0;">🔄 Konfirmasi Sinkronisasi</h3>
+      <p style="font-size: 14px; color: #555;">Proses ini akan menarik ulang <b>SEMUA</b> data dari link Google Sheet yang tersimpan (Material & Tracking).</p>
+      <p style="font-size: 13px; color: #dc3545; font-weight:bold; background:#ffeeba; padding:8px; border-radius:5px;">Proses ini mungkin memakan waktu 1-2 menit. Lanjutkan?</p>
+      <div style="margin-top: 25px; display: flex; justify-content: space-around;">
+        <button class="btn-small" style="background:#dc3545; width:45%;" onclick="closeSyncModal()">Batal</button>
+        <button class="btn-small btn-green" style="width:45%;" onclick="proceedMassUpdate()">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <h3 style="margin-top:0; color:#dc3545;">🗑 Delete Record</h3>
+      <p style="font-size:14px; color:#555;">Are you sure you want to delete this record?</p>
+      <input type="hidden" id="deleteRowIndex">
+      <input type="hidden" id="deleteAcReg">
+      <input type="hidden" id="deleteRev">
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button onclick="closeDeleteModal()" style="background:#6c757d; margin:0; width:100%;">Cancel</button>
+        <button onclick="executeDelete()" style="background:#dc3545; margin:0; width:100%;">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="generalAlertModal" class="modal-overlay" style="display:none; z-index:10001;">
+    <div class="modal-box">
+      <h3 id="alertTitle" style="margin-top:0; color:#3B75B4;">🔔 Notification</h3>
+      <p id="alertMessage" style="font-size:14px; color:#555; line-height: 1.5;"></p>
+      <div style="display:flex; justify-content:center; margin-top:20px;">
+        <button id="alertBtn" onclick="closeAlertModal()" style="margin:0; width:auto; padding: 10px 30px; background:#3B75B4;">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="forgotPassModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <h3 style="margin-top:0; color:#f39c12;">🔒 Forgot Password / Help</h3>
+      <p style="font-size:14px; color:#555; line-height: 1.5;">WhatsApp admin at <b>wa.me/+6281318427266</b> for any problem.</p>
+      <div style="display:flex; justify-content:center; margin-top:20px;">
+        <button onclick="closeForgotPassModal()" style="background:#6c757d; margin:0; width:auto; padding: 10px 30px;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="adminModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box" style="width: 550px; max-width: 95%;">
+      <h3 style="margin-top:0; color:#3B75B4;">⚙️ Manage Admins</h3>
+      <input type="text" id="adminSearchInput" onkeyup="filterAdminTable()" placeholder="🔍 Search EmpID, Name, or Role..." style="margin-bottom: 10px; width: 100%; border: 1px solid #3B75B4; padding: 10px; border-radius: 6px;">
+      <div class="table-container" style="max-height: 400px; text-align:left;">
+        <table style="min-width: 100%;">
+          <thead><tr><th>EmpID</th><th>Name</th><th>Role</th><th>Admin Status</th><th style="text-align:center;">Action</th></tr></thead>
+          <tbody id="adminTableBody"></tbody>
+        </table>
+      </div>
+      <button onclick="closeAdminPanel()" style="background:#6c757d; margin-top:15px;">Close</button>
+    </div>
+  </div>
+
+  <div id="logModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box" style="width: 800px; max-width: 95%;">
+      <h3 style="margin-top:0; color:#17a2b8;">📋 System Activity Logs (Top 100)</h3>
+      <div class="table-container" style="max-height: 400px; text-align:left;">
+        <table style="min-width: 100%; font-size: 12px;">
+          <thead><tr><th>Timestamp</th><th>EmpID</th><th>Name</th><th>Action</th><th>Details</th></tr></thead>
+          <tbody id="logTableBody"></tbody>
+        </table>
+      </div>
+      <button onclick="closeLogPanel()" style="background:#6c757d; margin-top:15px;">Close</button>
+    </div>
+  </div>
+
+  <datalist id="ownerList">
+    <option value="DEFRI DWI PERMANA"></option><option value="ADE AMRUCHLY YANA"></option><option value="AYUB FIRMANSYAH HUTABARAT"></option><option value="JONI FERNANDES"></option><option value="SUSENO"></option><option value="SUJIANTO"></option><option value="ARIF FABYANTO"></option>
+  </datalist>
+  <datalist id="phaseList">
+    <option value="Preliminary Inspection"></option><option value="Opening & Removal"></option><option value="Inspection"></option><option value="Repair/Rectification"></option><option value="Servicing/Lubrication"></option><option value="Functional Check/Operational Check"></option><option value="Installation & Restoration"></option><option value="A/C Weighing"></option><option value="Engine Ground Run"></option><option value="After EGR Rectification"></option><option value="Final Check/Pre-flight/PMTL"></option><option value="Crew Acceptance"></option><option value="Rectification after Crew Acceptance"></option><option value="Final Documents and RTS"></option>
+  </datalist>
+
+
+  <div id="showMaterialModal" class="modal-overlay" style="display:none; z-index:9000;">
+    <div class="modal-box" style="width: 95%; max-width: 1200px; height: 90vh; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="header-bar" style="flex-shrink:0;">
+          <h3 id="showMaterialTitle" style="margin:0; color:#3B75B4;">MATERIAL DETAILS</h3>
+          <button class="btn-small" style="background:#dc3545;" onclick="closeShowMaterial()">✖ Close</button>
+      </div>
+      <div id="viewMrmDetail" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; margin-top:15px;">
+        <div class="table-container" style="flex-grow: 1; max-height:none; overflow:auto;">
+          <table style="min-width: 1200px; font-size:11px; table-layout: fixed; word-wrap: break-word;">
+            <thead id="headMrmDetail"></thead>
+            <tbody id="bodyMrmDetail"></tbody>
+          </table>
+        </div>
+        <div id="mrmPagination" style="display:none; justify-content:space-between; align-items:center; margin-top:10px; padding:10px; background:#f9f9f9; border-radius:6px; border:1px solid #ddd; flex-shrink:0;">
+           <button class="btn-small" id="btnPrevMrm" onclick="mrmPrevPage()" style="margin:0; background:#6c757d; font-weight:bold;">&laquo; Prev</button>
+           <span id="mrmPageInfo" style="font-size:12px; font-weight:bold; color:#3B75B4;">Page 1 of 1</span>
+           <button class="btn-small" id="btnNextMrm" onclick="mrmNextPage()" style="margin:0; background:#3B75B4; font-weight:bold;">Next &raquo;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="defineMaterialStatusModal" class="modal-overlay" style="display:none; z-index:9500;">
+    <div class="modal-box" style="width: 550px; max-width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="header-bar" style="flex-shrink:0;">
+          <h3 style="margin:0; color:#9b59b6;">⚙️ DEFINE MATERIAL COLOR</h3>
+          <button class="btn-small" style="background:#dc3545;" onclick="closeDefineMaterialStatusModal()">✖</button>
+      </div>
+      <p style="font-size:12px; color:#555; flex-shrink:0; margin-bottom: 10px;">Pilih warna untuk menyorot row berdasarkan Defined Material Status.</p>
+      <div style="flex-grow: 1; overflow-y: auto; overflow-x: hidden; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 10px; background: #fff;">
+        <table style="width: 100%; min-width: 100%; border-collapse: collapse; table-layout: fixed; display: table !important; white-space: normal !important;">
+          <thead style="position: sticky; top: 0; background: #f2f2f2; z-index: 1;">
+            <tr>
+              <th style="width: 70%; padding: 12px 10px; text-align: left; border-bottom: 2px solid #ddd; font-size: 12px; box-sizing: border-box;">DEFINE MATERIAL STATUS</th>
+              <th style="width: 30%; padding: 12px 10px; text-align: center; border-bottom: 2px solid #ddd; font-size: 12px; box-sizing: border-box;">ROW COLOR</th>
+            </tr>
+          </thead>
+          <tbody id="defineMaterialBody" style="font-size: 12px;"></tbody>
+        </table>
+      </div>
+      <button class="btn-green" id="btnSaveMatMapping" style="margin-top:10px; flex-shrink:0;" onclick="saveDefineMaterialStatus()">💾 Save Mapping <span id="mapMatSpin" style="display:none" class="spinner"></span></button>
+    </div>
+  </div>
+  
+  <?!= HtmlService.createHtmlOutputFromFile('js').getContent(); ?>
+  
+  <div id="colorPalettePopover"></div>
+  <div id="loadingOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:9999; justify-content:center; align-items:center; flex-direction:column; color:#fff; backdrop-filter: blur(2px);">
+    <div class="spinner" style="width:50px; height:50px; border-width:5px; border-top-color:#2ecc71; margin-bottom:15px;"></div>
+    <h3 style="margin:0; font-family:sans-serif; text-shadow: 1px 1px 3px rgba(0,0,0,0.8); letter-spacing: 1px;">Please wait...</h3>
+    <p style="margin-top:5px; font-size:12px; color:#ddd;">Loading Orders Data</p>
+  </div>
+
+<div id="deleteDmModal" class="modal-overlay" style="display:none; z-index:10005;">
+    <div class="modal-box">
+      <h3 style="margin-top:0; color:#dc3545;">🗑 Delete Daily Menu</h3>
+      <p style="font-size:14px; color:#555;">Are you sure you want to delete this Daily Menu record? This action cannot be undone.</p>
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button onclick="document.getElementById('deleteDmModal').style.display='none'" style="background:#6c757d; margin:0; width:100%;">Cancel</button>
+        <button onclick="executeDeleteDm()" style="background:#dc3545; margin:0; width:100%;">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
+<div style="position: absolute; left: -9999px; top: 0;">
+    <div id="pdfContent" style="width: 1120px; padding: 15px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 8px; background: white; color: black; box-sizing: border-box;">
+      
+      <table style="width: 100%; border-collapse: collapse; border: 2px solid black; margin-bottom: 6px; font-size: 9px;">
+         <tr>
+             <td rowspan="5" style="width: 20%; text-align: center; vertical-align: middle; border-right: 2px solid black; padding: 10px;">
+                 <img src="https://upload.wikimedia.org/wikipedia/en/e/e2/GMF_AeroAsia_logo.svg" alt="GMF AeroAsia" style="width: 140px; height: auto;">
+             </td>
+             <td rowspan="5" style="width: 20%; text-align: center; vertical-align: middle; border-right: 2px solid black; font-size: 18px; font-weight: bold; letter-spacing: 1px;">
+                 DAILY MENU
+             </td>
+             <td style="width: 16%; padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black;">A/C Registration / Type (1)</td>
+             <td style="width: 20%; padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold;" id="pdf_1"></td>
+             <td style="width: 10%; padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black;">Day (6)</td>
+             <td style="width: 14%; padding: 4px; border-bottom: 1px solid black; font-weight: bold;" id="pdf_6"></td>
+         </tr>
+         <tr>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black;">Type of Maintenance (2)</td>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold;" id="pdf_2"></td>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black;">Date (7)</td>
+             <td style="padding: 4px; border-bottom: 1px solid black; font-weight: bold;" id="pdf_7"></td>
+         </tr>
+         <tr>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black;">Revision No. (3)</td>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold;" id="pdf_3"></td>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black;">Hangar/Line (8)</td>
+             <td style="padding: 4px; border-bottom: 1px solid black; font-weight: bold;" id="pdf_8"></td>
+         </tr>
+         <tr>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black;">Project Owner (4)</td>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold;" id="pdf_4"></td>
+             <td style="padding: 4px; border-bottom: 1px solid black; border-right: 1px solid black;">Customer (9)</td>
+             <td style="padding: 4px; border-bottom: 1px solid black; font-weight: bold;" id="pdf_9"></td>
+         </tr>
+         <tr>
+             <td style="padding: 4px; border-right: 1px solid black;">Shift (5)</td>
+             <td style="padding: 4px; border-right: 1px solid black; font-weight: bold;" id="pdf_5"></td>
+             <td style="padding: 4px; border-right: 1px solid black;">Unit (10)</td>
+             <td style="padding: 4px; font-weight: bold;" id="pdf_10">TBH</td>
+         </tr>
+      </table>
+
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px; text-align: center; border: 2px solid black; font-size: 9px;">
+        <tr>
+            <td style="width: 50%; border-right: 2px solid black; padding: 6px;">Deployed By Production Manager<br><br><br><br><br><span id="pdf_11" style="font-weight:bold; text-decoration: underline;"></span><br>(11) Name & Sign</td>
+            <td style="width: 50%; padding: 6px;">Controlled By Production Control<br><br><br><br><br><span id="pdf_12" style="font-weight:bold; text-decoration: underline;"></span><br>(12) Name & Sign</td>
+        </tr>
+      </table>
+
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px; table-layout: fixed; border: 2px solid black;">
+        <tr>
+            <td style="width: 40%; vertical-align: top; padding: 0; border-right: 2px solid black;">
+                <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 9px;">
+                    <tr><td colspan="3" style="border-bottom: 1px solid black; background: #e0e0e0; font-weight: bold; padding: 4px;">MANPOWER INFORMATION (13)</td></tr>
+                    <tr style="background: #f9f9f9;">
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold; width: 45%; padding: 3px;">Description</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold; width: 20%; padding: 3px;">Qty</td>
+                        <td style="border-bottom: 1px solid black; font-weight: bold; width: 35%; padding: 3px;">Remarks</td>
+                    </tr>
+                    <tbody id="pdf_13_body"></tbody>
+                    <tr>
+                        <td style="border-top: 1px solid black; border-right: 1px solid black; font-weight: bold; text-align: left; padding: 4px;">Total Manpower</td>
+                        <td style="border-top: 1px solid black; border-right: 1px solid black; font-weight: bold;" id="pdf_13_total">0</td>
+                        <td style="border-top: 1px solid black;"></td>
+                    </tr>
+                </table>
+            </td>
+            <td style="width: 60%; vertical-align: top; padding: 0;">
+                <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 9px;">
+                    <tr><td colspan="5" style="border-bottom: 1px solid black; background: #e0e0e0; font-weight: bold; padding: 4px;">MANHOURS INFORMATION (14)</td></tr>
+                    <tr style="background: #f9f9f9;">
+                        <td rowspan="2" style="border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold; width: 25%; padding: 3px;">Jobcard</td>
+                        <td colspan="3" style="border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold; width: 45%; padding: 3px;">Work & Jobcard/MDR Status</td>
+                        <td rowspan="2" style="border-bottom: 1px solid black; font-weight: bold; width: 30%; padding: 3px;">Remarks</td>
+                    </tr>
+                    <tr style="background: #f9f9f9;">
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold; width: 15%; padding: 2px;">Open</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold; width: 15%; padding: 2px;">Progress</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; font-weight: bold; width: 15%; padding: 2px;">Close</td>
+                    </tr>
+                    <tr>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; text-align: left; padding: 3px 6px;">Routine</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_rt_o">0</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_rt_p">0</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_rt_c">0</td>
+                        <td style="border-bottom: 1px solid black;"></td>
+                    </tr>
+                    <tr>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; text-align: left; padding: 3px 6px;">MDR</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_mdr_o">0</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_mdr_p">0</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_mdr_c">0</td>
+                        <td style="border-bottom: 1px solid black;"></td>
+                    </tr>
+                    <tr>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; text-align: left; padding: 3px 6px;">Others</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_oth_o">0</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_oth_p">0</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_oth_c">0</td>
+                        <td style="border-bottom: 1px solid black;"></td>
+                    </tr>
+                    <tr style="background: #e0e0e0; font-weight: bold;">
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black; text-align: left; padding: 3px 6px;">Total</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_tot_o">0</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_tot_p">0</td>
+                        <td style="border-bottom: 1px solid black; border-right: 1px solid black;" id="pdf_mh_tot_c">0</td>
+                        <td style="border-bottom: 1px solid black;"></td>
+                    </tr>
+                    <tr>
+                        <td colspan="4" style="border-bottom: 1px solid black; border-right: 1px solid black; text-align: left; padding: 3px 6px;">Total Manhours Available (15)</td>
+                        <td style="border-bottom: 1px solid black; font-weight: bold;" id="pdf_15">0</td>
+                    </tr>
+                    <tr>
+                        <td colspan="4" style="border-bottom: 1px solid black; border-right: 1px solid black; text-align: left; padding: 3px 6px;">Total Manhours Plan (16)</td>
+                        <td style="border-bottom: 1px solid black; font-weight: bold;" id="pdf_16">0</td>
+                    </tr>
+                    <tr>
+                        <td colspan="4" style="border-bottom: 1px solid black; border-right: 1px solid black; text-align: left; padding: 3px 6px;">Total Manhours Consumption</td>
+                        <td style="border-bottom: 1px solid black; font-weight: bold;" id="pdf_17">0</td>
+                    </tr>
+                    <tr>
+                        <td colspan="4" style="border-right: 1px solid black; text-align: left; padding: 3px 6px;">% Manhours Consumption (18)</td>
+                        <td style="font-weight: bold;" id="pdf_18">0%</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+      </table>
+
+      <table style="width: 100%; border-collapse: collapse; border: 2px solid black; font-size: 8px; text-align: center; table-layout: fixed; word-wrap: break-word;">
+         <thead>
+             <tr>
+                 <th colspan="11" style="border-bottom: 2px solid black; background: #e0e0e0; font-weight: bold; padding: 5px; text-align: center; font-size: 10px;">JOBCARD INFORMATION</th>
+             </tr>
+             <tr style="font-weight: bold; background: #f9f9f9;">
+                 <th rowspan="2" style="border-bottom: 1px solid black; border-right: 1px solid black; width: 3%; padding: 4px;">No<br>(19)</th>
+                 <th rowspan="2" style="border-bottom: 1px solid black; border-right: 1px solid black; width: 5%; padding: 4px;">JC<br>(20)</th>
+                 <th rowspan="2" style="border-bottom: 1px solid black; border-right: 1px solid black; width: 10%; padding: 4px;">Order No.<br>(21)</th>
+                 <th colspan="2" style="border-bottom: 1px solid black; border-right: 1px solid black; width: 8%; padding: 4px;">Manhours (22)</th>
+                 <th rowspan="2" style="border-bottom: 1px solid black; border-right: 1px solid black; width: 34%; padding: 4px;">Description<br>(23)</th>
+                 <th rowspan="2" style="border-bottom: 1px solid black; border-right: 1px solid black; width: 8%; padding: 4px;">PIC Area<br>(24)</th>
+                 <th colspan="3" style="border-bottom: 1px solid black; border-right: 1px solid black; width: 12%; padding: 4px;">Work & Status (25)</th>
+                 <th rowspan="2" style="border-bottom: 1px solid black; width: 20%; padding: 4px;">Remark</th>
+             </tr>
+             <tr style="font-weight: bold; background: #f9f9f9;">
+                 <th style="border-bottom: 1px solid black; border-right: 1px solid black; width: 4%; padding: 4px;">Actual</th>
+                 <th style="border-bottom: 1px solid black; border-right: 1px solid black; width: 4%; padding: 4px;">Plan</th>
+                 <th style="border-bottom: 1px solid black; border-right: 1px solid black; width: 4%; padding: 4px;">Open</th>
+                 <th style="border-bottom: 1px solid black; border-right: 1px solid black; width: 4%; padding: 4px;">Prog</th>
+                 <th style="border-bottom: 1px solid black; border-right: 1px solid black; width: 4%; padding: 4px;">Close</th>
+             </tr>
+         </thead>
+         <tbody id="pdf_job_body">
+            </tbody>
+      </table>
+
+      <table style="width: 100%; margin-top: 5px; font-size: 8px; font-weight: bold;">
+          <tr>
+              <td style="text-align: left;">FORM No.: GMF Q-460 R1</td>
+              <td style="text-align: right;">Page 1 of 1 (26)</td>
+          </tr>
+      </table>
+
+    </div>
+  </div>
+
+<div id="ganttConfirmModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:white; padding:25px; border-radius:10px; width:450px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:#8e44ad;">💾 Konfirmasi Penyimpanan</h3>
+    <p style="font-size:14px; color:#555; margin-bottom:10px;">Pilih metode penyimpanan untuk data Gantt Chart ini:</p>
+    <p style="font-size:12px; color:#e74c3c; font-weight:bold; background:#ffebeb; padding:8px; border-radius:6px; margin-bottom:20px;">Pastikan jadwal task tidak ada yang meleset keluar dari kalender sebelum Anda menyimpan!</p>
+    
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <button onclick="proceedSaveGantt(false)" style="background:#3498db; color:white; border:none; padding:12px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:14px; display:flex; flex-direction:column; align-items:center; transition:0.2s;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+        <span>UPDATE VERSI SEKARANG</span>
+        <span style="font-size:11px; font-weight:normal; opacity:0.9;">(Menimpa data <span id="ganttConfirmTextCurrent">0 x Revision</span>)</span>
+      </button>
+      
+      <button onclick="proceedSaveGantt(true)" style="background:#2ecc71; color:white; border:none; padding:12px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:14px; display:flex; flex-direction:column; align-items:center; transition:0.2s;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+        <span>BUAT REVISI BARU</span>
+        <span style="font-size:11px; font-weight:normal; opacity:0.9;">(Simpan sejarah baru sebagai <span id="ganttConfirmTextNew">1 x Revision</span>)</span>
+      </button>
+      
+      <button onclick="document.getElementById('ganttConfirmModal').style.display='none'" style="background:#95a5a6; color:white; border:none; padding:10px; border-radius:6px; cursor:pointer; font-weight:bold; margin-top:5px;">BATAL</button>
+    </div>
+  </div>
+</div>
+
+<div id="tvDashboardPage" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:9999;">
+    <div class="header">
+        <div class="header-left">
+            <div class="tv-gmf-logo">
+                <img id="logo-light" src="https://drive.google.com/thumbnail?id=1YNUsjvIM5h6r0xlXyOhHwjdmAYwFYWaJ&sz=w500" alt="GMF Logo" style="height: 45px; margin-right: 20px;">
+                <img id="logo-dark" src="https://drive.google.com/thumbnail?id=18dnNjcK67KDYiN1DXRDUdkZJCqBgyAOM&sz=w500" alt="GMF Logo Dark" style="height: 45px; margin-right: 20px; display: none;">
+            </div>
+            <div>
+                <h1 id="tv-ac-reg-title" style="font-size: 24px; margin: 0; line-height: 1.2; font-weight: 800; color: #1E293B;">LOADING...</h1>
+                <p id="tv-project-info">Loading project details...</p>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="header-right-content">
+                <div id="tv-date-range" class="date-range">-- --- ---- - -- --- ----</div>
+                <div class="today-day">
+                    <span id="tv-total-day">Total Day: -</span> &nbsp;|&nbsp; <span id="tv-current-day">Day: -</span> 
+                    <span id="tv-target-rts" class="target-rts" style="display:none;">(TARGET RTS: - Hari Lagi)</span>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: flex-end; margin-top: 6px;">
+                  <span style="width: 8px; height: 8px; background-color: #10B981; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 5px #10B981;"></span>
+                  <span style="font-size: 10px; font-weight: 900; color: #10B981; text-transform: uppercase; letter-spacing: 1px; font-family: 'Inter', sans-serif;">
+                  Update every 15 minutes
+                  </span>
+                </div>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 8px; margin-left: 10px;">
+                <button onclick="toggleDarkMode()" style="background:#334155; color:white; border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" title="Toggle Dark Mode">🌙</button>
+
+                <button onclick="closeTVDashboard()" style="background:#EF4444; color:white; border:none; width:34px; height:34px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:16px; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" title="Close Dashboard">✖</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-container">
+        <div class="card" style="padding-right: 10px; display:flex; flex-direction:column;">
+            <div class="overall-section" style="flex: 1; display: flex; flex-direction: column; border-bottom: 2px dashed #CBD5E1; padding-bottom: 10px; margin-bottom: 10px;">
+                <div class="card-title">OVERALL ACHIEVEMENT</div>
+                <div class="kpi-number-box">
+                    <div id="tv-overall-pct" class="kpi-number" style="color: #059669;">0.00%</div>
+                    <div class="kpi-label">COMPLETED</div>
+                </div>
+                <div class="side-by-side-box">
+                    <div class="side-col">
+                        <div class="prog-title" style="color: #2563EB;">JOBCARD</div>
+                        <div class="prog-number-group">
+                            <span id="tv-jc-pct" class="prog-pct" style="color: #2563EB;">0.00%</span>
+                        </div>
+                        <div class="linear-bg"><div id="tv-jc-bar" class="linear-fill" style="width: 0%; background: #3B82F6;"></div></div>
+                        <div id="tv-jc-val" class="linear-val-text">Closed: 0 | Open Prog: 0</div>
+                    </div>
+                    <div class="side-col">
+                        <div class="prog-title" style="color: #D97706;">MDR</div>
+                        <div class="prog-number-group">
+                            <span id="tv-mdr-pct" class="prog-pct" style="color: #D97706;">0.00%</span>
+                        </div>
+                        <div class="linear-bg"><div id="tv-mdr-bar" class="linear-fill" style="width: 0%; background: #F59E0B;"></div></div>
+                        <div id="tv-mdr-val" class="linear-val-text">Closed: 0 | Open Prog: 0</div>
+                    </div>
+                </div>
+                <div class="card-title" style="margin: 8px 0 2px 0; font-size:11px;">ACHIEVEMENT PER PHASE</div>
+                
+                <div style="position: relative; flex: 1; min-height: 40px; width: 100%; margin-bottom: 5px;"><canvas id="tvPhaseChart"></canvas></div>
+            </div>
+            
+            <div class="carousel-viewport" id="bottomCarouselViewport" style="flex: 1;">
+                <div class="carousel-track" id="tvMainCarousel">
+                    <div class="carousel-slide" id="slideHighlight">
+                        <div class="card-title" style="margin: 0 0 8px 0;">REPORT HIGHLIGHT</div>
+                        <div class="highlight-container" id="tvHlContainer">
+                            <div class="highlight-scroll" id="tvHlScroll" style="position:absolute; width:100%; padding:10px 15px; box-sizing:border-box; word-wrap:break-word; white-space:pre-wrap;"></div>
+                        </div>
+                    </div>
+                    <div class="carousel-slide">
+                        <div class="card-title">MATERIAL STATUS</div>
+                        <div class="kpi-number-box" style="margin: 5px 0 10px 0;">
+                            <div id="tv-mat-pct" class="kpi-number" style="color: #6D28D9; font-size: 45px;">0.00%</div>
+                            <div class="kpi-label">READY / FULFILLED</div>
+                        </div>
+                        <div class="card-title" style="margin: 5px 0 5px 0; font-size:11px;">MATERIAL STATUS COMPARISON</div>
+                        <div id="tvMatEmptyMsg" style="display:none;text-align:center; color:#94A3B8; font-weight:800; font-size:12px; margin-top:20px;">BELUM ADA DATA MATERIAL DI-UPLOAD</div>
+                    <div id="tvMatChartWrapper" style="position: relative;height: 35px; width: 100%;"><canvas id="tvMatStackChart"></canvas></div>
+                    <div id="tvMatLegend" class="custom-legend" style="margin-top: 10px;overflow-y:auto; max-height:100px; padding-right:5px;"></div>
+                    
+                    <div class="card-title" style="margin: 15px 0 5px 0; font-size:11px; color:#e67e22; letter-spacing: 0.5px;">💰 TOTAL COST AVOIDANCE</div>
+                    <div style="background:#fffcf5; border:1px solid #fde68a; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);">
+                        <div id="tv-cost-total" style="font-size:24px; font-weight:900; color:#d35400; text-align:center; border-bottom:1px dashed #fde68a; padding-bottom:6px; font-family:'Inter', sans-serif;">$ 0.00</div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:#475569; font-family:'Inter', sans-serif;">
+                            <span>Routine JC: <span id="tv-cost-jc" style="color:#2563EB;">$ 0.00</span></span>
+                            <span>MDR: <span id="tv-cost-mdr" style="color:#d97706;">$ 0.00</span></span>
+                        </div>
+                    </div>
+                </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">JOBCARD DETAIL</div>
+            <div class="table-fixed-wrapper">
+                <table id="tv-table-jc-interval"></table>
+            </div>
+            <div class="scrollable-tables auto-scroll-y">
+                <div class="card-title" style="font-size: 13px;">JOBCARD BY AREA</div>
+                <table id="tv-table-jc-area" style="margin-bottom: 20px;"></table>
+                <div class="card-title" style="font-size: 13px;">JOBCARD BY STATUS (OPEN PROG)</div>
+                <table id="tv-table-jc-status"></table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">MDR DETAIL</div>
+            <div class="table-fixed-wrapper">
+                <table id="tv-table-mdr-summary"></table>
+            </div>
+            <div class="scrollable-tables auto-scroll-y">
+                <div class="card-title" style="font-size: 13px;">MDR BY AREA</div>
+                <table id="tv-table-mdr-area" style="margin-bottom: 20px;"></table>
+                <div class="card-title" style="font-size: 13px;">MDR BY STATUS (OPEN PROG)</div>
+                <table id="tv-table-mdr-status"></table>
+            </div>
+        </div>
+    </div>
+    
+    <div id="tv-custom-tooltip"></div>
+</div>
+
+</body>
+</html>
