@@ -392,13 +392,13 @@ function setupEnterKeyListener() {
 }
 
 function updateGreetings() {
+  const hangarLabel = (isSuperAdmin || isEditAll) ? "Semua Hangar" : currentHangar;
   let adminBadge = isSuperAdmin ?  "  [ADMIN]" : (isViewOnly ? "  [VIEW ONLY]" : "");
-  document.getElementById("workspaceGreeting").innerText = `Welcome, ${currentUser} (${currentRole} - ${currentHangar})${adminBadge}`;
-  document.getElementById("inputGreeting").innerText = `Welcome, ${currentUser} (${currentRole} - ${currentHangar})${adminBadge}`;
+  document.getElementById("workspaceGreeting").innerText = `Welcome, ${currentUser} (${currentRole} - ${hangarLabel})${adminBadge}`;
+  document.getElementById("inputGreeting").innerText = `Welcome, ${currentUser} (${currentRole} - ${hangarLabel})${adminBadge}`;
   
   if(isSuperAdmin) {
     if(document.getElementById("tabAdmin")) document.getElementById("tabAdmin").style.display = "flex";
-    if(document.getElementById("adminBtn")) document.getElementById("adminBtn").style.display = "none";
     if(document.getElementById("viewLogsBtn")) document.getElementById("viewLogsBtn").style.display = "flex";
   } else {
     if(document.getElementById("tabAdmin")) document.getElementById("tabAdmin").style.display = "none";
@@ -528,7 +528,8 @@ function showLoginScreen() {
   orderMasterLoaded = false; lastLiveSig = '';
   currentAuthEmpId = ''; globalData = []; currentUser = ''; currentRole = ''; currentEmpid = ''; currentHangar = '';
   isSuperAdmin = false; isViewOnly = false; isEditAll = false;
-  document.getElementById('adminBtn').style.display = 'none';
+  { const ta = document.getElementById('tabAdmin'); if (ta) ta.style.display = 'none'; }
+  adminUserList = []; admState.loadedAt = 0; admState.target = null;
   document.getElementById('viewLogsBtn').style.display = 'none';
   if (document.getElementById('defineStatusWrapper')) document.getElementById('defineStatusWrapper').style.display = 'none';
 }
@@ -1092,7 +1093,7 @@ function showInputForm(dataIndex = null) {
   localStorage.setItem("tb_page", "input");
   
   let hangarSelect = document.getElementById("f_Hangar");
-  if (isSuperAdmin) hangarSelect.innerHTML = '<option value="HANGAR 1">HANGAR 1</option><option value="HANGAR 3">HANGAR 3</option>'; 
+  if (isSuperAdmin || isEditAll) hangarSelect.innerHTML = '<option value="HANGAR 1">HANGAR 1</option><option value="HANGAR 3">HANGAR 3</option>'; 
   else hangarSelect.innerHTML = `<option value="${esc(currentHangar)}">${esc(currentHangar)}</option>`;
 
   if(dataIndex !== null) { 
@@ -1135,7 +1136,7 @@ function showInputForm(dataIndex = null) {
         setHighlightData(col.name, val);
     } else { 
         if (col.type === "date") val = formatDateForInput(val);
-        if (col.name === "Hangar" && dataIndex === null && !isSuperAdmin) { val = currentHangar; } 
+        if (col.name === "Hangar" && dataIndex === null && !isSuperAdmin && !isEditAll) { val = currentHangar; } 
         document.getElementById("f_" + col.name).value = val; 
     }
     colIndexForData++;
@@ -2232,8 +2233,7 @@ function updateFileName(input, labelId) {
         label.innerText = "Upload Excel"; label.style.color = ""; 
     } 
 }
-function showAdminPanel() { document.getElementById('adminModal').style.display = 'flex'; loadAdminData(); }
-function closeAdminPanel() { document.getElementById('adminModal').style.display = 'none'; document.getElementById('adminSearchInput').value = ""; }
+function showAdminPanel() { switchTab('admin'); }
 function showLogPanel() { document.getElementById('logModal').style.display = 'flex'; loadLogData(); }
 function closeLogPanel() { document.getElementById('logModal').style.display = 'none'; }
 function loadLogData() { 
@@ -2247,168 +2247,193 @@ function loadLogData() {
     }).getRecentLogs();
 }
 
+/* ---------- Admin Panel: daftar pengguna ---------- */
+// Data dibaca sekali dari server (cache server 60 detik), lalu disaring dan dipagina di browser.
 var adminUserList = [];
+var admState = { loadedAt: 0, loading: false, page: 1, size: 10, q: '', filter: 'ALL', filtered: [], target: null, busy: false };
+var admSearchTimer = null;
 
-function loadAdminData() { 
-  let tbody = document.getElementById("adminTableBody");
-  let searchBox = document.getElementById("adminSearchInput");
-  
-  if(searchBox) searchBox.value = ""; 
-  tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;'> Mengambil data dari database, mohon tunggu...</td></tr>";
-  google.script.run.withSuccessHandler(res => { 
-    if(res.status) { 
-      adminUserList = res.data; 
-      tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'> Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian di atas.</td></tr>";
-    } else {
-      tbody.innerHTML = `<tr><td colspan='5' style='text-align:center; color:red;'>Gagal memuat data: ${esc(res.msg)}</td></tr>`;
-    }
-  }).getAllUsers();
+function admLevelBadge(u) {
+  if (u.level === 'ADMIN') return '<span class="adm-badge adm-b-admin">Admin</span>';
+  if (u.level === 'VIEW') return '<span class="adm-badge adm-b-view">View only</span>';
+  return '<span class="adm-badge adm-b-edit">Edit</span>';
 }
 
-function searchAdminUsers() {
-  let keyword = document.getElementById("adminSearchInput").value.toLowerCase().trim();
-  let tbody = document.getElementById("adminTableBody");
-  if(keyword === "") {
-     tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'>Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian </td></tr>";
-     return;
-  }
+function admScopeBadge(u) {
+  if (u.scope === 'ALL') return '<span class="adm-badge adm-b-scope-all">Hangar 1 dan 3</span>';
+  if (!u.scope) return '<span class="adm-badge adm-b-none">Belum diatur</span>';
+  return '<span class="adm-badge adm-b-scope">' + esc(u.scope.replace('HANGAR', 'Hangar')) + ' saja</span>';
+}
 
-  let filtered = adminUserList.filter(u => u.name.toLowerCase().includes(keyword) || u.empid.toLowerCase().includes(keyword));
-  if(filtered.length === 0) {
-     tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:red;'>User tidak ditemukan.</td></tr>";
-     return;
-  }
-
-  let rowsHtml = "";
-  filtered.forEach(u => {
-    let isMaster = (u.empid === "583453"); 
-    let currentStatus = "EDIT";
-    if(u.isAdmin) currentStatus = "ADMIN";
-    else if(u.isEditAll) currentStatus = "EDIT_ALL"; 
-    else if(u.isViewOnly) currentStatus = "VIEW";
-    
-    let statusText = "";
-    if(currentStatus === "ADMIN") statusText = "<span style='color:#15803d; font-weight:bold;'>Admin</span>";
-    else if(currentStatus === "EDIT_ALL") statusText = "<span style='color:#7a6aa8; font-weight:bold;'>Edit (All Hangar)</span>";
-    else if(currentStatus === "EDIT") statusText = "<span style='color:#1d5fa8; font-weight:bold;'>Edit User</span>";
-    else statusText = "<span style='color:#b45309; font-weight:bold;'>View Only</span>";
-    
-    let selectHtml = "";
-    if(isMaster) {
-       selectHtml = `<span style="color:#999; font-style:italic; font-size:11px;">Master Admin</span>`;
-    } else {
-       selectHtml = `
-        <div style="display:flex; gap:4px; justify-content:center; align-items:center; flex-wrap:wrap;">
-          <select onchange="changeAccess('${jsq(u.empid)}', this.value)" style="padding:4px; border-radius:4px; font-size:11px; cursor:pointer; max-width:125px;">
-            <option value="ADMIN" ${currentStatus==='ADMIN'?'selected':''}>Make Admin</option>
-            <option value="EDIT_ALL" ${currentStatus==='EDIT_ALL'?'selected':''}>Make Edit (All Hangar)</option>
-            <option value="EDIT" ${currentStatus==='EDIT'?'selected':''}>Make Edit User</option>
-            <option value="VIEW" ${currentStatus==='VIEW'?'selected':''}>Make View Only</option>
-          </select>
-          <button class="btn-small btn-row btn-row-danger" onclick="resetPasswordAdmin('${jsq(u.empid)}', '${jsq(u.name)}')" title="Reset password user">Reset PW</button>
-        </div>
-       `;
-    }
-
-
-    rowsHtml += `<tr>
-      <td>${esc(u.empid)}</td>
-      <td>${esc(u.name)}</td>
-      <td>${esc(u.role)}</td>
-      <td>${statusText}</td>
-      <td style="text-align:center;">${selectHtml}</td>
-    </tr>`;
+function admBindOnce() {
+  if (admBindOnce.done) return;
+  admBindOnce.done = true;
+  document.getElementById('adminSearchInput').addEventListener('input', function () {
+    clearTimeout(admSearchTimer);
+    admSearchTimer = setTimeout(function () { admState.q = document.getElementById('adminSearchInput').value; admState.page = 1; admApplyFilter(); }, 150);
   });
-  
-  tbody.innerHTML = rowsHtml;
+  document.getElementById('admFilter').addEventListener('change', function (e) { admState.filter = e.target.value; admState.page = 1; admApplyFilter(); });
+  document.getElementById('admPageSize').addEventListener('change', function (e) { admState.size = parseInt(e.target.value, 10) || 10; admState.page = 1; admRender(); });
+  document.getElementById('adminTableBody').addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const u = adminUserList.find(function (x) { return String(x.empid) === btn.getAttribute('data-id'); });
+    if (!u) return;
+    if (btn.getAttribute('data-act') === 'access') admOpenAccess(u); else admOpenReset(u);
+  });
+  document.getElementById('admPages').addEventListener('click', function (e) {
+    const b = e.target.closest('button[data-page]');
+    if (!b || b.disabled) return;
+    admState.page = parseInt(b.getAttribute('data-page'), 10) || 1;
+    admRender();
+  });
 }
 
-function changeAccess(id, level) {
-  showToast(" Memproses update hak akses...");
-  google.script.run.withSuccessHandler(res => { 
-    showToast(res.msg); 
-    if(res.status) loadAdminData(); 
-  }).changeUserAccessLevel(id, level, currentEmpid);
+function loadAdminData(force) {
+  admBindOnce();
+  const tbody = document.getElementById('adminTableBody');
+  const fresh = !!force;
+  const hasData = adminUserList.length > 0;
+  if (hasData) admApplyFilter(); // tampilkan data yang sudah ada dulu, langsung terasa cepat
+  if (!fresh && hasData && (Date.now() - admState.loadedAt) < 30000) return;
+  if (admState.loading) return;
+  admState.loading = true;
+  const btn = document.getElementById('admRefreshBtn'); if (btn) btn.disabled = true;
+  if (!hasData) tbody.innerHTML = '<tr><td colspan="9" class="adm-empty">Mengambil data pengguna...</td></tr>';
+  google.script.run.withSuccessHandler(function (res) {
+    admState.loading = false; if (btn) btn.disabled = false;
+    if (res && res.status) {
+      adminUserList = res.data || [];
+      admState.loadedAt = Date.now();
+      admApplyFilter();
+    } else if (!hasData) {
+      tbody.innerHTML = '<tr><td colspan="9" class="adm-empty" style="color:#b91c1c;">Gagal memuat data: ' + esc((res && res.msg) || 'tidak diketahui') + '</td></tr>';
+    } else showToast('Gagal menyegarkan data: ' + ((res && res.msg) || ''));
+  }).withFailureHandler(function (err) {
+    admState.loading = false; if (btn) btn.disabled = false;
+    if (!hasData) tbody.innerHTML = '<tr><td colspan="9" class="adm-empty" style="color:#b91c1c;">Koneksi gagal. Klik Refresh Data.</td></tr>';
+  }).getAllUsers(fresh);
 }
 
-function resetPasswordAdmin(id, name) {
-  if (!confirm(`Reset password untuk ${id} - ${name}?\nUser harus membuat password baru saat login berikutnya.`)) return;
-  showToast(" Memproses reset password...");
-  google.script.run.withSuccessHandler(res => {
-    showToast(res.msg);
-    if (res.status) loadAdminData();
-  }).resetUserPassword(id, currentEmpid);
+function admApplyFilter() {
+  const q = (admState.q || '').toLowerCase().trim();
+  const f = admState.filter;
+  admState.filtered = adminUserList.filter(function (u) {
+    if (f === 'ADMIN' && u.level !== 'ADMIN') return false;
+    if (f === 'EDIT' && u.level !== 'EDIT') return false;
+    if (f === 'VIEW' && u.level !== 'VIEW') return false;
+    if (f === 'INACTIVE' && u.active) return false;
+    if (!q) return true;
+    return String(u.empid).toLowerCase().indexOf(q) !== -1 || String(u.name || '').toLowerCase().indexOf(q) !== -1 || String(u.role || '').toLowerCase().indexOf(q) !== -1;
+  });
+  admRender();
 }
 
-
-function filterAdminTable() {
-  try {
-    let keyword = document.getElementById("adminSearchInput").value.toLowerCase().trim();
-    let tbody = document.getElementById("adminTableBody");
-    if(keyword === "") {
-       tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; font-style:italic;'> Data siap. Silakan ketik Nama atau Emp ID di kotak pencarian di atas.</td></tr>";
-       return;
+function admRender() {
+  const total = admState.filtered.length;
+  const size = admState.size;
+  const pages = Math.max(1, Math.ceil(total / size));
+  if (admState.page > pages) admState.page = pages;
+  const start = (admState.page - 1) * size;
+  const rows = admState.filtered.slice(start, start + size);
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const u = rows[i];
+    let actions;
+    if (u.locked) actions = '<span class="adm-locked">Super admin (terkunci)</span>';
+    else {
+      const id = esc(u.empid);
+      actions = '<button class="btn-small btn-row btn-row-primary" data-act="access" data-id="' + id + '">Ubah Akses</button> ' +
+                '<button class="btn-small btn-row btn-row-danger" data-act="reset" data-id="' + id + '">Reset Password</button>';
     }
-
-    if (!adminUserList || adminUserList.length === 0) {
-       tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#b45309;'> Sedang menyiapkan data, ketik ulang sebentar lagi...</td></tr>";
-       return;
-    }
-
-    let filtered = adminUserList.filter(u => {
-      let n = String(u.name || "").toLowerCase();
-      let e = String(u.empid || "").toLowerCase();
-      let r = String(u.role || "").toLowerCase();
-      return n.includes(keyword) || e.includes(keyword) || r.includes(keyword);
-    });
-    if(filtered.length === 0) {
-       tbody.innerHTML = "<tr><td colspan='5' style='text-align:center; color:red;'>User tidak ditemukan. Coba ketik nama lain.</td></tr>";
-       return;
-    }
-
-    let rowsHtml = "";
-    filtered.forEach(u => {
-      let isMaster = (String(u.empid) === "583453"); 
-      
-      let currentStatus = "EDIT";
-      if(u.isAdmin) currentStatus = "ADMIN";
-      else if(u.isEditAll) currentStatus = "EDIT_ALL";
-      else if(u.isViewOnly) currentStatus = "VIEW";
-      
-      let statusText = "";
-      if(currentStatus === "ADMIN") statusText = "<span style='color:#15803d; font-weight:bold;'>Admin</span>";
-      else if(currentStatus === "EDIT_ALL") statusText = "<span style='color:#7a6aa8; font-weight:bold;'>Edit (All Hangar)</span>";
-      else if(currentStatus === "EDIT") statusText = "<span style='color:#1d5fa8; font-weight:bold;'>Edit User</span>";
-      else statusText = "<span style='color:#b45309; font-weight:bold;'>View Only</span>";
-      
-      let selectHtml = "";
-      if(isMaster) {
-         selectHtml = `<span style="color:#999; font-style:italic; font-size:11px;">Master Admin</span>`;
-      } else {
-         selectHtml = `
-          <select onchange="changeAccess('${jsq(u.empid)}', this.value)" style="padding:4px; border-radius:4px; font-size:11px; cursor:pointer; width:100%; max-width:120px;">
-            <option value="ADMIN" ${currentStatus==='ADMIN'?'selected':''}>Make Admin</option>
-            <option value="EDIT_ALL" ${currentStatus==='EDIT_ALL'?'selected':''}>Make Edit (All Hangar)</option>
-            <option value="EDIT" ${currentStatus==='EDIT'?'selected':''}>Make Edit User</option>
-            <option value="VIEW" ${currentStatus==='VIEW'?'selected':''}>Make View Only</option>
-          </select>
-         `;
-      }
-
-      rowsHtml += `<tr>
-        <td>${esc(u.empid || "-")}</td>
-        <td>${esc(u.name || "-")}</td>
-        <td>${esc(u.role || "-")}</td>
-        <td>${statusText}</td>
-        <td style="text-align:center;">${selectHtml}</td>
-      </tr>`;
-    });
-    
-    tbody.innerHTML = rowsHtml;
-    
-  } catch(err) {
-    document.getElementById("adminTableBody").innerHTML = `<tr><td colspan='5' style='text-align:center; color:red;'>Error JS: ${esc(err.message)}</td></tr>`;
+    out.push('<tr><td>' + (start + i + 1) + '</td><td>' + esc(u.empid) + '</td><td>' + esc(u.name || '-') + '</td><td>' + esc(u.role || '-') + '</td><td>' +
+      admLevelBadge(u) + '</td><td>' + admScopeBadge(u) + '</td><td>' +
+      (u.active ? '<span class="adm-dot adm-on"></span>Aktif' : '<span class="adm-dot adm-off"></span>Belum aktivasi') +
+      '</td><td>' + esc(u.lastLogin || '-') + '</td><td style="text-align:center; white-space:nowrap;">' + actions + '</td></tr>');
   }
+  document.getElementById('adminTableBody').innerHTML = out.length ? out.join('') :
+    '<tr><td colspan="9" class="adm-empty">' + (adminUserList.length ? 'Tidak ada pengguna yang cocok.' : 'Belum ada data pengguna.') + '</td></tr>';
+  document.getElementById('admSummary').innerText = adminUserList.length + ' pengguna terdaftar' + (total !== adminUserList.length ? ' | ' + total + ' cocok dengan pencarian' : '');
+  document.getElementById('admPageInfo').innerText = total ? ('Menampilkan ' + (start + 1) + ' sampai ' + (start + rows.length) + ' dari ' + total) : 'Tidak ada data';
+  // tombol halaman: Sebelumnya, 1 ... n, Berikutnya
+  const p = admState.page, btns = [];
+  btns.push('<button class="btn-small btn-row" data-page="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + '>Sebelumnya</button>');
+  const show = {}; [1, pages, p - 1, p, p + 1].forEach(function (n) { if (n >= 1 && n <= pages) show[n] = true; });
+  let prev = 0;
+  Object.keys(show).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+    if (n - prev > 1) btns.push('<span class="adm-gap">...</span>');
+    btns.push('<button class="btn-small btn-row' + (n === p ? ' btn-row-primary' : '') + '" data-page="' + n + '">' + n + '</button>');
+    prev = n;
+  });
+  btns.push('<button class="btn-small btn-row" data-page="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + '>Berikutnya</button>');
+  document.getElementById('admPages').innerHTML = btns.join('');
+}
+
+function filterAdminTable() { admState.q = document.getElementById('adminSearchInput').value; admState.page = 1; admApplyFilter(); }
+
+/* ---------- Admin Panel: ubah akses dan reset password ---------- */
+function admCloseModals() {
+  document.getElementById('admAccessModal').style.display = 'none';
+  document.getElementById('admResetModal').style.display = 'none';
+  admState.target = null; admState.busy = false;
+  const s = document.getElementById('admAccessSave'); if (s) s.disabled = false;
+  const g = document.getElementById('admResetGo'); if (g) g.disabled = false;
+}
+
+function admSyncScope() {
+  const lv = document.getElementById('admAccessLevel').value;
+  const sc = document.getElementById('admAccessScope');
+  const hint = document.getElementById('admAccessHint');
+  if (lv === 'ADMIN') { sc.value = 'ALL'; sc.disabled = true; hint.innerText = 'Admin selalu dapat mengakses semua hangar.'; }
+  else {
+    sc.disabled = false;
+    hint.innerText = lv === 'VIEW' ? 'Pengguna hanya dapat melihat data pada hangar yang dipilih.' : 'Pengguna dapat melihat dan mengubah data pada hangar yang dipilih.';
+  }
+}
+
+function admOpenAccess(u) {
+  admState.target = u;
+  document.getElementById('admAccessWho').innerText = u.empid + ' - ' + (u.name || '');
+  document.getElementById('admAccessLevel').value = u.level || 'EDIT';
+  document.getElementById('admAccessScope').value = u.scope || 'HANGAR 1';
+  admSyncScope();
+  document.getElementById('admAccessModal').style.display = 'flex';
+}
+
+function admSaveAccess() {
+  const u = admState.target; if (!u || admState.busy) return;
+  const level = document.getElementById('admAccessLevel').value;
+  const scope = document.getElementById('admAccessScope').value;
+  admState.busy = true; document.getElementById('admAccessSave').disabled = true;
+  google.script.run.withSuccessHandler(function (res) {
+    showToast((res && res.msg) || 'Selesai');
+    admCloseModals();
+    if (res && res.status) {
+      // perbarui baris di layar langsung, tanpa menunggu data penuh dimuat ulang
+      u.level = level; u.isAdmin = level === 'ADMIN'; u.isViewOnly = level === 'VIEW';
+      u.scope = level === 'ADMIN' ? 'ALL' : scope; u.isEditAll = u.scope === 'ALL';
+      if (level !== 'ADMIN' && scope !== 'ALL') u.hangar = scope;
+      admApplyFilter();
+    }
+  }).withFailureHandler(function () { showToast('Koneksi gagal. Perubahan belum tersimpan.'); admCloseModals(); })
+    .updateUserAccess(u.empid, level, scope, currentEmpid);
+}
+
+function admOpenReset(u) {
+  admState.target = u;
+  document.getElementById('admResetWho').innerText = 'Reset password untuk ' + u.empid + ' - ' + (u.name || '') + '?';
+  document.getElementById('admResetModal').style.display = 'flex';
+}
+
+function admConfirmReset() {
+  const u = admState.target; if (!u || admState.busy) return;
+  admState.busy = true; document.getElementById('admResetGo').disabled = true;
+  google.script.run.withSuccessHandler(function (res) {
+    showToast((res && res.msg) || 'Selesai');
+    admCloseModals();
+    if (res && res.status) { u.active = false; admApplyFilter(); }
+  }).withFailureHandler(function () { showToast('Koneksi gagal. Password belum direset.'); admCloseModals(); })
+    .resetUserPassword(u.empid, currentEmpid);
 }
 
 /* ---------- Notifikasi (toast) non-blokir ---------- */
