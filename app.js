@@ -1,4 +1,40 @@
-<script>
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwLj2F2_B7jUPiR28_iln9CgA7vDg8MHQnhzRE0yHsTEB5Lqp1COGtK9RA5-5X2yd6b/exec";
+
+// Polyfill otomatis agar semua google.script.run tetap jalan di GitHub Pages
+window.google = window.google || {};
+window.google.script = {
+  run: new Proxy({}, {
+    get: function(_, prop) {
+      let successCb = null;
+      let failureCb = null;
+      const runner = new Proxy({}, {
+        get: function(_, methodName) {
+          if (methodName === 'withSuccessHandler') {
+            return function(cb) { successCb = cb; return runner; };
+          }
+          if (methodName === 'withFailureHandler') {
+            return function(cb) { failureCb = cb; return runner; };
+          }
+          return function(...args) {
+            fetch(GAS_API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Bebas CORS preflight
+              body: JSON.stringify({ action: methodName, args: args })
+            })
+            .then(res => res.json())
+            .then(data => { if (typeof successCb === 'function') successCb(data); })
+            .catch(err => { if (typeof failureCb === 'function') failureCb(err); });
+          };
+        }
+      });
+      if (prop === 'withSuccessHandler') return runner.withSuccessHandler;
+      if (prop === 'withFailureHandler') return runner.withFailureHandler;
+      return runner[prop];
+    }
+  })
+};
+
+
 // --- CONFIG CUSTOM COLOR PALETTE ---
 const APP_PALETTE = [
   '#FFFFFF', '#F2F2F2', '#D1D5DB', '#9CA3AF', '#4B5563', // Greys
@@ -6223,5 +6259,3 @@ document.addEventListener("DOMContentLoaded", function() {
         }, 500);
     }
 });
-
-</script>
