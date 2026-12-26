@@ -16,7 +16,11 @@ svg{width:100%;height:100%;display:block;user-select:none;touch-action:pan-y}
 #tip{position:fixed;display:none;pointer-events:none;background:#fff;border:1px solid #d5dae3;border-radius:9px;box-shadow:0 8px 24px #0002;padding:10px 12px;max-width:300px;z-index:9000;line-height:1.55}
 #tool{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:#fff;border:1px solid #d5dae3;border-radius:12px;box-shadow:0 8px 26px #0003;padding:9px 12px;width:max-content;max-width:calc(100vw - 30px);z-index:9000}
 #tool input[type=range]{width:150px;padding:0;border:0}#tool input[type=number]{width:64px}
-.plane{cursor:grab}g.plane[data-i]{touch-action:none}`;
+.plane{cursor:grab}
+#modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:#10141c99;z-index:9500}
+#modal .box{width:380px;max-width:100%;background:#fff;border-radius:14px;box-shadow:0 18px 50px #0006;padding:22px 24px;text-align:center}
+#modal h3{margin:0 0 10px;font-size:18px}#modal p{margin:0 0 6px;font-size:14px;line-height:1.55}
+#modal .act{display:flex;gap:10px;justify-content:center;margin-top:18px}#modal button{min-width:110px;padding:9px 16px;font-size:14px;font-weight:700}g.plane[data-i]{touch-action:none}`;
 const OPS={ga:['Garuda','#34628c','#4f9296','#2a557d'],qg:['Citilink','#4d7a58','#a3ad62','#3d6647'],non:['Non Garuda','#6d5f8a','#6d5f8a','#5c4d7a']};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=v=>(v*100).toFixed(2)+'%';
@@ -210,23 +214,28 @@ function saveStatus(p,patch){
 }
 function tool(){
   const t=$('#tool');
+  const m=$('#modal');
   if(pending){const p=by(pending.i),o=at(pending.to).filter(x=>x!==p);
-    t.innerHTML=`<span>Pindahkan <b>${esc(p.reg)}</b> dari ${esc(p.loc||'(belum ada posisi)')} ke <b>${D.names[pending.to]}</b>${o.length?' (berbagi slot dengan '+esc(o.map(x=>x.reg).join(', '))+')':''}? Lokasi di Daily Report ikut berubah.</span><button class="pri" data-a="yes">Pindahkan</button><button data-a="no">Batal</button>`}
-  else if(sel!==null){const p=by(sel),ed=canMove(p);
+    t.style.display='none';$('#tip').style.display='none';
+    m.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h3 id="mtitle">Pindahkan ${esc(p.reg)}?</h3><p>Dari <b>${esc(p.loc||'(belum ada posisi)')}</b><br>ke <b>${D.names[pending.to]}</b></p>${o.length?`<p>Berbagi slot dengan ${esc(o.map(x=>x.reg).join(', '))}.</p>`:''}<p><small>Lokasi di Daily Report ikut berubah.</small></p><div class="act"><button class="pri" data-a="yes">Ya</button><button data-a="no">Tidak</button></div></div>`;
+    m.style.display='flex';return}
+  m.style.display='none';m.innerHTML='';
+  if(sel!==null){const p=by(sel),ed=canMove(p);
     const info=`<b style="color:${gcol(p.reg)}">${esc(p.reg)}</b>`;
     t.innerHTML=!ed?info+`<span>${esc(p.loc||'-')}. Anda tidak punya hak ubah untuk ${esc(p.hangar)}.</span><button data-a="close">Tutup</button>`:
     info+`<select data-a="mv">${p.slot?'':'<option value="">Pilih lokasi</option>'}${Object.keys(S).filter(c=>c===p.slot||at(c).length<2).map(c=>`<option value="${c}"${c===p.slot?' selected':''}>${D.names[c]}</option>`).join('')}</select>`+(p.slot?
     `<span>Arah</span><button data-a="l">-15°</button><input type="range" min="-180" max="180" step="5" value="${p.deg}" data-a="deg"><button data-a="r">+15°</button><input type="number" min="-180" max="180" value="${p.deg}" data-a="num"><small id="dir">${dirText(p.deg)}</small>
     <button data-a="jk" class="${p.jacking?'on':''}">AC Jacking</button><button data-a="dk" class="${p.docking?'on':''}">Docking</button><select data-a="op">${Object.entries(OPS).map(([k,v])=>`<option value="${k}"${op(p.reg)===k?' selected':''}>${v[0]}</option>`).join('')}</select>`:'')+'<button data-a="close">Selesai</button>'}
-  t.style.display=pending||sel!==null?'flex':'none';
+  t.style.display=sel!==null?'flex':'none';
 }
 function setDeg(p,d){p.deg=wrap(Math.round(d));saveStatus(p,{deg:p.deg})}
 function onClick(e){
   const lostBtn=e.target.closest('[data-lost]');if(lostBtn){sel=+lostBtn.dataset.lost;pending=null;tool();return}
-  const b=e.target.closest('#tool [data-a]'),a=b&&b.dataset.a;if(!a||['mv','deg','num','op'].includes(a))return;
+  if(e.target.id==='modal'){pending=sel=null;render();return}
+  const b=e.target.closest('#tool [data-a],#modal [data-a]'),a=b&&b.dataset.a;if(!a||['mv','deg','num','op'].includes(a))return;
   const p=by(pending?pending.i:sel);
   if(a==='yes'){const to=pending.to;pending=null;sel=null;move(p,to);return}
-  if(a==='no')pending=null;else if(a==='l'||a==='r')setDeg(p,p.deg+(a==='l'?-15:15));
+  if(a==='no')pending=sel=null;else if(a==='l'||a==='r')setDeg(p,p.deg+(a==='l'?-15:15));
   else if(a==='jk')saveStatus(p,{jk:!p.jacking});else if(a==='dk')saveStatus(p,{dk:!p.docking});else sel=null;
   render();
 }
@@ -293,7 +302,7 @@ function loadAssets(){return assets||(assets=new Promise((ok,no)=>{const s=docum
 function mount(){
   if(root)return true;host=document.getElementById('parkingLive');if(!host)return false;
   root=host.attachShadow({mode:'open'});
-  root.innerHTML=`<style>${CSS}</style><div class="wrap"><div id="bar"><small id="info">Memuat data...</small><span class="sp"></span><input id="q" type="search" placeholder="Cari A/C Reg"><button id="reload">Muat ulang</button><button id="full">Layar penuh</button><button id="pdf" class="pri">Unduh PDF</button></div><div id="warn"></div><div class="stage"><svg viewBox="0 0 1920 980" font-family="Arial,Helvetica,sans-serif"></svg></div><div id="tip"></div><div id="tool"></div></div>`;
+  root.innerHTML=`<style>${CSS}</style><div class="wrap"><div id="bar"><small id="info">Memuat data...</small><span class="sp"></span><input id="q" type="search" placeholder="Cari A/C Reg"><button id="reload">Muat ulang</button><button id="full">Layar penuh</button><button id="pdf" class="pri">Unduh PDF</button></div><div id="warn"></div><div class="stage"><svg viewBox="0 0 1920 980" font-family="Arial,Helvetica,sans-serif"></svg></div><div id="tip"></div><div id="tool"></div><div id="modal"></div></div>`;
   svg=root.querySelector('svg');bind();
   $('#reload').onclick=()=>{sel=pending=null;render();load(true)};
   $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():host.requestFullscreen&&host.requestFullscreen();
