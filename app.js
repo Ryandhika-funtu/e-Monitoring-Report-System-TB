@@ -6235,11 +6235,13 @@ function parseDMY(v) {
   // dd/MM/yyyy atau dd-MM-yyyy (+ jam)
   if ((m = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s))) {
     const hh = +(m[4] || 0), mi = +(m[5] || 0), ss = +(m[6] || 0);
-    if (+m[2] < 1 || +m[2] > 12) return null;
-    return { y: +m[3], m: +m[2] - 1, d: +m[1], hh: hh, mi: mi, ss: ss, hasTime: m[4] !== undefined && (hh + mi + ss > 0), sec: m[6] !== undefined };
+    let d = +m[1], mo = +m[2];
+    if (mo > 12 && d <= 12) { d = +m[2]; mo = +m[1]; } // data lama Xpream: MM/dd/yyyy
+    if (mo < 1 || mo > 12) return null;
+    return { y: +m[3], m: mo - 1, d: d, hh: hh, mi: mi, ss: ss, hasTime: m[4] !== undefined && (hh + mi + ss > 0), sec: m[6] !== undefined };
   }
   // dd MMM yyyy atau dd-MMM-yyyy (+ jam, boleh diawali koma)
-  if ((m = /^(\d{1,2})[ -]([A-Za-z]{3,9})[ -,]*(\d{4})(?:[ T,]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/.exec(s))) {
+  if ((m = /^(\d{1,2})[ -]([A-Za-z]{3,9})[ ,-]*(\d{4})(?:[ T,]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/.exec(s))) {
     const mon = DMY_MON_IDX[m[2].toLowerCase().substring(0, 3)];
     if (mon === undefined) return null;
     const hh = +(m[4] || 0), mi = +(m[5] || 0), ss = +(m[6] || 0);
