@@ -53,7 +53,17 @@ function handleSessionLost(msg) {
   showToast(msg || 'Sesi Anda berakhir. Silakan masuk kembali.', 'warn');
 }
 
-function apiDispatch(action, args, ok, fail) {
+// v10.3: antrean server penuh. Server menolak sebelum menulis apa pun, jadi aman diulang otomatis.
+const BUSY_RETRY_ACTIONS = new Set(['processTrackingUpdate', 'processMrmUpdate', 'executeMassUpdate']);
+const BUSY_RETRY_MAX = 12;          // tiap percobaan: server menunggu 30 dtk + jeda 10 dtk
+const BUSY_RETRY_DELAY_MS = 10000;
+
+function isServerBusy(data) {
+  return !!data && data.status === false && /server sedang (sibuk|memproses)/i.test(String(data.msg || ''));
+}
+
+function apiDispatch(action, args, ok, fail, attempt) {
+  attempt = attempt || 0;
   const isPublic = PUBLIC_ACTIONS.has(action);
   const token = getSessionToken();
   // Tanpa sesi (belum login, atau sesi sudah hilang) tidak ada gunanya mengirim aksi non-publik.
@@ -75,6 +85,14 @@ function apiDispatch(action, args, ok, fail) {
         if (!isPublic) { handleSessionLost(data.code === 'SESSION_EXPIRED' ? 'Sesi Anda berakhir. Silakan masuk kembali.' : 'Silakan masuk terlebih dahulu.'); return; }
       }
       if (data && typeof data === 'object' && data._renewToken) { saveSessionToken(data._renewToken); delete data._renewToken; }
+      if (BUSY_RETRY_ACTIONS.has(action) && isServerBusy(data)) {
+        if (attempt < BUSY_RETRY_MAX) {
+          showToast('Menunggu antrean server. Aplikasi mencoba lagi otomatis (' + (attempt + 1) + '/' + BUSY_RETRY_MAX + '), jangan tutup halaman ini.', 'warn');
+          setTimeout(() => apiDispatch(action, args, ok, fail, attempt + 1), BUSY_RETRY_DELAY_MS);
+          return;
+        }
+        data.msg = 'Server masih sibuk setelah ' + BUSY_RETRY_MAX + ' percobaan. Data belum tersimpan, silakan coba lagi beberapa menit lagi.';
+      }
       if (typeof ok === 'function') ok(data);
     })
     .catch(err => {
@@ -2059,12 +2077,14 @@ function processTrackingUpdate() {
   } else {
     let fileJc = document.getElementById("trkExcelJc").files[0], fileMdr = document.getElementById("trkExcelMdr").files[0];
     if(!fileJc && !fileMdr) return showToast("Upload at least one Excel file (JC or MDR)!");
-    if(fileJc) processXpreamTracking(fileJc, "JOBCARD", payload);
-    if(fileMdr) setTimeout(()=> { processXpreamTracking(fileMdr, "MDR", payload); }, fileJc ? 3000 : 0);
+    // v10.3: MDR baru dikirim setelah JC berhasil, supaya keduanya tidak berebut antrean.
+    if(fileJc && fileMdr) processXpreamTracking(fileJc, "JOBCARD", payload, () => processXpreamTracking(fileMdr, "MDR", payload));
+    else if(fileJc) processXpreamTracking(fileJc, "JOBCARD", payload);
+    else processXpreamTracking(fileMdr, "MDR", payload);
   }
 }
 
-function processXpreamTracking(file, type, basePayload) {
+function processXpreamTracking(file, type, basePayload, next) {
   let payload = JSON.parse(JSON.stringify(basePayload)); 
   payload.dataType = type;
   setLoading("btnProcessTracking", "trkSpin", true); 
@@ -2087,7 +2107,7 @@ function processXpreamTracking(file, type, basePayload) {
         }
       }
       payload.parsedData = extracted; 
-      sendTrackingToBackend(payload);
+      sendTrackingToBackend(payload, next);
     } catch(err) { 
       setLoading("btnProcessTracking", "trkSpin", false); 
       showToast("Error parsing: " + err.message); 
@@ -2096,7 +2116,7 @@ function processXpreamTracking(file, type, basePayload) {
   reader.readAsArrayBuffer(file);
 }
 
-function sendTrackingToBackend(payload) {
+function sendTrackingToBackend(payload, next) {
   setLoading("btnProcessTracking", "trkSpin", true); 
   showToast(` Saving ${payload.dataType} Data...`);
   
@@ -2114,6 +2134,7 @@ function sendTrackingToBackend(payload) {
             trackingConfigMap[key].mapJson = JSON.stringify(payload.mapCols);
         }
         
+        if (next) { showToast(res.msg); next(); return; }
         closeTrackingModal();
         document.getElementById("mainWorkspacePage").style.display = "block";
         switchTab('tracking'); 
