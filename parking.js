@@ -20,7 +20,7 @@ svg{width:100%;height:100%;display:block;user-select:none;touch-action:pan-y}
 const OPS={ga:['Garuda','#34628c','#4f9296','#2a557d'],qg:['Citilink','#4d7a58','#a3ad62','#3d6647'],non:['Non Garuda','#6d5f8a','#6d5f8a','#5c4d7a']};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=v=>(v*100).toFixed(2)+'%';
-const SPAN={A320:54,A330:80,B777:86,B747:88};
+const SPAN={A320:36,A330:51,B777:54,B747:56};
 let SIL=null,LOGO=null,planes=[],lost=[],statusMap={},sel=null,pending=null,drag=null,page=0,busy=0,seq=0,loading=false,loaded=false,stampText='';
 let host,root,svg;
 const $=s=>root.querySelector(s);
@@ -102,8 +102,8 @@ function table(pg){
   return o;
 }
 const match=p=>{const e=$('#q'),t=e?e.value.trim().toLowerCase():'';return !t||p.reg.toLowerCase().includes(t)};
-const CHIP=26;
-function where(p){const[x,y,w,h]=S[p.slot],g=at(p.slot),cw=w/g.length;return[x+cw*(g.indexOf(p)+.5),y+(h-CHIP)/2+3]}
+const CHIP=22;
+function where(p){const[x,y,w,h]=S[p.slot],g=at(p.slot),cw=w/g.length;return[x+cw*(g.indexOf(p)+.5),y+20+(h-20-CHIP-5)/2]}
 function plane(p){
   const[cx,cy]=where(p),im=SIL[p.type]||SIL.A330,L=SPAN[p.type]||80,k=L/im.bw,m=`pk${p.idx}`;
   const img=`<image href="${im.uri}" x="${-im.cx*k}" y="${-im.cy*k}" width="${im.w*k}" height="${im.h*k}"/>`;
@@ -111,20 +111,20 @@ function plane(p){
   if(p.docking){const s=L/100;o+=`<g transform="scale(${s})" fill="#e9c877" stroke="#a9822f" stroke-width="1"><path d="M-17 -60H17V-30H11V-53H-11V-30H-17Z"/><path d="M-56 4L-14 -17V-8L-50 14Z"/><path d="M56 4L14 -17V-8L50 14Z"/><path d="M-38 26L-10 14V22L-34 39Z"/><path d="M38 26L10 14V22L34 39Z"/><path d="M-27 28H-20V52H20V28H27V60H-27Z"/></g>`}
   const H=im.h*k,t=H*.15,w=L*.24;
   o+=`<rect x="-90" y="-90" width="180" height="180" fill="#fff" mask="url(#${m})"/><path d="M${-w} ${t+3}L${w} ${t-3}V90H${-w}Z" fill="${gcol(p.reg)}" mask="url(#${m})"/><path d="M${-w} ${t+H*.17+3}L${w} ${t+H*.17-3}V90H${-w}Z" fill="${gcol2(p.reg)}" mask="url(#${m})"/>`;
-  if(p.jacking)o+=[[0,-.3],[-.24,.07],[.24,.07],[0,.33]].map(([x,y])=>`<circle cx="${x*L}" cy="${y*L}" r="5" fill="#d7263d" stroke="#fff" stroke-width="1.6"/>`).join('');
+  if(p.jacking)o+=[[0,-.3],[-.24,.07],[.24,.07],[0,.33]].map(([x,y])=>`<circle cx="${x*L}" cy="${y*L}" r="3.2" fill="#d7263d" stroke="#fff" stroke-width="1"/>`).join('');
   o+=`<rect x="${-L/2}" y="${-L/2}" width="${L}" height="${L}" fill="#000" fill-opacity="0"/></g>`;
   const tag=[p.jacking&&'JACKING',p.docking&&'DOCKING'].filter(Boolean).join(' + ');
-  if(tag){const tw=tag.length*6.6+10;o+=rect(-tw/2,-8,tw,15,p.docking?'#fff1c9':'#ffdfe3','rx="7" stroke="#a9822f" stroke-width=".6"')+text(0,3,tag,9,'#5a3b00',`${mid} ${bold}`)}
+  if(tag){const tw=tag.length*5.8+8;o+=rect(-tw/2,-L/2-14,tw,13,p.docking?'#fff1c9':'#ffdfe3','rx="7" stroke="#a9822f" stroke-width=".6"')+text(0,-L/2-4.5,tag,8,'#5a3b00',`${mid} ${bold}`)}
   return o+'</g>';
 }
 function labels(){
   let o='';
   for(const c in S){const g=at(c),[x,y,w,h]=S[c];if(!g.length)continue;
     if(!c.startsWith('H2'))o+=slotLabel(c,true);
-    g.forEach(p=>{const cw=w/g.length,cx=where(p)[0],bw=Math.min(cw-8,165),a=cx-bw/2,b=y+h-CHIP-3,v=avg(p),vt=`${(v*100).toFixed(0)}%`;
-      o+=`<g data-i="${p.idx}" class="plane" opacity="${match(p)?1:.15}">`+rect(a,b,bw,CHIP,gcol(p.reg),'rx="6" stroke="#fff" stroke-opacity=".6"');
-      if(bw<140){const fs=Math.min(15,bw/5.4);o+=text(cx,b+CHIP*.48,p.reg,fs.toFixed(1),'#fff',`${mid} ${bold}`)+text(cx,b+CHIP*.9,vt,(fs*.8).toFixed(1),'#fff',mid)}
-      else o+=text(a+10,b+CHIP*.68,p.reg,15,'#fff',bold)+text(a+bw-10,b+CHIP*.68,vt,15,'#fff',end)+rect(a+10,b+CHIP-5,(bw-20)*v,3,'#f4e3a1');
+    g.forEach(p=>{const cw=w/g.length,cx=where(p)[0],bw=Math.min(cw-8,128),a=cx-bw/2,b=y+h-CHIP-3,v=avg(p),vt=`${(v*100).toFixed(0)}%`;
+      o+=`<g data-i="${p.idx}" class="plane" opacity="${match(p)?1:.15}">`+rect(a,b,bw,CHIP,gcol(p.reg),'rx="5" stroke="#fff" stroke-opacity=".5"');
+      if(bw<76)o+=text(cx,b+CHIP*.68,p.reg,Math.min(12,bw/5.6).toFixed(1),'#fff',`${mid} ${bold}`);
+      else{const fs=bw<110?11:13;o+=text(a+5,b+CHIP*.68,p.reg,fs,'#fff',bold)+text(a+bw-4,b+CHIP*.68,vt,fs-1,'#fff',end)+rect(a+6,b+CHIP-4,(bw-12)*v,2,'#f4e3a1')}
       o+='</g>'});
   }
   return o;
