@@ -206,6 +206,21 @@ document.addEventListener("DOMContentLoaded", function() {
   setupEnterKeyListener();
 });
 
+// Order close tetap tampil (kebutuhan reporting), hanya diberi tanda.
+function isClosedOrder(order) {
+  const no = String(order || '').trim();
+  if (!no) return false;
+  return [...(currentJobOrders.jc || []), ...(currentJobOrders.mdr || [])].some(o =>
+    String(o.order).trim() === no && /^CLOSED?$/.test(String(o.status || '').trim().toUpperCase()));
+}
+
+function markClosedRows() {
+  document.querySelectorAll('.hl-row, #dm_job_container tr').forEach(row => {
+    const input = row.querySelector('.order-input, .job-order-input');
+    if (input) row.classList.toggle('is-closed', isClosedOrder(input.value));
+  });
+}
+
 function rebuildDatalists(jcList, mdrList) {
   const orderList = document.getElementById('order-list');
   const descList = document.getElementById('desc-list');
@@ -221,11 +236,11 @@ function rebuildDatalists(jcList, mdrList) {
   allTasks.forEach(item => {
     if(item.order && !uniqueOrders.has(item.order)) {
         uniqueOrders.add(item.order);
-        orderHTML += `<option value="${esc(item.order)}"></option>`;
+        orderHTML += `<option value="${esc(item.order)}"${isClosedOrder(item.order) ? ' label="CLOSED"' : ''}></option>`;
     }
     if(item.desc && !uniqueDescs.has(item.desc)) {
         uniqueDescs.add(item.desc);
-        descHTML += `<option value="${esc(item.desc)}"></option>`;
+        descHTML += `<option value="${esc(item.desc)}"${isClosedOrder(item.order) ? ' label="CLOSED"' : ''}></option>`;
     }
   });
 
@@ -1182,6 +1197,7 @@ function showInputForm(dataIndex = null) {
               currentJobOrders.jc = res.jc;
               currentJobOrders.mdr = res.mdr;
               rebuildDatalists(res.jc, res.mdr); 
+              runCalculations(); // tandai order close setelah data order tiba
           }
       }).getOrdersForDailyMenu(revVal, acVal);
   } else {
@@ -1275,6 +1291,7 @@ if(tJC > 0 || tMDR > 0) {
 }
 
 function buildLiveSummary(startD, planD, targetRTS) {
+  markClosedRows();
   const getVal = (id) => document.getElementById("f_"+id).value;
   let maintDayStr = "-", agreedTatStr = "-", initialTatStr = "-";
   
@@ -1326,6 +1343,10 @@ function buildLiveSummary(startD, planD, targetRTS) {
 
         if (remarkVal) {
           formattedLine += ` (${remarkVal})`;
+        }
+
+        if (isClosedOrder(mainText.split(' - ')[0])) {
+          formattedLine += ` (CLOSE)`;
         }
 
         if (typeVal === "Hilite") {
@@ -2661,6 +2682,7 @@ function openDailyMenuForm(index, mode = 'create') {
             
              rebuildDatalists(res.jc, res.mdr);
              handleDmDropdownChange();
+             markClosedRows();
 
              if(mode === 'view') { disableEditModeDm(); } 
              else { enableEditModeDm(); }
@@ -3201,9 +3223,11 @@ function handleDailyMenuAutofill(element, type) {
       statusSel.value = matchedData.status;
     }
   }
+  markClosedRows();
 }
 
 function calcDailyMenu() {
+  markClosedRows();
   let koef = parseFloat(document.getElementById('dm_koef').value) || 5.5;
   let cap = parseFloat(document.getElementById('dm_cap').value) || 0;
   document.getElementById('dm_cap_mh').value = (cap * koef).toFixed(2);
