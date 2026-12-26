@@ -327,157 +327,10 @@
         </div>
       </div>
 
-      <!-- MENU BARU: AIRCRAFT PARKING LAYOUT -->
-      <div id="viewParking" class="section-card" style="display:none;">
-        <div class="section-toolbar">
-          <div>
-            <h2 class="section-title">
-              <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.2-1.1.7l-1.2 3.1c-.1.4 0 .8.4 1l6.1 3.1-3.1 3.1-2.5-.5c-.4-.1-.8.1-1 .4l-.8 1.4 3.4 1.8 1.8 3.4 1.4-.8c.3-.2.5-.6.4-1l-.5-2.5 3.1-3.1 3.1 6.1c.2.4.6.5 1 .4l3.1-1.2c.5-.2.8-.6.7-1.1z"/></svg>
-              Aircraft Parking Layout
-            </h2>
-            <span style="font-size: 11px; color: #64748b;">Wide-Body Hangar 1 & Hangar 3 • Auto-refreshed every 1 minute</span>
-          </div>
-          <button class="btn-small btn-secondary" style="font-weight:600; display:inline-flex; align-items:center; gap:6px" onclick="refreshParkingLayout(true)">
-            <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            Refresh Layout
-          </button>
-        </div>
-        <div id="layoutWrapper" style="display: flex; justify-content: center; align-items: flex-start; position: relative; width: 100%; overflow: hidden !important; border: 1px solid #e2e8f0; border-radius: 10px; background: #ffffff;">
-          <div id="layoutScaleBox" style="position: relative; overflow: hidden;">
-            <iframe 
-              id="layoutIframe"
-              src="https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false&gridlines=false" 
-              style="position: absolute; top: 0; left: 0; border: none; pointer-events: none; overflow: hidden !important; transform-origin: top left;" 
-              scrolling="no">
-            </iframe>
-          </div>
-        </div>
+      <!-- AIRCRAFT PARKING LAYOUT (live, lihat parking.js) -->
+      <div id="viewParking" style="display:none;">
+        <div id="parkingLive"></div>
       </div>
-    <script>
-      function autoScaleLayout() {
-        const wrapper = document.getElementById('layoutWrapper');
-        const scaleBox = document.getElementById('layoutScaleBox');
-        const iframe = document.getElementById('layoutIframe');
-        if (!wrapper || !scaleBox || !iframe) return;
-
-        // Ambil lebar aktual container
-        const layarLebar = wrapper.getBoundingClientRect().width || wrapper.parentElement.getBoundingClientRect().width;
-        if (!layarLebar || layarLebar <= 0) return;
-
-        // Ukuran asli aktual konten gambar & tabel di Google Sheet (tanpa ruang kosong kanan)
-        const kontenLebar = 2060; 
-        const kontenTinggi = 1350; 
-        
-        iframe.style.width = kontenLebar + "px";
-        iframe.style.height = kontenTinggi + "px";
-        
-        // Skala proporsional penuh (0.98) agar pas memenuhi lebar container tanpa ruang kosong
-        const skala = Math.min((layarLebar / kontenLebar) * 0.98, 1);
-        
-        // Terapkan scale ke iframe
-        iframe.style.transform = `scale(${skala})`;
-        
-        // Set ukuran kotak pembungkus persis sebesar hasil scale agar flexbox menempatkannya tepat di tengah
-        const hasilLebar = Math.ceil(kontenLebar * skala);
-        const hasilTinggi = Math.ceil(kontenTinggi * skala);
-        
-        scaleBox.style.width = hasilLebar + "px";
-        scaleBox.style.height = hasilTinggi + "px";
-        wrapper.style.height = hasilTinggi + "px";
-      }
-
-      // Pantau perubahan ukuran container secara real-time (saat zoom browser, resize jendela, atau pindah tab)
-      (function initLayoutObserver() {
-        const wrapper = document.getElementById('layoutWrapper');
-        if (wrapper && 'ResizeObserver' in window) {
-          const observer = new ResizeObserver(() => autoScaleLayout());
-          observer.observe(wrapper);
-        }
-        window.addEventListener('load', autoScaleLayout);
-        window.addEventListener('resize', autoScaleLayout);
-        setTimeout(autoScaleLayout, 300);
-      })();
-
-// Variabel penyimpan timer agar tidak bocor
-let layoutRefreshInterval = null;
-function refreshParkingLayout(isManual = false) {
-  console.log(" Setup Auto-Refresh Layout (1 Menit) - Mode Aman...");
-  let iframe = document.getElementById('layoutIframe');
-  if (!iframe) return;
-
-  // 1. Bersihkan interval lama jika user memencet tombol berkali-kali
-  if (layoutRefreshInterval !== null) {
-    clearInterval(layoutRefreshInterval);
-  }
-
-  // Jika manual diklik, beri tahu user
-  if (isManual && typeof showToast === "function") {
-    showToast(" Menyinkronkan Layout dengan Server...");
-  }
-
-  // 2. Fungsi Inti Penarik Data (TANPA DIKOSONGKAN)
-  const tarikDataAman = () => {
-    let baseUrl = "https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false&gridlines=false";
-    let uniqueID = "&t=" + new Date().getTime() + "&r=" + Math.random();
-    
-    // Setel tindakan ketika gambar baru sudah selesai dimuat
-    iframe.onload = function() {
-      console.log(" Layout baru berhasil dimuat!");
-      // Panggil auto scale agar ukurannya selalu pas
-      if (typeof autoScaleLayout === "function") {
-        setTimeout(autoScaleLayout, 500);
-      }
-    };
-    
-    // Tembak link baru. 
-    // CATATAN: Gambar lama akan tetap tayang di layar sampai link baru ini 100% selesai berputar di background. Jadi TIDAK AKAN BLANK!
-    iframe.src = baseUrl + uniqueID;
-  };
-
-  // 3. Tarik data untuk pertama kalinya saat ini juga
-  tarikDataAman();
-
-  // 4. Jadwalkan background refresh setiap 60.000 ms (1 Menit)
-  layoutRefreshInterval = setInterval(tarikDataAman, 60000);
-}
-
-// Fungsi inti untuk mengeksekusi penarikan data
-function tarikDataLayout(iframe, isHardRefresh) {
-  const baseUrl = "https://docs.google.com/spreadsheets/d/1NZKP7BW3BQf7cIeOLLKNuQfvuNuGqUIo7FMS2pPHCOM/htmlembed?gid=667106639&widget=false&chrome=false&headers=false&gridlines=false";
-  
-  // Parameter acak berlapis agar menembus cache
-  let forceUpdate = "&t=" + new Date().getTime() + "&r=" + Math.random() + "&ver=" + Math.floor(Math.random() * 10000);
-
-  if (isHardRefresh) {
-    // Kalau Hard Refresh (pertama buka / klik tombol), kosongkan layar dan sembunyikan
-    iframe.src = "about:blank";
-    iframe.style.opacity = "0";
-  } else {
-    console.log(" Background Polling: mengecek update layout baru...");
-  }
-
-  // Siapkan penanganan kalau data sudah berhasil dimuat ulang
-  iframe.onload = function() {
-    iframe.style.opacity = "1";
-    console.log(" Layout selesai dimuat dari server!");
-    
-    // Panggil fungsi scale agar layout selalu pas di layar
-    if (typeof autoScaleLayout === "function") {
-      setTimeout(autoScaleLayout, 1000);
-    }
-  };
-
-  // Tembakkan link baru (jika isHardRefresh=false, gambar lama tetap tayang sampai terganti gambar baru)
-  iframe.src = baseUrl + forceUpdate;
-}
-      
-      // Event listener agar layout tetap fit saat layar diputar/di-resize
-      window.addEventListener('resize', autoScaleLayout);
-      
-      // Initial trigger saat Dashboard pertama kali dibuka
-      setTimeout(autoScaleLayout, 500);
-      setTimeout(autoScaleLayout, 3000); // Cadangan jika koneksi lambat
-    </script>
 
     <div id="viewMaterial" style="display:none;">
       
@@ -1451,7 +1304,8 @@ z-index:9500;">
   </div>
   
   <div id="toastRoot" role="status" aria-live="polite"></div>
-  <script src="app.js?v=10.3"></script>
+  <script src="parking.js?v=1"></script>
+  <script src="app.js?v=10.4"></script>
 
   
   <div id="colorPalettePopover"></div>

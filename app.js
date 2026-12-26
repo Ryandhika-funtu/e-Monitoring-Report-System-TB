@@ -54,7 +54,7 @@ function handleSessionLost(msg) {
 }
 
 // v10.3: antrean server penuh. Server menolak sebelum menulis apa pun, jadi aman diulang otomatis.
-const BUSY_RETRY_ACTIONS = new Set(['processTrackingUpdate', 'processMrmUpdate', 'executeMassUpdate']);
+const BUSY_RETRY_ACTIONS = new Set(['processTrackingUpdate', 'processMrmUpdate', 'executeMassUpdate', 'moveParking', 'saveParkingStatus']);
 const BUSY_RETRY_MAX = 12;          // tiap percobaan: server menunggu 30 dtk + jeda 10 dtk
 const BUSY_RETRY_DELAY_MS = 10000;
 
@@ -142,7 +142,7 @@ const formSchema = [
   { name: "AC Reg", type: "text", group: "General Info" },
   { name: "Customer", type: "text", group: "General Info" },
   { name: "GA/NON GA", type: "select", options: ["GARUDA", "NON GARUDA"], group: "General Info" },
-  { name: "Location", type: "select", options: ["Hangar 1 - Line 1 - A", "Hangar 1 - Line 1 - B", "Hangar 1 - Line 2 - A", "Hangar 1 - Line 2 - B", "Hangar 3 - Line 1 - A", "Hangar 3 - Line 1 - B", "Hangar 3 - Line 2 - A", "Hangar 3 - Line 2 - B", "Hangar 3 - Line 3 - A", "Hangar 3 - Line 3 - B", "Showroom - Hangar 1 - A", "Showroom - Hangar 1 - B", "Showroom - Hangar 1 - C", "Showroom - Hangar 1 - D", "Showroom - Hangar 1 - E", "Showroom - Hangar 1 - F", "Showroom - Hangar 1 - G", "Showroom - Hangar 1 - H", "Showroom - Hangar 1 - I", "Showroom - Hangar 3 - A", "Showroom - Hangar 3 - B", "Showroom - Hangar 3 - C", "Showroom - Hangar 3 - D", "Washing Bay - A", "Washing Bay - B", "Washing Bay - C", "Hangar 2 - Line 1 - A", "Hangar 2 - Line 2 - A", "Hangar 2 - Line 3 - A", "Hangar 2 - Line 4 - A", "Hangar 2 - Line 5 - A", "Hangar 2 - Line 6 - A", "Hangar 2 - Line 7 - A", "Hangar 2 - Line 8 - A", "Runway Hangar 3 Line 1", "Runway Hangar 3 Line 2", "Runway Hangar 3 Line 3"], group: "General Info" },
+  { name: "Location", type: "select", options: ["Hangar 1 - Line 1 - A", "Hangar 1 - Line 1 - B", "Hangar 1 - Line 2 - A", "Hangar 1 - Line 2 - B", "Hangar 3 - Line 1 - A", "Hangar 3 - Line 1 - B", "Hangar 3 - Line 2 - A", "Hangar 3 - Line 2 - B", "Hangar 3 - Line 3 - A", "Hangar 3 - Line 3 - B", "Showroom - Hangar 1 - A", "Showroom - Hangar 1 - B", "Showroom - Hangar 1 - C", "Showroom - Hangar 1 - D", "Showroom - Hangar 1 - E", "Showroom - Hangar 1 - F", "Showroom - Hangar 1 - G", "Showroom - Hangar 1 - H", "Showroom - Hangar 1 - I", "Showroom - Hangar 3 - A", "Showroom - Hangar 3 - B", "Showroom - Hangar 3 - C", "Showroom - Hangar 3 - D", "Washing Bay - A", "Washing Bay - B", "Washing Bay - C", "Hangar 2 - Line 1 - A", "Hangar 2 - Line 2 - A", "Hangar 2 - Line 3 - A", "Hangar 2 - Line 4 - A", "Hangar 2 - Line 5 - A", "Hangar 2 - Line 6 - A", "Hangar 2 - Line 7 - A", "Hangar 2 - Line 8 - A", "Runway Hangar 3 Line 1", "Runway Hangar 3 Line 2", "Runway Hangar 3 Line 3", "Run Up Bay"], group: "General Info" },
   { name: "Aircraft Type", type: "select", options: ["A330", "B777", "B747"], group: "General Info" },
   { name: "Project Owner", type: "datalist", listId: "ownerList", group: "Project Details" },
   { name: "Maintenance Type", type: "text", group: "Project Details" },
@@ -915,7 +915,7 @@ function renderDashboardTable() {
       <td><div class="ac-cell">${esc(r[COL.AC_REG] || '-')}</div><div class="ac-sub">${esc(r[COL.AC_TYPE] || '')}</div></td>
       <td>${esc(r[COL.CUST] || '-')}</td>
       <td class="nw">${esc(r[COL.MAINT_TYPE] || '-')}</td>
-      <td class="nw">${esc(r[COL.LOC] || '-')}${hangarSub}</td>
+      <td class="nw">${esc(r[COL.LOC] || '-')}${hangarSub}${window.parkingBadge ? parkingBadge(r[COL.AC_REG]) : ''}</td>
       <td>${remainBadge(r[COL.REMAIN_DAYS])}</td>
       <td><div class="progress"><div class="progress-track"><div class="progress-fill ${fill}" style="width:${pct}%"></div></div><span class="progress-num">${pctLabel}</span></div></td>
       <td style="text-align:center;"><div class="upd-cell"><div class="upd-time">${esc(r[0] || '-')}</div><div class="upd-by">oleh ${esc(r[1] || 'Unknown')}</div></div></td>
