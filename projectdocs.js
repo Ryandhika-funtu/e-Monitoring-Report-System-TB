@@ -8,10 +8,11 @@
   const h = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const uniq = a => [...new Set(a.filter(Boolean))];
-  const VIEW = { charter: 'viewCharter', roster: 'viewRoster', team: 'viewTeam' }, TAB = { charter: 'tabCharter', roster: 'tabRoster', team: 'tabTeam' };
-  const TITLE = { charter: 'Project Charter', roster: 'Project Roster', team: 'Field Production Team' };
+  const VIEW = { charter: 'viewCharter', roster: 'viewRoster', team: 'viewTeam', people: 'viewPeople' }, TAB = { charter: 'tabCharter', roster: 'tabRoster', team: 'tabTeam', people: 'tabPeople' };
+  const TITLE = { charter: 'Project Charter', roster: 'Project Roster', team: 'Field Production Team', people: 'Data Personel NON-TB' };
   const icon = d => `<svg class="svg-icon" viewBox="0 0 24 24">${d}</svg>`;
   const IC = {
+    people: icon('<circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M19 8v6M16 11h6"/>'),
     team: icon('<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><path d="M3 16h7M3 20h7M14 16h7M14 20h7"/>'),
     charter: icon('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 12h8M8 16h5"/>'),
     roster: icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'),
@@ -110,6 +111,11 @@
   .pd-person img{width:150px;height:150px;object-fit:cover;margin:12px auto 4px}
   .pd-who{padding:6px 10px 14px}.pd-who b,.pd-who span{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.6}.pd-who b{font-size:13px}
   @media (max-width:760px){.pd-team{gap:10px}.pd-team .pd-person{width:calc(50% - 5px)}.pd-person img{width:100px;height:100px}}
+  .pd-person-form{display:flex;gap:18px;margin:14px 0}.pd-person-form .pd-fields{flex:1}
+  .pd-photo{display:flex;flex-direction:column;align-items:center;gap:10px}.pd-photo img{width:140px;height:140px;object-fit:cover;border:1px solid var(--line);border-radius:10px}
+  .pd-lic{display:grid;grid-template-columns:190px 1fr 2fr 160px auto;gap:8px;margin-bottom:8px;align-items:center}
+  .pd-lic input,.pd-lic select,.pd-person-form input{width:100%;margin:0}
+  @media (max-width:760px){.pd-person-form{flex-direction:column}.pd-lic{grid-template-columns:1fr;border:1px solid var(--line);border-radius:10px;padding:10px}}
   </style>`);
 
   /* ---------- data: dimuat saat proyek dipilih, lalu disimpan di memori ---------- */
@@ -143,9 +149,9 @@
     S.type = name; S.key = ''; S.data = null; S.dirty = false;
     list();
   };
-  window.pdDirty = () => !!(S.key && S.dirty && shown());
-  window.pdOpen = () => !!(S.key && shown());
-  window.pdDiscard = () => { if (S.key && shown()) { S.key = ''; S.dirty = false; S.data = null; list(); } };
+  window.pdDirty = () => !!(PM && PM.dirty) || !!(S.key && S.dirty && shown());
+  window.pdOpen = () => !!PM || !!(S.key && shown());
+  window.pdDiscard = () => { if (PM) { closePerson(); return; } if (S.key && shown()) { S.key = ''; S.dirty = false; S.data = null; list(); } };
   const shown = () => { const v = $(VIEW[S.type]); return !!v && v.getClientRects().length > 0; };
 
   /* ---------- daftar proyek aktif ---------- */
@@ -160,6 +166,7 @@
   let query = '';
 
   function list() {
+    if (S.type === 'people') return peopleView();
     const view = $(VIEW[S.type]), ok = ready();
     view.innerHTML = `<div class="section-card">
       <div class="section-toolbar"><div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]}</h2>
@@ -183,17 +190,19 @@
 
   /* ---------- isi otomatis dari database ---------- */
   const person = (e, name) => ({ no: e ? e.no : '', name: e ? e.name : (name || ''), email: e ? e.email : '', contact: '' });
-  const managers = () => S.emp.filter(e => /LINE MANAGER/i.test(e.title));
+  const tbEmp = () => S.emp.filter(e => !e.extra);
+  const pickable = () => S.emp.filter(e => e.active !== false);
+  const managers = () => tbEmp().filter(e => /LINE MANAGER/i.test(e.title));
   function ownerOf(name) {
     const words = n => String(n || '').toUpperCase().split(/[^A-Z]+/).filter(Boolean);
     const want = words(name);
     const same = e => norm(e.name) === norm(name);
     const near = e => { const w = words(e.name); return want.length > 1 && w.length > 1 && w[0] === want[0] && w.every((x, i) => !want[i] || want[i].startsWith(x) || x.startsWith(want[i])); };
     const pick = list => { const hit = list.filter(near); return list.find(same) || (hit.length === 1 ? hit[0] : null); };
-    return pick(managers()) || pick(S.emp);
+    return pick(managers()) || pick(tbEmp());
   }
   /* jabatan definitif didahulukan daripada caretaker */
-  const byTitle = re => { const hit = S.emp.filter(e => re.test(e.title.trim())); return hit.find(e => !/CARETAKER/i.test(e.title)) || hit[0] || null; };
+  const byTitle = re => { const hit = tbEmp().filter(e => re.test(e.title.trim())); return hit.find(e => !/CARETAKER/i.test(e.title)) || hit[0] || null; };
   const gmOf = p => { const n = (p.hangar.match(/\d+/) || [])[0]; return n ? byTitle(new RegExp('^HANGAR\\s*' + n + '\\s+DIVISION HEAD\\b', 'i')) : null; };
   const vp = () => byTitle(/^WIDE BODY BASE MAINTENANCE GROUP HEAD\b/i);
   const GM = 'GM Base Maintenance Production Hangar', PO = 'Project Owner';
@@ -270,6 +279,7 @@
         <div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]} : ${h(p.reg)}</h2><span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}</span></div>${logoSvg('class="pd-logo"')}</div>
       <div class="pd-actions"><button class="btn-small btn-secondary" id="pdBack">${IC.back} Kembali</button>
         ${ro ? '' : `<button class="btn-small btn-secondary" id="pdTpl">${IC.copy} Gunakan Template</button>`}
+        ${ro || S.type !== 'charter' ? '' : `<button class="btn-small btn-secondary" id="pdPersonTop">${IC.people} Tambah Personel NON-TB</button>`}
       </div></div><div id="pdBody"></div>
       <div class="pd-bar"><span class="pd-state ${S.dirty ? 'on' : ''}" id="pdState">${S.dirty ? 'Ada perubahan yang belum disimpan' : saved_ ? 'Tersimpan ' + h(saved_.updatedAt) : 'Belum pernah disimpan'}</span>
         <button class="btn-small btn-secondary" id="pdPrint">${IC.pdf} Ekspor PDF</button>
@@ -289,6 +299,10 @@
     window.scrollTo(0, y);
   }
   const redraw = () => { S.dirty = true; editor(); };
+  document.addEventListener('click', ev => {
+    if (!ev.target.closest || !ev.target.closest('#pdPersonTop')) return;
+    openPerson(null, e => { editor(); showToast(e.name + ' tersimpan. Namanya sekarang bisa dipilih pada kolom Person Incharge.'); });
+  });
 
   function templates() {
     const others = S.docs.filter(x => x.type === S.type && x.key !== S.key);
@@ -384,7 +398,7 @@
       card('Previous Maintenance Problem', pairs('problems', 'Previous Maintenance Problem', 'Preventive/Corrective Action') + addRow('problems')) +
       card('Penanda Tangan', `<div class="pd-fields">${field('Project Owner', 'signPO')}${field('GM Base Maintenance Production Hangar', 'signGM')}${field('VP Base Maintenance', 'signVP')}</div>`) +
       `<datalist id="pdLM">${managers().map(e => `<option value="${h(e.name)}">${h(e.title)}</option>`).join('')}</datalist>
-       <datalist id="pdEmp">${S.emp.map(e => `<option value="${h(e.name)}">${h(e.no)} | ${h(e.unit)}</option>`).join('')}</datalist>`;
+       <datalist id="pdEmp">${pickable().map(e => `<option value="${h(e.name)}">${h(e.no)} | ${h(e.unit)}</option>`).join('')}</datalist>`;
 
     const bindContact = cell => {
       const [r, i] = cell.dataset.cell.split('|'), m = D.roles[r][i];
@@ -397,7 +411,7 @@
     body.querySelectorAll('[data-k=name][data-r],[data-k=email][data-r]').forEach(i => i.oninput = () => {
       const m = D.roles[i.dataset.r][i.dataset.i]; m[i.dataset.k] = i.value; touch();
       if (i.dataset.k !== 'name') return;
-      const e = S.emp.find(x => x.name === i.value), row = i.closest('tr');
+      const e = pickable().find(x => x.name === i.value), row = i.closest('tr');
       const before = m.no; m.no = e ? e.no : ''; delete m._edit;
       if (e) { m.email = e.email; row.querySelector('[data-k=email]').value = e.email; }
       else if (before) { m.email = ''; row.querySelector('[data-k=email]').value = ''; }
@@ -440,7 +454,7 @@
   function memberFrom(e) {
     const scope = part(e.comp, 1);
     return { no: e.no, name: e.name, stamp: part(e.stamp, 0).join('\n'), amel: part(e.amel, 0).join('\n'),
-      rating: aircraft(scope.concat(lines(e.amel).filter(l => /AIRFRAME/i.test(l))).join('\n')).join('\n'), auth: part(e.comp, 0).join('\n'), scope: scope.join('\n') };
+      rating: aircraft(scope.concat(lines(e.amel).filter(l => e.extra || /AIRFRAME/i.test(l))).join('\n')).join('\n'), auth: part(e.comp, 0).join('\n'), scope: scope.join('\n') };
   }
   const numbered = s => { const a = lines(s); return a.length > 1 ? a.map((x, i) => `${i + 1}. ${x}`).join('\n') : (a[0] || ''); };
 
@@ -464,13 +478,17 @@
       card(`Anggota Roster (${D.members.length})`, `<table class="pd-t pd-roster"><thead>
           <tr><th rowspan="2">No</th><th rowspan="2">Name</th><th rowspan="2">Employee No.</th><th rowspan="2">Stamp No.</th><th rowspan="2">AMEL No.</th><th rowspan="2">Rating</th><th colspan="2">GMF/Customer Authorization</th>${ro ? '' : '<th rowspan="2">Aksi</th>'}</tr>
           <tr><th>Autho No.</th><th>Scope</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="table-empty">Belum ada anggota. Klik "Tambah Anggota".</td></tr>`}</tbody></table>`,
-        ro ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdAddBtn">${IC.plus} Tambah Anggota</button><button class="btn-small btn-secondary" id="pdManual">${IC.edit} Tambah Manual</button></div>`,
-        'Kolom lisensi terisi otomatis dari Data Pegawai TB. Lisensi yang kedaluwarsa tidak ikut.');
+        ro ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdAddBtn">${IC.plus} Tambah Anggota</button><button class="btn-small btn-secondary" id="pdManual">${IC.edit} Tambah Manual</button><button class="btn-small btn-secondary" id="pdPersonBtn">${IC.people} Tambah Personel NON-TB</button></div>`,
+        'Kolom lisensi terisi otomatis dari Data Pegawai TB dan Data Personel NON-TB. Lisensi yang kedaluwarsa tidak ikut.');
     if (ro) return;
     body.querySelectorAll('[data-m]').forEach(i => i.oninput = () => { D.members[i.dataset.m][i.dataset.k] = i.value; touch(); });
     body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { S.edit = S.edit === +b.dataset.ed ? -1 : +b.dataset.ed; editor(); });
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { D.members.splice(b.dataset.rm, 1); S.edit = -1; redraw(); });
     $('pdAddBtn').onclick = picker;
+    $('pdPersonBtn').onclick = () => openPerson(null, e => {
+      D.members.push(memberFrom(e)); redraw();
+      showToast(e.name + ' tersimpan dan masuk roster. Klik Simpan untuk menyimpan roster.');
+    });
     /* baris baru muncul paling atas, disorot, dan langsung siap diketik */
     $('pdManual').onclick = () => {
       D.members.forEach(m => delete m._new);
@@ -485,7 +503,7 @@
     const D = S.data, have = new Set(D.members.map(m => m.no).filter(Boolean));
     const units = new Set(), types = new Set(), picked = new Set();
     let q = '', shown = [];
-    const count = get => S.emp.reduce((a, e) => { get(e).forEach(v => { if (v) a[v] = (a[v] || 0) + 1; }); return a; }, {});
+    const count = get => pickable().reduce((a, e) => { get(e).forEach(v => { if (v) a[v] = (a[v] || 0) + 1; }); return a; }, {});
     const options = (name, map) => Object.keys(map).sort().map(v => `<label><input type="checkbox" data-g="${name}" value="${h(v)}"> ${h(v)} <span class="section-hint">(${map[v]})</span></label>`).join('');
     const box = document.createElement('div');
     box.className = 'modal-overlay';
@@ -504,7 +522,7 @@
     };
     const draw = () => {
       const s = norm(q);
-      shown = units.size || types.size || s ? S.emp.filter(e => !have.has(e.no) && (!units.size || units.has(e.unit)) && (!types.size || e.tags.some(t => types.has(t))) && (!s || norm(e.name + ' ' + e.no).includes(s))) : [];
+      shown = units.size || types.size || s ? pickable().filter(e => !have.has(e.no) && (!units.size || units.has(e.unit)) && (!types.size || e.tags.some(t => types.has(t))) && (!s || norm(e.name + ' ' + e.no).includes(s))) : [];
       el('[data-sum]').textContent = shown.length ? `Pilih semua hasil (${shown.length} orang)` : 'Belum ada hasil';
       el('[data-res]').innerHTML = shown.map(e => `<label><input type="checkbox" data-pick value="${h(e.no)}" ${picked.has(e.no) ? 'checked' : ''}> <b>${h(e.name)}</b> <span class="section-hint">${h(e.no)} | ${h(e.unit)} | ${h(e.title)}</span></label>`).join('');
       foot();
@@ -853,6 +871,133 @@
       if (p < all.length - 1) ws.getRow(r - 1).addPageBreak();
     }
     return wb;
+  }
+
+  /* ================= Data Personel NON-TB ================= */
+  let PM = null, peopleQuery = '';
+  const closePerson = () => { if (PM) { PM.box.remove(); PM = null; } };
+  const run = (fn, ...args) => new Promise((ok, no) => {
+    google.script.run.withSuccessHandler(r => r && r.status ? ok(r) : no(new Error((r && r.msg) || 'Permintaan gagal.'))).withFailureHandler(no)[fn](...args);
+  });
+  const LIC = { AMEL: 'AMEL', AUTH: 'Company Authorization', STAMP: 'Stamp' };
+
+  function keep(person, phone) {
+    person.tags = tagsOf(person);
+    const i = S.emp.findIndex(e => e.no === person.no);
+    if (i < 0) S.emp.push(person); else S.emp[i] = person;
+    if (phone) S.contacts[person.no] = phone;
+  }
+  /* foto dipotong persegi dan dikecilkan di perangkat sebelum dikirim */
+  function shrink(file) {
+    return new Promise((ok, no) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.width, img.height), c = document.createElement('canvas');
+        c.width = c.height = 400;
+        const x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 400);
+        x.drawImage(img, (img.width - side) / 2, (img.height - side) / 4, side, side, 0, 0, 400, 400);
+        URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); no(new Error('File ini bukan gambar yang dapat dibaca. Gunakan JPG atau PNG.')); };
+      img.src = url;
+    });
+  }
+
+  function openPerson(old, done) {
+    closePerson();
+    const box = document.createElement('div');
+    box.className = 'modal-overlay';
+    const inp = (label, k, v, extra) => group(label, `<input type="text" data-p-f="${k}" value="${h(v)}" ${extra || ''}>`);
+    box.innerHTML = `<div class="modal-box modal-box-lg pd-modal"><h3>${old ? 'Ubah' : 'Tambah'} Personel NON-TB</h3>
+      <div class="section-hint">Cukup sekali input. Data ini bisa dipakai di Project Charter, Project Roster, dan Field Production Team semua proyek.</div>
+      <div class="pd-person-form"><div class="pd-photo"><img data-preview src="${(old && S.photos[old.no]) || NOPHOTO}" alt="Foto">
+          <label class="btn-small btn-secondary">Pilih Foto<input type="file" accept="image/*" data-file hidden></label></div>
+        <div class="pd-fields">${inp('Nama *', 'name', old ? old.name : '')}${inp('Nomor Pegawai', 'no', old ? old.no : '', old ? 'readonly' : 'placeholder="Kosongkan bila tidak punya"')}
+          ${inp('Jabatan', 'title', old ? old.title : '')}${inp('Dinas *', 'unit', old ? old.unit : '', 'placeholder="Contoh: TQ"')}
+          ${inp('Email', 'email', old ? old.email : '')}${inp('Nomor Handphone', 'phone', old ? (S.contacts[old.no] || '') : '')}</div></div>
+      <b class="pd-label">Lisensi</b><div data-lic></div>${addBtn('data-add-lic', 'Tambah Lisensi')}
+      <div class="pd-foot"><button type="button" class="btn-small btn-secondary" data-close>Batal</button><button type="button" class="btn-small btn-primary" data-save>${IC.save} Simpan Personel</button></div></div>`;
+    document.body.appendChild(box);
+    PM = { box, dirty: false, photo: '' };
+    const me = PM, el = s => box.querySelector(s);
+    const lic = old ? JSON.parse(JSON.stringify(old.licenses || [])) : [];
+    const drawLic = () => {
+      el('[data-lic]').innerHTML = lic.map((l, i) => `<div class="pd-lic">
+        <select data-i="${i}" data-l-f="type" aria-label="Jenis">${Object.keys(LIC).map(t => `<option value="${t}" ${l.type === t ? 'selected' : ''}>${LIC[t]}</option>`).join('')}</select>
+        <input type="text" data-i="${i}" data-l-f="no" value="${h(l.no)}" placeholder="Nomor">
+        <input type="text" data-i="${i}" data-l-f="scope" value="${h(l.scope)}" placeholder="Scope atau rating, contoh: B777-300ER">
+        <input type="date" data-i="${i}" data-l-f="until" value="${h(l.until)}" title="Berlaku sampai" aria-label="Berlaku sampai">
+        ${delBtn(`data-del="${i}"`)}</div>`).join('') || '<div class="section-hint">Belum ada lisensi. Tambahkan bila orang ini akan masuk Project Roster.</div>';
+    };
+    drawLic();
+    box.addEventListener('input', ev => {
+      const t = ev.target; me.dirty = true;
+      if (t.dataset.lF) lic[t.dataset.i][t.dataset.lF] = t.value;
+    });
+    box.addEventListener('click', ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-add-lic')) { lic.push({ type: 'AUTH', no: '', scope: '', until: '' }); me.dirty = true; drawLic(); }
+      else if (b.dataset.del !== undefined) { lic.splice(b.dataset.del, 1); me.dirty = true; drawLic(); }
+      else if (b.hasAttribute('data-close')) {
+        if (!me.dirty) return closePerson();
+        window.tbConfirm({ title: 'Batalkan isian personel?', text: 'Isian yang belum disimpan akan hilang.', yes: 'Lanjut Mengisi', no: 'Batalkan', yesValue: false }).then(leave => { if (leave) closePerson(); });
+      } else if (b.hasAttribute('data-save')) save(b);
+    });
+    el('[data-file]').onchange = ev => {
+      const file = ev.target.files[0]; if (!file) return;
+      shrink(file).then(url => { me.photo = url; me.dirty = true; el('[data-preview]').src = url; }).catch(e => showToast(e.message));
+    };
+    if (old && old.hasPhoto && !S.photos[old.no]) loadPhotos([old]).then(() => { if (PM === me && !me.photo && S.photos[old.no]) el('[data-preview]').src = S.photos[old.no]; }).catch(() => {});
+
+    function save(btn) {
+      const val = k => el(`[data-p-f="${k}"]`).value.trim();
+      const p = { editNo: old ? old.no : '', updatedAt: old ? old.updatedAt : '', licenses: lic };
+      ['no', 'name', 'title', 'unit', 'email', 'phone'].forEach(k => { p[k] = val(k); });
+      if (!p.name || !p.unit) return showToast('Nama dan Dinas wajib diisi.');
+      if (!old && p.no && S.emp.some(e => e.no === p.no.toUpperCase())) return showToast('Nomor ' + p.no + ' sudah terdaftar. Cari namanya pada daftar.');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      run('pdSavePerson', p, me.photo).then(r => {
+        keep(r.person, p.phone);
+        if (me.photo) S.photos[r.person.no] = me.photo;
+        if (PM === me) closePerson();
+        showToast('Tersimpan.');
+        if (done) done(r.person);
+      }).catch(e => { btn.disabled = false; btn.innerHTML = `${IC.save} Simpan Personel`; showToast(e.message); });
+    }
+  }
+
+  function peopleView() {
+    const view = $(VIEW.people);
+    if (!ready() || Date.now() - S.at > 120000) {
+      view.innerHTML = card(`${IC.people} ${TITLE.people}`, '<div class="pd-loading" role="status"><span class="pd-spin"></span>Memuat data personel...</div>');
+      fetchData().then(() => { if (S.type === 'people' && view.style.display !== 'none') peopleView(); })
+        .catch(e => { view.innerHTML = card(`${IC.people} ${TITLE.people}`, `<div class="pd-loading">${h(e.message || 'Gagal memuat data.')}</div>`); });
+      return;
+    }
+    view.innerHTML = card(`${IC.people} ${TITLE.people}`,
+      `<div class="adm-filters"><input type="text" class="adm-search" id="pdPeopleSearch" placeholder="Cari nama, nomor, atau dinas..." value="${h(peopleQuery)}"></div>
+       <div class="table-container"><table class="adm-table pd-t pd-list-t"><thead><tr><th>Nama</th><th>Nomor</th><th>Dinas</th><th>Jabatan</th><th>Lisensi</th><th>Status</th><th></th></tr></thead><tbody id="pdPeopleRows"></tbody></table></div>`,
+      isViewOnly ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdPeopleAdd">${IC.plus} Tambah Personel</button></div>`,
+      'Personel di luar TB. Sekali tersimpan, data dapat dipakai di semua proyek.');
+    const draw = () => {
+      const q = norm(peopleQuery);
+      const rows = S.emp.filter(e => e.extra && norm([e.name, e.no, e.unit].join('')).includes(q));
+      $('pdPeopleRows').innerHTML = rows.map(e => `<tr><td data-l="Nama"><b>${h(e.name)}</b></td><td data-l="Nomor">${h(e.no)}</td><td data-l="Dinas">${h(e.unit)}</td><td data-l="Jabatan">${h(e.title) || '-'}</td>
+        <td data-l="Lisensi">${(e.licenses || []).length}</td><td data-l="Status">${e.active === false ? '<span class="pill pill-pend">Nonaktif</span>' : '<span class="pill pill-closed">Aktif</span>'}</td>
+        <td class="pd-act">${isViewOnly ? '' : `<button class="btn-row" data-edit-no="${h(e.no)}">Ubah</button>`}
+          ${isSuperAdmin ? `<button class="btn-row ${e.active === false ? '' : 'btn-row-danger'}" data-toggle="${h(e.no)}">${e.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button>` : ''}</td></tr>`).join('')
+        || '<tr><td colspan="7" class="table-empty">Belum ada personel NON-TB.</td></tr>';
+      view.querySelectorAll('[data-edit-no]').forEach(b => b.onclick = () => openPerson(S.emp.find(e => e.no === b.dataset.editNo), () => peopleView()));
+      view.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
+        const e = S.emp.find(x => x.no === b.dataset.toggle), on = e.active === false;
+        b.disabled = true;
+        run('pdSetPersonActive', e.no, on).then(r => { e.active = on; e.updatedAt = r.updatedAt; draw(); }).catch(err => { b.disabled = false; showToast(err.message); });
+      });
+    };
+    $('pdPeopleSearch').oninput = e => { peopleQuery = e.target.value; draw(); };
+    if ($('pdPeopleAdd')) $('pdPeopleAdd').onclick = () => openPerson(null, () => peopleView());
+    draw();
   }
 
   /* ---------- Excel ---------- */

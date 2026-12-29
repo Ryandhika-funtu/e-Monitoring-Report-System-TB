@@ -140,6 +140,10 @@
             <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><path d="M3 16h7M3 20h7M14 16h7M14 20h7"/></svg>
             Field Production Team
           </button>
+          <button class="nav-btn" id="tabPeople" onclick="switchTab('people')">
+            <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M19 8v6M16 11h6"/></svg>
+            Data Personel NON-TB
+          </button>
           <button class="nav-btn" id="tabTv" onclick="switchTab('tv')">
             <svg class="svg-icon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             TV Dashboard
@@ -668,6 +672,7 @@
     <div id="viewCharter" style="display:none;"></div>
     <div id="viewRoster" style="display:none;"></div>
     <div id="viewTeam" style="display:none;"></div>
+    <div id="viewPeople" style="display:none;"></div>
 
     <div id="viewAdmin" style="display:none; padding: 20px;">
       <div class="section-card">
@@ -1323,7 +1328,7 @@ z-index:9500;">
   <script src="parking.js?v=4"></script>
   <script src="app.js?v=10.5"></script>
   <script src="common.js?v=1"></script>
-  <script src="projectdocs.js?v=6"></script>
+  <script src="projectdocs.js?v=7"></script>
 
   
   <div id="colorPalettePopover"></div>
