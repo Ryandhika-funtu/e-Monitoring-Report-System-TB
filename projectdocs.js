@@ -102,12 +102,14 @@
     .pd-list-t td.table-empty{grid-column:1/-1}
     .pd-bar{justify-content:stretch;margin:0 -4px}.pd-bar .btn-small{flex:1}.pd-state{flex-basis:100%}
   }
-  .pd-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+  .pd-head-team{color:#000}
+  .pd-team{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-bottom:18px}
+  .pd-team .pd-person{width:200px}
   .pd-person{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:center;background:#fff}
   .pd-role{display:flex;align-items:center;justify-content:center;min-height:46px;padding:6px 8px;background:#eef3f9;color:var(--navy);font-size:11px;font-weight:700;text-transform:uppercase}
   .pd-person img{width:150px;height:150px;object-fit:cover;margin:12px auto 4px}
   .pd-who{padding:6px 10px 14px}.pd-who b,.pd-who span{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.6}.pd-who b{font-size:13px}
-  @media (max-width:760px){.pd-team{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pd-person img{width:100px;height:100px}}
+  @media (max-width:760px){.pd-team{gap:10px}.pd-team .pd-person{width:calc(50% - 5px)}.pd-person img{width:100px;height:100px}}
   </style>`);
 
   /* ---------- data: dimuat saat proyek dipilih, lalu disimpan di memori ---------- */
@@ -711,21 +713,35 @@
 
   /* ================= Field Production Team (isinya dari Project Charter) ================= */
   S.photos = {};
-  /* urutan mengikuti contoh Field Production Team; jabatan lain menyusul sesuai urutan form */
-  const FIRST = ['Project Leader', 'Production Control', 'Planning Engineering', 'Material Purchaser', 'Fleet Logistic Controller', 'Structure Supervisor', 'Cabin Supervisor', 'Production Manager'];
-  /* satu kartu per orang yang diisi di Project Charter yang sudah disimpan */
-  function teamMembers() {
+  /* tingkatan mengikuti bagan Project Structure (halaman 5 Project Charter), kiri ke kanan */
+  const LEVELS = [
+    ['Customer Authorized Representative (CAR)', GM, 'Customer Support & Sales Manager (CSSM)'],
+    ['Quality Control (A/P)', 'Quality Control (E/A)'],
+    [PO],
+    ['Tool & Equipment Support', 'Project Leader', 'Account Manager & Sales (AMS)', 'Export/Import'],
+    ['Planning Coordinator', 'Planning Engineering', 'Production Control', 'Fleet Logistic Controller', 'Material Purchaser', 'Engineering Services'],
+    ['Production Manager'],
+    ['Component Shop', 'C Category', 'Airframe / Power Plant (B1)', 'Electrical / Avionic (B2)', 'NDT', 'Engine Shop'],
+    ['Airframe/ Power Plant Supervisor', 'Electric/Avionic Supervisor', 'Cabin Supervisor', 'Structure Supervisor', 'Structure Shop', 'Cabin Shop', 'Painting']
+  ];
+  /* satu baris tabel per tingkat; orang yang diisi di Project Charter yang sudah disimpan */
+  function teamRows() {
     const d = docOf('charter', S.key); if (!d) return [];
     const roles = d.data.roles || {};
-    const order = uniq(FIRST.concat(allRoles().filter(r => r !== GM && r !== PO), Object.keys(roles).filter(r => r !== GM && r !== PO), [PO, GM]));
-    const out = [];
-    order.forEach(role => (roles[role] || []).forEach(m => {
-      if (!String(m.name || '').trim()) return;
-      const e = (m.no && S.emp.find(x => x.no === m.no)) || S.emp.find(x => norm(x.name) === norm(m.name));
-      out.push({ role, name: m.name.trim(), no: e ? e.no : (m.no || ''), email: m.email || (e ? e.email : ''), phone: saved(m) || m.contact || '' });
-    }));
-    return out;
+    const known = [].concat(...LEVELS), extra = Object.keys(roles).filter(r => !known.includes(r));
+    const rows = [];
+    LEVELS.map((l, i) => i === LEVELS.length - 1 ? l.concat(extra) : l).forEach(level => {
+      const people = [];
+      level.forEach(role => (roles[role] || []).forEach(m => {
+        if (!String(m.name || '').trim()) return;
+        const e = (m.no && S.emp.find(x => x.no === m.no)) || S.emp.find(x => norm(x.name) === norm(m.name));
+        people.push({ role, name: m.name.trim(), no: e ? e.no : (m.no || ''), email: m.email || (e ? e.email : ''), phone: saved(m) || m.contact || '' });
+      }));
+      chunk(people, 7).forEach(r => rows.push(r));
+    });
+    return rows;
   }
+  const teamMembers = () => [].concat(...teamRows());
   const NOPHOTO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100"><rect width="100" height="100" fill="#eef1f5"/><circle cx="50" cy="38" r="17" fill="#b7c0cc"/><path d="M18 92c2-22 16-32 32-32s30 10 32 32z" fill="#b7c0cc"/></svg>');
   const photoOf = m => S.photos[m.no] || NOPHOTO;
   async function loadPhotos(list) {
@@ -751,9 +767,9 @@
         <div><h2 class="section-title">${IC.team} ${TITLE.team} : ${h(p.reg)}</h2><span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}</span></div>${logoSvg('class="pd-logo"')}</div>
         <div class="pd-actions"><button class="btn-small btn-secondary" id="pdBack">${IC.back} Kembali</button>
         ${isViewOnly ? '' : `<button class="btn-small btn-secondary" id="pdCharter">${IC.charter} Ubah di Project Charter</button>`}</div></div>
-      ${list.length ? `<div class="section-card"><div class="pd-head">${teamTitles().map(h).join('<br>')}</div>
-        <div class="pd-team">${list.map(m => `<div class="pd-person"><div class="pd-role">${h(m.role)}</div><img src="${photoOf(m)}" alt="Foto ${h(m.name)}">
-          <div class="pd-who"><b>${h(m.name)}</b><span>HP: ${h(m.phone) || '-'}</span><span>${h(m.email) || '-'}</span></div></div>`).join('')}</div></div>
+      ${list.length ? `<div class="section-card"><div class="pd-head pd-head-team">${teamTitles().map(h).join('<br>')}</div>
+        ${teamRows().map(row => `<div class="pd-team">${row.map(m => `<div class="pd-person"><div class="pd-role">${h(m.role)}</div><img src="${photoOf(m)}" alt="Foto ${h(m.name)}">
+          <div class="pd-who"><b>${h(m.name)}</b><span>HP: ${h(m.phone) || '-'}</span><span>${h(m.email) || '-'}</span></div></div>`).join('')}</div>`).join('')}</div></div>
         <div class="pd-bar"><span class="pd-state">${need.length ? 'Memuat foto...' : list.length + ' orang, data per ' + h(d.updatedAt)}</span>
           <button class="btn-small btn-secondary" id="pdPrint" ${need.length ? 'disabled' : ''}>${IC.pdf} Ekspor PDF</button>
           <button class="btn-small btn-primary" id="pdXlsx" ${need.length ? 'disabled' : ''}>${IC.xls} Ekspor Excel</button></div>`
@@ -771,8 +787,8 @@
 
   const WM = 'FOR REFERENCE ONLY';
   function teamHtml() {
-    const pages = chunk(chunk(teamMembers(), 4), 2), t = teamTitles();
-    const block = row => `<table style="width:${row.length * 68}mm">
+    const pages = chunk(teamRows(), 2), t = teamTitles();
+    const block = row => `<table style="width:${row.length * Math.min(62, Math.floor(277 / row.length))}mm">
       <tr class="r">${row.map(m => `<th>${h(m.role)}</th>`).join('')}</tr>
       <tr class="f">${row.map(m => `<td><img src="${photoOf(m)}"></td>`).join('')}</tr>
       <tr class="i">${row.map(m => `<td><b>${h(m.name)}</b><br>HP: ${h(m.phone) || '-'}<br>${h(m.email) || '-'}</td>`).join('')}</tr></table>`;
@@ -780,14 +796,14 @@
       *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       .pg{width:297mm;height:209.6mm;position:relative;overflow:hidden;page-break-after:always}.pg:last-child{page-break-after:auto}
       .frame{position:absolute;left:8mm;top:7mm;width:281mm;height:190mm;border:.35mm solid #000}
-      .hd{display:flex;align-items:center;justify-content:space-between;height:15mm;padding:0 4mm;border-bottom:.35mm solid #000}.hd svg{height:10mm;width:47.8mm}.hd b{font-size:14pt;color:#3a3a3a}
-      .tt{height:19mm;display:flex;flex-direction:column;justify-content:center;text-align:center;font-weight:bold;font-size:10.5pt;line-height:1.45}.tt span:first-child{font-size:13pt;color:#1f4e8c}
+      .hd{display:flex;align-items:center;height:15mm;padding:0 4mm;border-bottom:.35mm solid #000}.hd svg{height:10mm;width:47.8mm}
+      .tt{height:19mm;display:flex;flex-direction:column;justify-content:center;text-align:center;font-weight:bold;font-size:10.5pt;line-height:1.45}.tt span:first-child{font-size:13pt}
       table{margin:0 auto 4mm;border-collapse:collapse;table-layout:fixed}th,td{border:.25mm solid #000;text-align:center;vertical-align:middle;padding:1mm 1.5mm;overflow-wrap:anywhere}
-      .r th{height:9mm;font-size:8.5pt;text-transform:uppercase;background:#c9e4a8}.f td{height:43mm}.f img{width:40mm;height:40mm;object-fit:cover;display:block;margin:0 auto}
-      .i td{height:20mm;font-size:8.5pt;line-height:1.45}.i b{font-size:9.5pt}
+      .r th{height:11mm;font-size:7.5pt;text-transform:uppercase;background:#c9e4a8}.f td{height:38mm;padding:1mm}.f img{width:34mm;height:34mm;object-fit:cover;display:block;margin:0 auto}
+      .i td{height:21mm;font-size:7.5pt;line-height:1.45}.i b{font-size:8.5pt}
       .wm{position:absolute;left:0;top:92mm;width:297mm;text-align:center;font-size:54pt;font-weight:bold;letter-spacing:2mm;color:rgba(0,0,0,.09);transform:rotate(-28deg);pointer-events:none;white-space:nowrap}
       .foot{position:absolute;right:8mm;bottom:5mm;font-size:9pt}</style>` +
-      pages.map((rows, i) => `<div class="pg"><div class="frame"><div class="hd">${logoSvg()}<b>AIRCRAFT MAINTENANCE PROJECT CHARTER</b></div>
+      pages.map((rows, i) => `<div class="pg"><div class="frame"><div class="hd">${logoSvg()}</div>
         <div class="tt">${t.map(x => `<span>${h(x)}</span>`).join('')}</div>${rows.map(block).join('')}</div>
         <div class="wm">${WM}</div><div class="foot">Page ${i + 1} of ${pages.length}</div></div>`).join('');
   }
@@ -805,34 +821,35 @@
     const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(TITLE.team, {
       pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.3, right: 0.3, top: 0.3, bottom: 0.45, header: 0.1, footer: 0.2 }, printTitlesRow: '1:4' },
       views: [{ showGridLines: false }] });
-    ws.columns = Array(8).fill({ width: 18.3 });
+    ws.columns = Array(28).fill({ width: 4.72 });
     ws.headerFooter.oddFooter = '&R&"Arial"&9Page &P of &N';
-    const CELL = 133, PHOTO = 148, EMU = 9525, pt = mm => mm * 2.835;
-    await banner(wb, ws, 8, 'AIRCRAFT MAINTENANCE PROJECT CHARTER', 14);
-    teamTitles().forEach((t, i) => { put(ws, i + 2, 1, 8, 1, t, { bold: true, size: i ? 11 : 13, a: 'center', v: 'middle' }); ws.getRow(i + 2).height = pt(6); });
+    const CELL = 38, EMU = 9525, pt = mm => mm * 2.835;
+    await banner(wb, ws, 28, '', 14);
+    teamTitles().forEach((t, i) => { put(ws, i + 2, 1, 28, 1, t, { bold: true, size: i ? 11 : 13, a: 'center', v: 'middle' }); ws.getRow(i + 2).height = pt(6); });
     const mark = wb.addImage({ base64: watermarkPng(1060, 520), extension: 'png' });
     let r = 5;
-    const all = chunk(chunk(teamMembers(), 4), 2);
+    const all = chunk(teamRows(), 2);
     for (const [p, rows] of all.entries()) {
       const top = r;
       for (const row of rows) {
-        const start = 1 + (4 - row.length);
-        ws.getRow(r).height = pt(9); ws.getRow(r + 1).height = pt(42); ws.getRow(r + 2).height = pt(20);
+        const span = Math.min(6, Math.floor(28 / row.length)), start = 1 + Math.floor((28 - row.length * span) / 2);
+        const PHOTO = Math.min(128, span * CELL - 36);
+        ws.getRow(r).height = pt(11); ws.getRow(r + 1).height = pt(38); ws.getRow(r + 2).height = pt(21);
         for (const [i, m] of row.entries()) {
-          const c = start + i * 2;
-          put(ws, r, c, 2, 1, m.role.toUpperCase(), { bold: true, size: 9, a: 'center', v: 'middle', fill: FILL.green, border: BOX });
-          put(ws, r + 1, c, 2, 1, '', { border: BOX });
-          put(ws, r + 2, c, 2, 1, { richText: [{ text: m.name + '\n', font: { name: 'Arial', size: 10, bold: true } }, { text: `HP: ${m.phone || '-'}\n${m.email || '-'}`, font: { name: 'Arial', size: 9 } }] }, { a: 'center', v: 'middle' });
+          const c = start + i * span;
+          put(ws, r, c, span, 1, m.role.toUpperCase(), { bold: true, size: 7.5, a: 'center', v: 'middle', fill: FILL.green, border: BOX });
+          put(ws, r + 1, c, span, 1, '', { border: BOX });
+          put(ws, r + 2, c, span, 1, { richText: [{ text: m.name + '\n', font: { name: 'Arial', size: 8.5, bold: true } }, { text: `HP: ${m.phone || '-'}\n${m.email || '-'}`, font: { name: 'Arial', size: 7.5 } }] }, { a: 'center', v: 'middle' });
           const src = S.photos[m.no] || await svgPng(decodeURIComponent(NOPHOTO.split(',')[1]), 400, 400);
           {
             const id = wb.addImage({ base64: src, extension: /^data:image\/png/.test(src) ? 'png' : 'jpeg' });
-            const off = CELL - PHOTO / 2;
-            ws.addImage(id, { tl: { nativeCol: c - 1 + (off >= CELL ? 1 : 0), nativeColOff: (off % CELL) * EMU, nativeRow: r, nativeRowOff: 5 * EMU }, ext: { width: PHOTO, height: PHOTO } });
+            const off = span * CELL / 2 - PHOTO / 2;
+            ws.addImage(id, { tl: { nativeCol: c - 1 + Math.floor(off / CELL), nativeColOff: Math.round((off % CELL) * EMU), nativeRow: r, nativeRowOff: 5 * EMU }, ext: { width: PHOTO, height: PHOTO } });
           }
         }
         r += 3; ws.getRow(r).height = pt(4); r++;
       }
-      ws.addImage(mark, { tl: { nativeCol: 0, nativeColOff: 0, nativeRow: top - 1, nativeRowOff: 0 }, ext: { width: CELL * 8, height: 520 } });
+      ws.addImage(mark, { tl: { nativeCol: 0, nativeColOff: 0, nativeRow: top - 1, nativeRowOff: 0 }, ext: { width: CELL * 28, height: 520 } });
       if (p < all.length - 1) ws.getRow(r - 1).addPageBreak();
     }
     return wb;
