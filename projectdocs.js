@@ -9,7 +9,7 @@
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const uniq = a => [...new Set(a.filter(Boolean))];
   const VIEW = { charter: 'viewCharter', roster: 'viewRoster', team: 'viewTeam', people: 'viewPeople' }, TAB = { charter: 'tabCharter', roster: 'tabRoster', team: 'tabTeam', people: 'tabPeople' };
-  const TITLE = { charter: 'Project Charter', roster: 'Project Roster', team: 'Field Production Team', people: 'Data Personel NON-TB' };
+  const TITLE = { charter: 'Project Charter', roster: 'Project Roster', team: 'Field Production Team', people: 'Customer & Non TB Personel' };
   const icon = d => `<svg class="svg-icon" viewBox="0 0 24 24">${d}</svg>`;
   const IC = {
     people: icon('<circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M19 8v6M16 11h6"/>'),
@@ -112,7 +112,7 @@
   .pd-who{padding:6px 10px 14px}.pd-who b,.pd-who span{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.6}.pd-who b{font-size:13px}
   @media (max-width:760px){.pd-team{gap:10px}.pd-team .pd-person{width:calc(50% - 5px)}.pd-person img{width:100px;height:100px}}
   .pd-person-form{display:flex;gap:18px;margin:14px 0}.pd-person-form .pd-fields{flex:1}
-  .pd-photo{display:flex;flex-direction:column;align-items:center;gap:10px}.pd-photo img{width:140px;height:140px;object-fit:cover;border:1px solid var(--line);border-radius:10px}
+  .pd-photo{display:flex;flex-direction:column;align-items:center;gap:10px}.pd-photo img{width:140px;height:140px;object-fit:cover;border:1px solid var(--line);border-radius:10px}.pd-pick{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:140px;padding:8px 10px;border:1.5px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer}.pd-pick:hover,.pd-pick:focus-visible{background:var(--navy);color:#fff}
   .pd-lic{display:grid;grid-template-columns:190px 1fr 2fr 160px auto;gap:8px;margin-bottom:8px;align-items:center}
   .pd-lic input,.pd-lic select,.pd-person-form input{width:100%;margin:0}
   @media (max-width:760px){.pd-person-form{flex-direction:column}.pd-lic{grid-template-columns:1fr;border:1px solid var(--line);border-radius:10px;padding:10px}}
@@ -279,7 +279,7 @@
         <div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]} : ${h(p.reg)}</h2><span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}</span></div>${logoSvg('class="pd-logo"')}</div>
       <div class="pd-actions"><button class="btn-small btn-secondary" id="pdBack">${IC.back} Kembali</button>
         ${ro ? '' : `<button class="btn-small btn-secondary" id="pdTpl">${IC.copy} Gunakan Template</button>`}
-        ${ro || S.type !== 'charter' ? '' : `<button class="btn-small btn-secondary" id="pdPersonTop">${IC.people} Tambah Personel NON-TB</button>`}
+        ${ro || S.type !== 'charter' ? '' : `<button class="btn-small btn-secondary" id="pdPersonTop">${IC.people} Tambah Customer / Non TB</button>`}
       </div></div><div id="pdBody"></div>
       <div class="pd-bar"><span class="pd-state ${S.dirty ? 'on' : ''}" id="pdState">${S.dirty ? 'Ada perubahan yang belum disimpan' : saved_ ? 'Tersimpan ' + h(saved_.updatedAt) : 'Belum pernah disimpan'}</span>
         <button class="btn-small btn-secondary" id="pdPrint">${IC.pdf} Ekspor PDF</button>
@@ -478,8 +478,8 @@
       card(`Anggota Roster (${D.members.length})`, `<table class="pd-t pd-roster"><thead>
           <tr><th rowspan="2">No</th><th rowspan="2">Name</th><th rowspan="2">Employee No.</th><th rowspan="2">Stamp No.</th><th rowspan="2">AMEL No.</th><th rowspan="2">Rating</th><th colspan="2">GMF/Customer Authorization</th>${ro ? '' : '<th rowspan="2">Aksi</th>'}</tr>
           <tr><th>Autho No.</th><th>Scope</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="table-empty">Belum ada anggota. Klik "Tambah Anggota".</td></tr>`}</tbody></table>`,
-        ro ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdAddBtn">${IC.plus} Tambah Anggota</button><button class="btn-small btn-secondary" id="pdManual">${IC.edit} Tambah Manual</button><button class="btn-small btn-secondary" id="pdPersonBtn">${IC.people} Tambah Personel NON-TB</button></div>`,
-        'Kolom lisensi terisi otomatis dari Data Pegawai TB dan Data Personel NON-TB. Lisensi yang kedaluwarsa tidak ikut.');
+        ro ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdAddBtn">${IC.plus} Tambah Anggota</button><button class="btn-small btn-secondary" id="pdManual">${IC.edit} Tambah Manual</button><button class="btn-small btn-secondary" id="pdPersonBtn">${IC.people} Tambah Customer / Non TB</button></div>`,
+        'Kolom lisensi terisi otomatis dari Data Pegawai TB dan Customer & Non TB Personel. Lisensi yang kedaluwarsa tidak ikut.');
     if (ro) return;
     body.querySelectorAll('[data-m]').forEach(i => i.oninput = () => { D.members[i.dataset.m][i.dataset.k] = i.value; touch(); });
     body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { S.edit = S.edit === +b.dataset.ed ? -1 : +b.dataset.ed; editor(); });
@@ -909,12 +909,12 @@
     const box = document.createElement('div');
     box.className = 'modal-overlay';
     const inp = (label, k, v, extra) => group(label, `<input type="text" data-p-f="${k}" value="${h(v)}" ${extra || ''}>`);
-    box.innerHTML = `<div class="modal-box modal-box-lg pd-modal"><h3>${old ? 'Ubah' : 'Tambah'} Personel NON-TB</h3>
+    box.innerHTML = `<div class="modal-box modal-box-lg pd-modal"><h3>${old ? 'Ubah' : 'Tambah'} Customer / Non TB Personel</h3>
       <div class="section-hint">Cukup sekali input. Data ini bisa dipakai di Project Charter, Project Roster, dan Field Production Team semua proyek.</div>
       <div class="pd-person-form"><div class="pd-photo"><img data-preview src="${(old && S.photos[old.no]) || NOPHOTO}" alt="Foto">
-          <label class="btn-small btn-secondary">Pilih Foto<input type="file" accept="image/*" data-file hidden></label></div>
+          <label class="pd-pick" tabindex="0" role="button">Pilih Foto<input type="file" accept="image/*" data-file hidden></label></div>
         <div class="pd-fields">${inp('Nama *', 'name', old ? old.name : '')}${inp('Nomor Pegawai', 'no', old ? old.no : '', old ? 'readonly' : 'placeholder="Kosongkan bila tidak punya"')}
-          ${inp('Jabatan', 'title', old ? old.title : '')}${inp('Dinas *', 'unit', old ? old.unit : '', 'placeholder="Contoh: TQ"')}
+          ${inp('Jabatan', 'title', old ? old.title : '')}${inp('Dinas / Perusahaan *', 'unit', old ? old.unit : '', 'placeholder="Contoh: TQ atau nama customer"')}
           ${inp('Email', 'email', old ? old.email : '')}${inp('Nomor Handphone', 'phone', old ? (S.contacts[old.no] || '') : '')}</div></div>
       <b class="pd-label">Lisensi</b><div data-lic></div>${addBtn('data-add-lic', 'Tambah Lisensi')}
       <div class="pd-foot"><button type="button" class="btn-small btn-secondary" data-close>Batal</button><button type="button" class="btn-small btn-primary" data-save>${IC.save} Simpan Personel</button></div></div>`;
@@ -954,7 +954,7 @@
       const val = k => el(`[data-p-f="${k}"]`).value.trim();
       const p = { editNo: old ? old.no : '', updatedAt: old ? old.updatedAt : '', licenses: lic };
       ['no', 'name', 'title', 'unit', 'email', 'phone'].forEach(k => { p[k] = val(k); });
-      if (!p.name || !p.unit) return showToast('Nama dan Dinas wajib diisi.');
+      if (!p.name || !p.unit) return showToast('Nama dan Dinas / Perusahaan wajib diisi.');
       if (!old && p.no && S.emp.some(e => e.no === p.no.toUpperCase())) return showToast('Nomor ' + p.no + ' sudah terdaftar. Cari namanya pada daftar.');
       btn.disabled = true; btn.textContent = 'Menyimpan...';
       run('pdSavePerson', p, me.photo).then(r => {
@@ -977,17 +977,17 @@
     }
     view.innerHTML = card(`${IC.people} ${TITLE.people}`,
       `<div class="adm-filters"><input type="text" class="adm-search" id="pdPeopleSearch" placeholder="Cari nama, nomor, atau dinas..." value="${h(peopleQuery)}"></div>
-       <div class="table-container"><table class="adm-table pd-t pd-list-t"><thead><tr><th>Nama</th><th>Nomor</th><th>Dinas</th><th>Jabatan</th><th>Lisensi</th><th>Status</th><th></th></tr></thead><tbody id="pdPeopleRows"></tbody></table></div>`,
+       <div class="table-container"><table class="adm-table pd-t pd-list-t"><thead><tr><th>Nama</th><th>Nomor</th><th>Dinas / Perusahaan</th><th>Jabatan</th><th>Lisensi</th><th>Status</th><th></th></tr></thead><tbody id="pdPeopleRows"></tbody></table></div>`,
       isViewOnly ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdPeopleAdd">${IC.plus} Tambah Personel</button></div>`,
-      'Personel di luar TB. Sekali tersimpan, data dapat dipakai di semua proyek.');
+      'Personel customer dan personel di luar TB. Sekali tersimpan, data dapat dipakai di semua proyek.');
     const draw = () => {
       const q = norm(peopleQuery);
       const rows = S.emp.filter(e => e.extra && norm([e.name, e.no, e.unit].join('')).includes(q));
-      $('pdPeopleRows').innerHTML = rows.map(e => `<tr><td data-l="Nama"><b>${h(e.name)}</b></td><td data-l="Nomor">${h(e.no)}</td><td data-l="Dinas">${h(e.unit)}</td><td data-l="Jabatan">${h(e.title) || '-'}</td>
+      $('pdPeopleRows').innerHTML = rows.map(e => `<tr><td data-l="Nama"><b>${h(e.name)}</b></td><td data-l="Nomor">${h(e.no)}</td><td data-l="Dinas / Perusahaan">${h(e.unit)}</td><td data-l="Jabatan">${h(e.title) || '-'}</td>
         <td data-l="Lisensi">${(e.licenses || []).length}</td><td data-l="Status">${e.active === false ? '<span class="pill pill-pend">Nonaktif</span>' : '<span class="pill pill-closed">Aktif</span>'}</td>
         <td class="pd-act">${isViewOnly ? '' : `<button class="btn-row" data-edit-no="${h(e.no)}">Ubah</button>`}
           ${isSuperAdmin ? `<button class="btn-row ${e.active === false ? '' : 'btn-row-danger'}" data-toggle="${h(e.no)}">${e.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button>` : ''}</td></tr>`).join('')
-        || '<tr><td colspan="7" class="table-empty">Belum ada personel NON-TB.</td></tr>';
+        || '<tr><td colspan="7" class="table-empty">Belum ada data customer atau personel non TB.</td></tr>';
       view.querySelectorAll('[data-edit-no]').forEach(b => b.onclick = () => openPerson(S.emp.find(e => e.no === b.dataset.editNo), () => peopleView()));
       view.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
         const e = S.emp.find(x => x.no === b.dataset.toggle), on = e.active === false;

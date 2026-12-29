@@ -71,7 +71,7 @@
   /* ---------- menu sidebar dan logout ---------- */
   let passing = false;
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('.app-sidebar .nav-btn');
+    const b = e.target.closest && e.target.closest('.app-sidebar .nav-btn, #btnLogout');
     if (!b || passing || !isDirty()) return;
     e.preventDefault(); e.stopImmediatePropagation();
     askLeave().then(leave => {
