@@ -8,10 +8,11 @@
   const h = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const uniq = a => [...new Set(a.filter(Boolean))];
-  const VIEW = { charter: 'viewCharter', roster: 'viewRoster' }, TAB = { charter: 'tabCharter', roster: 'tabRoster' };
-  const TITLE = { charter: 'Project Charter', roster: 'Project Roster' };
+  const VIEW = { charter: 'viewCharter', roster: 'viewRoster', team: 'viewTeam' }, TAB = { charter: 'tabCharter', roster: 'tabRoster', team: 'tabTeam' };
+  const TITLE = { charter: 'Project Charter', roster: 'Project Roster', team: 'Field Production Team' };
   const icon = d => `<svg class="svg-icon" viewBox="0 0 24 24">${d}</svg>`;
   const IC = {
+    team: icon('<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><path d="M3 16h7M3 20h7M14 16h7M14 20h7"/>'),
     charter: icon('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 12h8M8 16h5"/>'),
     roster: icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'),
     back: icon('<path d="M19 12H5M12 19l-7-7 7-7"/>'), save: icon('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'),
@@ -101,6 +102,12 @@
     .pd-list-t td.table-empty{grid-column:1/-1}
     .pd-bar{justify-content:stretch;margin:0 -4px}.pd-bar .btn-small{flex:1}.pd-state{flex-basis:100%}
   }
+  .pd-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+  .pd-person{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:center;background:#fff}
+  .pd-role{display:flex;align-items:center;justify-content:center;min-height:46px;padding:6px 8px;background:#eef3f9;color:var(--navy);font-size:11px;font-weight:700;text-transform:uppercase}
+  .pd-person img{width:150px;height:150px;object-fit:cover;margin:12px auto 4px}
+  .pd-who{padding:6px 10px 14px}.pd-who b,.pd-who span{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.6}.pd-who b{font-size:13px}
+  @media (max-width:760px){.pd-team{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pd-person img{width:100px;height:100px}}
   </style>`);
 
   /* ---------- data: dimuat saat proyek dipilih, lalu disimpan di memori ---------- */
@@ -154,16 +161,16 @@
     const view = $(VIEW[S.type]), ok = ready();
     view.innerHTML = `<div class="section-card">
       <div class="section-toolbar"><div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]}</h2>
-        <span class="section-hint">Pilih proyek aktif untuk membuat atau membuka dokumen.</span></div>${logoSvg('class="pd-logo"')}</div>
+        <span class="section-hint">${S.type === 'team' ? 'Pilih proyek. Susunan tim diambil dari Project Charter yang sudah disimpan.' : 'Pilih proyek aktif untuk membuat atau membuka dokumen.'}</span></div>${logoSvg('class="pd-logo"')}</div>
       <div class="adm-filters"><input type="text" class="adm-search" id="pdSearch" placeholder="Cari registrasi, customer, atau revision..." value="${h(query)}"></div>
       <div class="table-container"><table class="adm-table pd-t pd-list-t"><thead><tr><th>Revision</th><th>A/C</th><th>Customer</th><th>Hangar</th><th>Maintenance</th>${ok ? '<th>Status</th>' : ''}<th></th></tr></thead><tbody id="pdRows"></tbody></table></div></div>`;
     const draw = () => {
       const q = norm(query);
       const rows = projects().filter(p => norm([p.key, p.reg, p.cust, p.maint, p.acType].join('')).includes(q)).map(p => {
-        const d = docOf(S.type, p.key);
-        const status = d ? `<span class="pill pill-closed">Tersimpan</span><br><span class="section-hint">${h(d.updatedAt)} ${h(d.updatedBy)}</span>` : '<span class="pill pill-pend">Belum dibuat</span>';
+        const d = docOf(S.type === 'team' ? 'charter' : S.type, p.key);
+        const status = S.type === 'team' ? (d ? '<span class="pill pill-closed">Charter tersimpan</span>' : '<span class="pill pill-pend">Charter belum diisi</span>') : d ? `<span class="pill pill-closed">Tersimpan</span><br><span class="section-hint">${h(d.updatedAt)} ${h(d.updatedBy)}</span>` : '<span class="pill pill-pend">Belum dibuat</span>';
         return `<tr><td data-l="Revision"><b>${h(p.key)}</b>${window.tbWo ? tbWo.tag(p.key) : ''}</td><td data-l="A/C"><b>${h(p.reg)}</b> ${h(p.acType)}</td><td data-l="Customer">${h(p.cust)}</td><td data-l="Hangar">${h(p.hangar)}</td><td data-l="Maintenance">${h(p.maint)}</td>${ok ? `<td data-l="Status">${status}</td>` : ''}
-          <td class="pd-act"><button class="btn-row ${ok && !d ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${ok && !d ? 'Buat' : 'Buka'}</button></td></tr>`;
+          <td class="pd-act"><button class="btn-row ${ok && !d && S.type !== 'team' ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${S.type === 'team' ? 'Lihat' : ok && !d ? 'Buat' : 'Buka'}</button></td></tr>`;
       }).join('');
       $('pdRows').innerHTML = rows || `<tr><td colspan="${ok ? 7 : 6}" class="table-empty">Tidak ada proyek aktif.</td></tr>`;
       view.querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
@@ -229,6 +236,7 @@
     });
   }
   function fill(key) {
+    if (S.type === 'team') { S.data = {}; S.dirty = false; return teamView(); }
     const d = docOf(S.type, key);
     S.data = Object.assign(blank(), d ? JSON.parse(JSON.stringify(d.data)) : {});
     if (d && d.data.mhrs && d.data.mhManual === undefined) S.data.mhManual = true;
@@ -670,6 +678,7 @@
 
   /* ---------- PDF ---------- */
   function printHtml() {
+    if (S.type === 'team') return teamHtml();
     const css = `<style>@page{size:A4;margin:0}@page land{size:A4 landscape;margin:0}
       *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       .pg{width:210mm;height:296.6mm;position:relative;overflow:hidden;page-break-after:always}.pg:last-child{page-break-after:auto}.land{page:land;width:297mm;height:209.8mm}.land svg{display:block}
@@ -695,9 +704,139 @@
     const w = window.open('', '_blank');
     if (!w) { showToast('Izinkan pop-up untuk mencetak.'); return; }
     w.document.write(`<!doctype html><meta charset="utf-8"><title>${h(fileName())}</title>` + printHtml());
-    w.document.close(); w.focus(); setTimeout(() => w.print(), 600);
+    w.document.close(); w.focus();
+    Promise.all([...w.document.images].map(i => i.decode().catch(() => {}))).then(() => setTimeout(() => w.print(), 400));
   }
-  const fileName = () => `${S.type === 'charter' ? 'Q-458 Project Charter' : 'Q-459 Project Roster'} ${proj().reg} ${proj().key}`.replace(/[\\/:*?"<>|]/g, ' ');
+  const fileName = () => `${S.type === 'team' ? 'Field Production Team' : S.type === 'charter' ? 'Q-458 Project Charter' : 'Q-459 Project Roster'} ${proj().reg} ${proj().key}`.replace(/[\\/:*?"<>|]/g, ' ');
+
+  /* ================= Field Production Team (isinya dari Project Charter) ================= */
+  S.photos = {};
+  /* urutan mengikuti contoh Field Production Team; jabatan lain menyusul sesuai urutan form */
+  const FIRST = ['Project Leader', 'Production Control', 'Planning Engineering', 'Material Purchaser', 'Fleet Logistic Controller', 'Structure Supervisor', 'Cabin Supervisor', 'Production Manager'];
+  /* satu kartu per orang yang diisi di Project Charter yang sudah disimpan */
+  function teamMembers() {
+    const d = docOf('charter', S.key); if (!d) return [];
+    const roles = d.data.roles || {};
+    const order = uniq(FIRST.concat(allRoles().filter(r => r !== GM && r !== PO), Object.keys(roles).filter(r => r !== GM && r !== PO), [PO, GM]));
+    const out = [];
+    order.forEach(role => (roles[role] || []).forEach(m => {
+      if (!String(m.name || '').trim()) return;
+      const e = (m.no && S.emp.find(x => x.no === m.no)) || S.emp.find(x => norm(x.name) === norm(m.name));
+      out.push({ role, name: m.name.trim(), no: e ? e.no : (m.no || ''), email: m.email || (e ? e.email : ''), phone: saved(m) || m.contact || '' });
+    }));
+    return out;
+  }
+  const NOPHOTO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100"><rect width="100" height="100" fill="#eef1f5"/><circle cx="50" cy="38" r="17" fill="#b7c0cc"/><path d="M18 92c2-22 16-32 32-32s30 10 32 32z" fill="#b7c0cc"/></svg>');
+  const photoOf = m => S.photos[m.no] || NOPHOTO;
+  async function loadPhotos(list) {
+    const need = uniq(list.map(m => m.no)).filter(no => S.photos[no] === undefined);
+    for (let i = 0; i < need.length; i += 12) {
+      const part = need.slice(i, i + 12);
+      const r = await new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no).pdGetPhotos(part));
+      if (!r || !r.status) throw new Error((r && r.msg) || 'Foto gagal dimuat.');
+      part.forEach(n => { S.photos[n] = r.photos[n] || ''; });
+    }
+  }
+  const teamTitles = () => {
+    const d = docOf('charter', S.key), p = proj(), wo = (window.tbWo && tbWo.get(S.key)) || d.data.wo || '';
+    return ['FIELD PRODUCTION TEAM', `${p.reg}/${p.acType}/${p.maint}/${p.cust}`, `${p.key}/${wo}/ (${fmtDate(p.start)} - ${fmtDate(p.finish)})`];
+  };
+  const chunk = (a, n) => a.reduce((o, x, i) => { if (i % n === 0) o.push([]); o[o.length - 1].push(x); return o; }, []);
+
+  function teamView() {
+    const p = proj(), view = $(VIEW.team), d = docOf('charter', S.key), list = teamMembers();
+    const need = uniq(list.map(m => m.no)).filter(no => S.photos[no] === undefined);
+    const toCharter = () => { const key = S.key; window.switchTab('charter'); if (ready()) open(key); };
+    view.innerHTML = `<div class="section-card"><div class="section-toolbar">
+        <div><h2 class="section-title">${IC.team} ${TITLE.team} : ${h(p.reg)}</h2><span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}</span></div>${logoSvg('class="pd-logo"')}</div>
+        <div class="pd-actions"><button class="btn-small btn-secondary" id="pdBack">${IC.back} Kembali</button>
+        ${isViewOnly ? '' : `<button class="btn-small btn-secondary" id="pdCharter">${IC.charter} Ubah di Project Charter</button>`}</div></div>
+      ${list.length ? `<div class="section-card"><div class="pd-head">${teamTitles().map(h).join('<br>')}</div>
+        <div class="pd-team">${list.map(m => `<div class="pd-person"><div class="pd-role">${h(m.role)}</div><img src="${photoOf(m)}" alt="Foto ${h(m.name)}">
+          <div class="pd-who"><b>${h(m.name)}</b><span>HP: ${h(m.phone) || '-'}</span><span>${h(m.email) || '-'}</span></div></div>`).join('')}</div></div>
+        <div class="pd-bar"><span class="pd-state">${need.length ? 'Memuat foto...' : list.length + ' orang, data per ' + h(d.updatedAt)}</span>
+          <button class="btn-small btn-secondary" id="pdPrint" ${need.length ? 'disabled' : ''}>${IC.pdf} Ekspor PDF</button>
+          <button class="btn-small btn-primary" id="pdXlsx" ${need.length ? 'disabled' : ''}>${IC.xls} Ekspor Excel</button></div>`
+      : `<div class="section-card"><div class="pd-loading">${d ? 'Project Charter proyek ini belum memuat nama personel.' : 'Project Charter proyek ini belum diisi. Lengkapi dan simpan Project Charter terlebih dahulu.'}</div></div>`}`;
+    $('pdBack').onclick = () => { S.key = ''; list_(); };
+    if ($('pdCharter')) $('pdCharter').onclick = toCharter;
+    if ($('pdPrint')) { $('pdPrint').onclick = () => print_(); $('pdXlsx').onclick = excel; }
+    if (need.length) {
+      const key = S.key;
+      loadPhotos(list).catch(e => { showToast(e.message || 'Foto gagal dimuat.'); need.forEach(n => { S.photos[n] = ''; }); })
+        .then(() => { if (S.type === 'team' && S.key === key) teamView(); });
+    }
+  }
+  const list_ = () => list();
+
+  const WM = 'FOR REFERENCE ONLY';
+  function teamHtml() {
+    const pages = chunk(chunk(teamMembers(), 4), 2), t = teamTitles();
+    const block = row => `<table style="width:${row.length * 68}mm">
+      <tr class="r">${row.map(m => `<th>${h(m.role)}</th>`).join('')}</tr>
+      <tr class="f">${row.map(m => `<td><img src="${photoOf(m)}"></td>`).join('')}</tr>
+      <tr class="i">${row.map(m => `<td><b>${h(m.name)}</b><br>HP: ${h(m.phone) || '-'}<br>${h(m.email) || '-'}</td>`).join('')}</tr></table>`;
+    return `<style>@page{size:A4 landscape;margin:0}
+      *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .pg{width:297mm;height:209.6mm;position:relative;overflow:hidden;page-break-after:always}.pg:last-child{page-break-after:auto}
+      .frame{position:absolute;left:8mm;top:7mm;width:281mm;height:190mm;border:.35mm solid #000}
+      .hd{display:flex;align-items:center;justify-content:space-between;height:15mm;padding:0 4mm;border-bottom:.35mm solid #000}.hd svg{height:10mm;width:47.8mm}.hd b{font-size:14pt;color:#3a3a3a}
+      .tt{height:19mm;display:flex;flex-direction:column;justify-content:center;text-align:center;font-weight:bold;font-size:10.5pt;line-height:1.45}.tt span:first-child{font-size:13pt;color:#1f4e8c}
+      table{margin:0 auto 4mm;border-collapse:collapse;table-layout:fixed}th,td{border:.25mm solid #000;text-align:center;vertical-align:middle;padding:1mm 1.5mm;overflow-wrap:anywhere}
+      .r th{height:9mm;font-size:8.5pt;text-transform:uppercase;background:#c9e4a8}.f td{height:43mm}.f img{width:40mm;height:40mm;object-fit:cover;display:block;margin:0 auto}
+      .i td{height:20mm;font-size:8.5pt;line-height:1.45}.i b{font-size:9.5pt}
+      .wm{position:absolute;left:0;top:92mm;width:297mm;text-align:center;font-size:54pt;font-weight:bold;letter-spacing:2mm;color:rgba(0,0,0,.09);transform:rotate(-28deg);pointer-events:none;white-space:nowrap}
+      .foot{position:absolute;right:8mm;bottom:5mm;font-size:9pt}</style>` +
+      pages.map((rows, i) => `<div class="pg"><div class="frame"><div class="hd">${logoSvg()}<b>AIRCRAFT MAINTENANCE PROJECT CHARTER</b></div>
+        <div class="tt">${t.map(x => `<span>${h(x)}</span>`).join('')}</div>${rows.map(block).join('')}</div>
+        <div class="wm">${WM}</div><div class="foot">Page ${i + 1} of ${pages.length}</div></div>`).join('');
+  }
+
+  function watermarkPng(w, ht) {
+    const c = document.createElement('canvas'); c.width = w; c.height = ht;
+    const x = c.getContext('2d');
+    x.translate(w / 2, ht / 2); x.rotate(-Math.atan(ht / w) * 0.85);
+    x.font = `bold ${Math.round(w / 17)}px Arial`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(0,0,0,0.09)'; x.fillText(WM, 0, 0);
+    return c.toDataURL('image/png');
+  }
+  async function teamWorkbook() {
+    await loadExcel();
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(TITLE.team, {
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.3, right: 0.3, top: 0.3, bottom: 0.45, header: 0.1, footer: 0.2 }, printTitlesRow: '1:4' },
+      views: [{ showGridLines: false }] });
+    ws.columns = Array(8).fill({ width: 18.3 });
+    ws.headerFooter.oddFooter = '&R&"Arial"&9Page &P of &N';
+    const CELL = 133, PHOTO = 148, EMU = 9525, pt = mm => mm * 2.835;
+    await banner(wb, ws, 8, 'AIRCRAFT MAINTENANCE PROJECT CHARTER', 14);
+    teamTitles().forEach((t, i) => { put(ws, i + 2, 1, 8, 1, t, { bold: true, size: i ? 11 : 13, a: 'center', v: 'middle' }); ws.getRow(i + 2).height = pt(6); });
+    const mark = wb.addImage({ base64: watermarkPng(1060, 520), extension: 'png' });
+    let r = 5;
+    const all = chunk(chunk(teamMembers(), 4), 2);
+    for (const [p, rows] of all.entries()) {
+      const top = r;
+      for (const row of rows) {
+        const start = 1 + (4 - row.length);
+        ws.getRow(r).height = pt(9); ws.getRow(r + 1).height = pt(42); ws.getRow(r + 2).height = pt(20);
+        for (const [i, m] of row.entries()) {
+          const c = start + i * 2;
+          put(ws, r, c, 2, 1, m.role.toUpperCase(), { bold: true, size: 9, a: 'center', v: 'middle', fill: FILL.green, border: BOX });
+          put(ws, r + 1, c, 2, 1, '', { border: BOX });
+          put(ws, r + 2, c, 2, 1, { richText: [{ text: m.name + '\n', font: { name: 'Arial', size: 10, bold: true } }, { text: `HP: ${m.phone || '-'}\n${m.email || '-'}`, font: { name: 'Arial', size: 9 } }] }, { a: 'center', v: 'middle' });
+          const src = S.photos[m.no] || await svgPng(decodeURIComponent(NOPHOTO.split(',')[1]), 400, 400);
+          {
+            const id = wb.addImage({ base64: src, extension: /^data:image\/png/.test(src) ? 'png' : 'jpeg' });
+            const off = CELL - PHOTO / 2;
+            ws.addImage(id, { tl: { nativeCol: c - 1 + (off >= CELL ? 1 : 0), nativeColOff: (off % CELL) * EMU, nativeRow: r, nativeRowOff: 5 * EMU }, ext: { width: PHOTO, height: PHOTO } });
+          }
+        }
+        r += 3; ws.getRow(r).height = pt(4); r++;
+      }
+      ws.addImage(mark, { tl: { nativeCol: 0, nativeColOff: 0, nativeRow: top - 1, nativeRowOff: 0 }, ext: { width: CELL * 8, height: 520 } });
+      if (p < all.length - 1) ws.getRow(r - 1).addPageBreak();
+    }
+    return wb;
+  }
 
   /* ---------- Excel ---------- */
   const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -738,6 +877,7 @@
     return c.toDataURL('image/png');
   }
   async function buildWorkbook() {
+    if (S.type === 'team') return teamWorkbook();
     const wb = new ExcelJS.Workbook();
     if (S.type === 'roster') {
       const ws = sheet(wb, 'Project Roster', RW, { left: 0.27, right: 0.27, top: 0.45, bottom: 0.55, header: 0.2, footer: 0.3 }, '&L&"Arial"&9Form No.: GMF/Q-459&R&"Arial"&9Page &P of &N');
