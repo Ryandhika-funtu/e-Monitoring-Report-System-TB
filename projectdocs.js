@@ -44,10 +44,13 @@
   .pd-wrap input[data-k=name]{min-width:200px}.pd-wrap input[data-k=email]{min-width:200px}
   .pd-roster td,.pd-roster th{padding:8px 6px}.pd-roster td:nth-child(2){min-width:130px}.pd-roster td:nth-child(6){white-space:pre}.pd-roster td:nth-child(8){min-width:200px}
   .pd-roster td:last-child button{display:block;width:100%;margin:0 0 4px}
+  .pd-loading{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:40px 12px;color:var(--muted)}
+  .pd-spin{width:18px;height:18px;border:2px solid var(--line-2);border-top-color:var(--navy);border-radius:50%;animation:pdspin .8s linear infinite}
+  @keyframes pdspin{to{transform:rotate(360deg)}}
   .pd-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
   </style>`);
 
-  /* ---------- data: dimuat sekali di latar belakang, lalu disimpan di memori ---------- */
+  /* ---------- data: dimuat saat proyek dipilih, lalu disimpan di memori ---------- */
   let pending = null;
   function fetchData() {
     if (pending) return pending;
@@ -64,24 +67,18 @@
     return pending;
   }
   const ready = () => S.loaded && S.user === currentEmpid;
-  const preload = setInterval(() => {
-    if (currentEmpid && globalData.length && !ready()) fetchData().catch(() => {});
-    if (ready()) clearInterval(preload);
-  }, 2000);
 
   /* ---------- navigasi ---------- */
   const baseSwitch = window.switchTab;
   window.switchTab = function (name) {
-    Object.values(VIEW).forEach(v => { if ($(v)) $(v).style.display = 'none'; });
+    /* kedua menu memakai ID elemen yang sama, jadi isi menu lama harus dibuang */
+    Object.values(VIEW).forEach(v => { if ($(v)) { $(v).style.display = 'none'; $(v).innerHTML = ''; } });
     Object.values(TAB).forEach(t => { if ($(t)) $(t).classList.remove('active'); });
     if (!VIEW[name]) return baseSwitch(name);
     baseSwitch('__none__');
     $(TAB[name]).classList.add('active'); $(VIEW[name]).style.display = 'block';
     S.type = name; S.key = ''; S.data = null; S.dirty = false;
     list();
-    if (!ready() || Date.now() - S.at > 120000) fetchData()
-      .then(() => { if (S.type === name && !S.key) list(); })
-      .catch(e => showToast('Gagal memuat data: ' + (e && e.message)));
   };
 
   /* ---------- daftar proyek aktif ---------- */
@@ -99,18 +96,18 @@
     const view = $(VIEW[S.type]), ok = ready();
     view.innerHTML = `<div class="section-card">
       <div class="section-toolbar"><div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]}</h2>
-        <span class="section-hint">${ok ? 'Pilih proyek aktif untuk membuat atau membuka dokumen.' : 'Menyiapkan data pegawai dan dokumen...'}</span></div>${logoSvg('class="pd-logo"')}</div>
+        <span class="section-hint">Pilih proyek aktif untuk membuat atau membuka dokumen.</span></div>${logoSvg('class="pd-logo"')}</div>
       <div class="adm-filters"><input type="text" class="adm-search" id="pdSearch" placeholder="Cari registrasi, customer, atau revision..." value="${h(query)}"></div>
-      <div class="table-container"><table class="adm-table"><thead><tr><th>Revision</th><th>A/C</th><th>Customer</th><th>Hangar</th><th>Maintenance</th><th>Status</th><th></th></tr></thead><tbody id="pdRows"></tbody></table></div></div>`;
+      <div class="table-container"><table class="adm-table"><thead><tr><th>Revision</th><th>A/C</th><th>Customer</th><th>Hangar</th><th>Maintenance</th>${ok ? '<th>Status</th>' : ''}<th></th></tr></thead><tbody id="pdRows"></tbody></table></div></div>`;
     const draw = () => {
       const q = norm(query);
       const rows = projects().filter(p => norm([p.key, p.reg, p.cust, p.maint, p.acType].join('')).includes(q)).map(p => {
         const d = docOf(S.type, p.key);
-        const status = !ok ? '<span class="pill pill-open">Memeriksa...</span>' : d ? `<span class="pill pill-closed">Tersimpan</span><br><span class="section-hint">${h(d.updatedAt)} ${h(d.updatedBy)}</span>` : '<span class="pill pill-pend">Belum dibuat</span>';
-        return `<tr><td>${h(p.key)}</td><td><b>${h(p.reg)}</b> ${h(p.acType)}</td><td>${h(p.cust)}</td><td>${h(p.hangar)}</td><td>${h(p.maint)}</td><td>${status}</td>
-          <td><button class="btn-row ${d ? '' : 'btn-row-primary'}" data-open="${h(p.key)}" ${ok ? '' : 'disabled'}>${d ? 'Buka' : 'Buat'}</button></td></tr>`;
+        const status = d ? `<span class="pill pill-closed">Tersimpan</span><br><span class="section-hint">${h(d.updatedAt)} ${h(d.updatedBy)}</span>` : '<span class="pill pill-pend">Belum dibuat</span>';
+        return `<tr><td>${h(p.key)}</td><td><b>${h(p.reg)}</b> ${h(p.acType)}</td><td>${h(p.cust)}</td><td>${h(p.hangar)}</td><td>${h(p.maint)}</td>${ok ? `<td>${status}</td>` : ''}
+          <td><button class="btn-row ${ok && !d ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${ok && !d ? 'Buat' : 'Buka'}</button></td></tr>`;
       }).join('');
-      $('pdRows').innerHTML = rows || '<tr><td colspan="7" class="table-empty">Tidak ada proyek aktif.</td></tr>';
+      $('pdRows').innerHTML = rows || `<tr><td colspan="${ok ? 7 : 6}" class="table-empty">Tidak ada proyek aktif.</td></tr>`;
       view.querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
     };
     $('pdSearch').oninput = e => { query = e.target.value; draw(); };
@@ -155,8 +152,26 @@
       ? { wo: '', jc: '', jcManual: false, mhrs: '', mhManual: false, roles: {}, meetDaily: false, meetCar: false, days: '', time: '', place: '', risks: [{ a: '', b: '' }], problems: [{ a: '', b: '' }], signPO: '', signGM: '', signVP: '' }
       : { wo: '', desc: '', members: [] };
   }
+  /* memuat data di dalam halaman proyek yang dipilih */
   function open(key) {
-    S.key = key; const d = docOf(S.type, key);
+    S.key = key; S.data = null;
+    if (ready() && Date.now() - S.at <= 120000) return fill(key);
+    const type = S.type, p = proj(), view = $(VIEW[type]);
+    const here = () => S.type === type && S.key === key && S.data === null && view.style.display !== 'none';
+    const screen = body => {
+      view.innerHTML = card(`${IC[type]} ${TITLE[type]} : ${h(p.reg)}`, body,
+        `<button class="btn-small btn-secondary" id="pdBack">${IC.back} Kembali</button>`, `${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}`);
+      $('pdBack').onclick = () => { S.key = ''; list(); };
+    };
+    screen('<div class="pd-loading" role="status"><span class="pd-spin"></span>Memuat data proyek...</div>');
+    fetchData().then(() => { if (here()) fill(key); }).catch(e => {
+      if (!here()) return;
+      screen(`<div class="pd-loading">Gagal memuat data: ${h(e && e.message)} <button class="btn-small btn-primary" id="pdRetry">Coba lagi</button></div>`);
+      $('pdRetry').onclick = () => open(key);
+    });
+  }
+  function fill(key) {
+    const d = docOf(S.type, key);
     S.data = Object.assign(blank(), d ? JSON.parse(JSON.stringify(d.data)) : {});
     if (d && d.data.mhrs && d.data.mhManual === undefined) S.data.mhManual = true;
     applyDefaults(!d);
