@@ -147,6 +147,7 @@ const formSchema = [
   { name: "Project Owner", type: "datalist", listId: "ownerList", group: "Project Details" },
   { name: "Maintenance Type", type: "text", group: "Project Details" },
   { name: "Revision", type: "text", group: "Project Details" },
+  { name: "WO Number", type: "text", group: "Project Details", ignoreSave: true },
   { name: "TAT", type: "calc", group: "Schedule" },
   { name: "Start Date", type: "date", group: "Schedule" },
   { name: "Plan RTS", type: "date", group: "Schedule" },
@@ -911,7 +912,7 @@ function renderDashboardTable() {
     const hg = String(r[COL.HANGAR] || ''), lc = String(r[COL.LOC] || '');
     const hangarSub = (hg && !lc.toUpperCase().includes(hg.toUpperCase())) ? `<div class="ac-sub">${esc(hg)}</div>` : '';
     html += `<tr>
-      <td><span class="rev-pill">${esc(r[COL.REV] || '-')}</span></td>
+      <td><span class="rev-pill">${esc(r[COL.REV] || '-')}</span>${window.tbWo ? tbWo.tag(r[COL.REV]) : ''}</td>
       <td><div class="ac-cell">${esc(r[COL.AC_REG] || '-')}</div><div class="ac-sub">${esc(r[COL.AC_TYPE] || '')}</div></td>
       <td>${esc(r[COL.CUST] || '-')}</td>
       <td class="nw">${esc(r[COL.MAINT_TYPE] || '-')}</td>
@@ -1142,6 +1143,11 @@ function showInputForm(dataIndex = null) {
     if (col.ignoreSave) { 
         let field = document.getElementById("f_" + col.name);
         field.value = ""; 
+        if (col.name === "WO Number") {
+            delete field.dataset.touched;
+            field.placeholder = "Contoh: WO-ATC-CHK-24-0170";
+            if (window.tbWo) { field.value = dataIndex !== null ? tbWo.get(globalData[dataIndex].fullRow[10]) : ""; tbWo.load(true); }
+        }
         if (col.name === "Barchart Revision" && dataIndex !== null) {
             field.readOnly = true;
             field.style.backgroundColor = "#e9ecef";
@@ -1439,6 +1445,8 @@ function saveReport() {
           google.script.run.withSuccessHandler(res => { 
             setLoading("saveBtn","saveSpin",false); 
             if(res.status) { 
+                const woField = document.getElementById("f_WO Number");
+                if (window.tbWo && woField.dataset.touched) tbWo.save(document.getElementById("f_Revision").value, document.getElementById("f_AC Reg").value, woField.value);
                 document.getElementById("inputPage").style.display = "none";
                 document.getElementById("mainWorkspacePage").style.display = "block";
                 if (typeof refreshDataLatarBelakang === 'function') refreshDataLatarBelakang('dashboard');
@@ -4166,7 +4174,7 @@ function renderGanttTable() {
 
       let tr = document.createElement("tr");
       tr.innerHTML = `
-        <td><b>${esc(rev)}</b></td><td>${esc(ac)}</td><td>${esc(type)}</td><td>${esc(cust)}</td>
+        <td><b>${esc(rev)}</b>${window.tbWo ? tbWo.tag(rev) : ''}</td><td>${esc(ac)}</td><td>${esc(type)}</td><td>${esc(cust)}</td>
         <td style="text-align:center;"><b><span style="color:#8c5703;">${esc(revCountDisplay)}</span></b></td>
         <td><span style="font-size:11px;">${esc(lastEditedBy)}</span></td>
         <td style="text-align:center; white-space:nowrap;">${btnHtml}</td>
@@ -4277,7 +4285,7 @@ function exportGanttPdfDirectly(rev, ac) {
         maintType: r[9] || "",
         customer: r[4] || "",
         revision: rev,
-        wo: savedData.wo || "",
+        wo: (window.tbWo && tbWo.get(rev)) || savedData.wo || "",
         startDate: startDateStr,
         endDate: endDateStr,
         leader: savedData.leader || "",
@@ -4378,6 +4386,8 @@ function openGanttForm(index, mode) {
   document.getElementById('ganttHighlightContainer').innerHTML = "";
 
   document.getElementById('g_revision').value = row[10] || "";
+  fillGanttWo("");
+  if (window.tbWo) tbWo.load(true);
   document.getElementById('g_acReg').value = row[3] || "";
   document.getElementById('g_maintType').value = row[9] || ""; 
   document.getElementById('g_acType').value = row[7] || ""; 
@@ -4425,19 +4435,25 @@ function openGanttForm(index, mode) {
                   let tasksToRestore = savedData.tasks ? savedData.tasks : savedData; 
                   restoreGanttTasks(tasksToRestore);
                   
-                  if(savedData.wo) document.getElementById('g_wo').value = savedData.wo;
+                  fillGanttWo(savedData.wo);
                   if(savedData.leader) document.getElementById('g_signLeader').value = savedData.leader;
                   if(savedData.owner) document.getElementById('g_signOwner').value = savedData.owner;
                   if(savedData.divHead) document.getElementById('g_signDivHead').value = savedData.divHead;
               } catch(e) { console.error("Gagal memuat histori task", e); }
           } else {
-              document.getElementById('g_wo').value = "";
+              fillGanttWo("");
               document.getElementById('g_signLeader').value = "";
               document.getElementById('g_signDivHead').value = "";
           }
       }
       applyGanttMode();
   }).getOrdersForDailyMenu(row[10], row[3]);
+}
+
+// WO Number berasal dari Daily Report; histori Gantt lama hanya dipakai bila Daily Report belum diisi.
+function fillGanttWo(saved) {
+  const rev = document.getElementById('g_revision').value;
+  document.getElementById('g_wo').value = (window.tbWo && tbWo.get(rev)) || saved || "";
 }
 
 // FUNGSI BARU: Mengisi Dropdown Revisi
@@ -4474,7 +4490,7 @@ function loadGanttRevisionVersion() {
                 let tasksToRestore = savedData.tasks ? savedData.tasks : savedData; 
                 restoreGanttTasks(tasksToRestore);
                 
-                if(savedData.wo) document.getElementById('g_wo').value = savedData.wo;
+                fillGanttWo(savedData.wo);
                 if(savedData.leader) document.getElementById('g_signLeader').value = savedData.leader;
                 if(savedData.owner) document.getElementById('g_signOwner').value = savedData.owner;
                 if(savedData.divHead) document.getElementById('g_signDivHead').value = savedData.divHead;

@@ -16,38 +16,91 @@
     roster: icon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'),
     back: icon('<path d="M19 12H5M12 19l-7-7 7-7"/>'), save: icon('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'),
     pdf: icon('<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>'),
-    xls: icon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'), plus: icon('<path d="M12 5v14M5 12h14"/>')
+    xls: icon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'), plus: icon('<path d="M12 5v14M5 12h14"/>'),
+    trash: icon('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/>'),
+    edit: icon('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), check: icon('<path d="M20 6L9 17l-5-5"/>'),
+    copy: icon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>')
   };
 
   document.head.insertAdjacentHTML('beforeend', `<style>
-  #viewCharter .section-card table,#viewRoster .section-card table,.pd-modal table{min-width:0}
+  #viewCharter .section-card table,#viewRoster .section-card table,.pd-modal table{min-width:0;width:100%}
+  #viewCharter .section-card,#viewRoster .section-card{margin-bottom:16px}
   .pd-logo{height:30px;width:auto;display:block}
-  .pd-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pd-actions .btn-small{margin:0;gap:6px}
-  .pd-actions select{width:auto;max-width:280px;height:32px;padding-top:0;padding-bottom:0;font-size:12px}
-  .pd-info{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px 20px}
+  .pd-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pd-actions .btn-small{margin:0;gap:6px;min-height:36px}
+  .pd-bar{position:sticky;bottom:0;z-index:30;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:0 -6px 18px rgba(0,30,60,.08)}
+  .pd-bar .btn-small{margin:0;gap:6px;min-height:40px;padding-left:16px;padding-right:16px;justify-content:center}
+  .pd-state{margin-right:auto;font-size:12px;color:var(--muted)}.pd-state.on{color:#b45309;font-weight:600}
+  .pd-info{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px 20px}
   .pd-info span{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.pd-info b{font-weight:600}
+  .pd-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 18px;align-items:end}
+  .pd-fields .form-group{grid-column:auto!important;margin:0}.pd-fields input{width:100%}
+  .pd-hint{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
   .pd-resp{white-space:pre-line;font-size:12px;color:var(--muted);margin:-8px 0 12px}
-  .pd-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--radius-sm)}
-  .pd-wrap table td{vertical-align:top}.pd-pre{white-space:pre-line}.pd-c{text-align:center}
-  .pd-roster th{border-right:1px solid var(--line);text-align:center}.pd-roster td{border-right:1px solid var(--line);font-size:12.5px}
-  .pd-roster textarea{min-width:90px;font-size:12px}.pd-scope{margin:0;padding-left:18px}
+  .pd-t{border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:var(--radius-sm)}
+  .pd-t thead th{background:#f8fafd;text-align:left;padding:10px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .pd-t td{padding:8px 10px;vertical-align:middle;border-top:1px solid var(--line)}
+  .pd-t input,.pd-t textarea{width:100%;min-width:0;margin:0}.pd-t textarea{resize:vertical;min-height:62px;display:block}
+  .pd-t .pd-act{width:1%;white-space:nowrap;text-align:right}
+  .pd-fn{font-weight:600;color:var(--navy);font-size:12.5px}
+  .pd-ic{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;margin:0 0 0 4px;padding:0 9px;border-radius:8px}
+  .pd-ic .svg-icon{width:16px;height:16px}.pd-ic span{display:none}
+  .pd-add{width:100%;margin:10px 0 0;justify-content:center;gap:6px;min-height:40px;border-style:dashed}
+  .pd-roster thead th{text-align:center;border-right:1px solid var(--line)}
+  .pd-roster td{font-size:12.5px;vertical-align:top;border-right:1px solid var(--line);text-align:center}
+  .pd-roster td.pd-l{text-align:left}.pd-roster td:last-child,.pd-roster th:last-child{border-right:0}
+  .pd-roster .pd-pre{white-space:pre-line}.pd-roster textarea{min-width:96px;font-size:12px}
+  .pd-scope{margin:0;padding-left:18px}
+  .pd-roster tr.pd-new td{background:#fff4d6;border-top:2px solid #f0a020;border-bottom:2px solid #f0a020;animation:pdflash 1s ease 2}
+  @keyframes pdflash{50%{background:#ffe3a0}}
+  .pd-badge{display:inline-block;margin-bottom:4px;padding:1px 8px;border-radius:99px;background:#f0a020;color:#fff;font-size:10px;font-weight:700;text-transform:uppercase}
   .pd-head{text-align:center;font-weight:700;color:var(--navy);line-height:1.8;margin-bottom:16px}
   .pd-seg{display:inline-flex;border:1px solid var(--line-2);border-radius:8px;overflow:hidden;margin-bottom:6px}
-  .pd-seg button{background:#fff;color:var(--muted);border-radius:0;padding:5px 12px;font-size:12px}.pd-seg button.on{background:var(--navy);color:#fff}
-  .pd-contact{display:flex;gap:6px;align-items:center}.pd-contact input{min-width:130px}
-  .pd-check{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
-  .pd-modal{max-width:860px;text-align:left}.pd-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
+  .pd-seg button{background:#fff;color:var(--muted);border-radius:0;padding:6px 14px;font-size:12px;margin:0}.pd-seg button.on{background:var(--navy);color:#fff}
+  .pd-contact{display:flex;gap:6px;align-items:center}
+  .pd-check{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}.pd-check input{width:auto;margin-top:2px}
+  .pd-modal{max-width:860px;width:calc(100% - 24px);max-height:92vh;overflow:auto;text-align:left}
+  .pd-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
   .pd-list{height:170px;overflow:auto;border:1px solid var(--line);border-radius:var(--radius-sm);padding:6px 10px}
-  .pd-list label{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:12.5px;cursor:pointer}
+  .pd-list label{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:12.5px;cursor:pointer}.pd-list input{width:auto;margin:0}
   .pd-results{max-height:260px}
   .pd-label{display:block;margin-bottom:4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-  .pd-wrap input[data-k=name]{min-width:200px}.pd-wrap input[data-k=email]{min-width:200px}
-  .pd-roster td,.pd-roster th{padding:8px 6px}.pd-roster td:nth-child(2){min-width:130px}.pd-roster td:nth-child(6){white-space:pre}.pd-roster td:nth-child(8){min-width:200px}
-  .pd-roster td:last-child button{display:block;width:100%;margin:0 0 4px}
+  .pd-tpl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+  .pd-tpl button{margin:0}
+  .pd-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
   .pd-loading{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:40px 12px;color:var(--muted)}
   .pd-spin{width:18px;height:18px;border:2px solid var(--line-2);border-top-color:var(--navy);border-radius:50%;animation:pdspin .8s linear infinite}
   @keyframes pdspin{to{transform:rotate(360deg)}}
-  .pd-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+  /* layar sempit: setiap baris tabel menjadi kartu */
+  @media (max-width:760px),(max-width:1180px) and (min-width:901px){
+    .pd-roster,.pd-roster tbody,.pd-roster tr,.pd-roster td{display:block;width:auto}
+  }
+  @media (max-width:760px){
+    .pd-t,.pd-t tbody,.pd-t tr,.pd-t td{display:block;width:auto!important}
+  }
+  @media (max-width:760px),(max-width:1180px) and (min-width:901px){
+    .pd-roster{border:0}.pd-roster thead{display:none}
+    .pd-roster tr{border:1px solid var(--line);border-radius:10px;margin-bottom:12px;padding:6px 0;overflow:hidden}
+    .pd-roster td{display:grid!important;grid-template-columns:110px minmax(0,1fr);gap:10px;text-align:left;border:0!important;padding:5px 12px}
+    .pd-roster td:before{content:attr(data-l);font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
+    .pd-roster td.pd-act{display:flex!important;justify-content:flex-end;border-top:1px solid var(--line)!important;margin-top:4px;padding-top:8px}
+    .pd-roster td.pd-act:before,.pd-roster td.table-empty:before{content:none}.pd-roster td.table-empty{display:block!important}
+    .pd-roster .pd-ic span{display:inline;font-size:12px}
+    .pd-roster tr.pd-new{border:2px solid #f0a020}.pd-roster tr.pd-new td{border:0!important}
+  }
+  @media (max-width:760px){
+    .pd-t{border:0}.pd-t thead{display:none}
+    .pd-t:not(.pd-roster) tr{border:1px solid var(--line);border-radius:10px;margin-bottom:12px;padding:6px 0}
+    .pd-t:not(.pd-roster) td{border:0;padding:5px 12px;text-align:left}
+    .pd-t:not(.pd-roster) td[data-l]:before{content:attr(data-l);display:block;margin-bottom:3px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
+    .pd-t td.pd-fn:empty{display:none}
+    .pd-t:not(.pd-roster) td.pd-act{display:flex;justify-content:flex-end;width:auto!important}
+    .pd-t:not(.pd-roster) .pd-ic span{display:inline;font-size:12px}
+    #viewCharter .pd-logo,#viewRoster .pd-logo{display:none}
+    .pd-list-t tr{display:grid!important;grid-template-columns:1fr 1fr;padding:10px 0!important}
+    .pd-list-t td.pd-act{grid-column:1/-1}.pd-list-t td.pd-act button{flex:1;min-height:40px;justify-content:center}
+    .pd-list-t td.table-empty{grid-column:1/-1}
+    .pd-bar{justify-content:stretch;margin:0 -4px}.pd-bar .btn-small{flex:1}.pd-state{flex-basis:100%}
+  }
   </style>`);
 
   /* ---------- data: dimuat saat proyek dipilih, lalu disimpan di memori ---------- */
@@ -60,6 +113,7 @@
         pending = null;
         if (!r || !r.status) return no(new Error((r && r.msg) || 'Gagal memuat data.'));
         r.employees.forEach(e => { e.tags = tagsOf(e); });
+        if (window.tbWo) { const w = tbWo.map || {}; r.docs.filter(d => d.type === 'wo').forEach(d => { w[d.key] = { wo: d.data.wo || '', at: d.updatedAt }; }); tbWo.map = w; }
         Object.assign(S, { form: r.form, docs: r.docs, mhrs: r.mhrs, jc: r.jc, contacts: r.contacts, emp: r.employees, loaded: true, at: Date.now(), user });
         ok();
       }).withFailureHandler(e => { pending = null; no(e); }).pdGetAll();
@@ -80,6 +134,10 @@
     S.type = name; S.key = ''; S.data = null; S.dirty = false;
     list();
   };
+  window.pdDirty = () => !!(S.key && S.dirty && shown());
+  window.pdOpen = () => !!(S.key && shown());
+  window.pdDiscard = () => { if (S.key && shown()) { S.key = ''; S.dirty = false; S.data = null; list(); } };
+  const shown = () => { const v = $(VIEW[S.type]); return !!v && v.getClientRects().length > 0; };
 
   /* ---------- daftar proyek aktif ---------- */
   function projects() {
@@ -98,14 +156,14 @@
       <div class="section-toolbar"><div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]}</h2>
         <span class="section-hint">Pilih proyek aktif untuk membuat atau membuka dokumen.</span></div>${logoSvg('class="pd-logo"')}</div>
       <div class="adm-filters"><input type="text" class="adm-search" id="pdSearch" placeholder="Cari registrasi, customer, atau revision..." value="${h(query)}"></div>
-      <div class="table-container"><table class="adm-table"><thead><tr><th>Revision</th><th>A/C</th><th>Customer</th><th>Hangar</th><th>Maintenance</th>${ok ? '<th>Status</th>' : ''}<th></th></tr></thead><tbody id="pdRows"></tbody></table></div></div>`;
+      <div class="table-container"><table class="adm-table pd-t pd-list-t"><thead><tr><th>Revision</th><th>A/C</th><th>Customer</th><th>Hangar</th><th>Maintenance</th>${ok ? '<th>Status</th>' : ''}<th></th></tr></thead><tbody id="pdRows"></tbody></table></div></div>`;
     const draw = () => {
       const q = norm(query);
       const rows = projects().filter(p => norm([p.key, p.reg, p.cust, p.maint, p.acType].join('')).includes(q)).map(p => {
         const d = docOf(S.type, p.key);
         const status = d ? `<span class="pill pill-closed">Tersimpan</span><br><span class="section-hint">${h(d.updatedAt)} ${h(d.updatedBy)}</span>` : '<span class="pill pill-pend">Belum dibuat</span>';
-        return `<tr><td>${h(p.key)}</td><td><b>${h(p.reg)}</b> ${h(p.acType)}</td><td>${h(p.cust)}</td><td>${h(p.hangar)}</td><td>${h(p.maint)}</td>${ok ? `<td>${status}</td>` : ''}
-          <td><button class="btn-row ${ok && !d ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${ok && !d ? 'Buat' : 'Buka'}</button></td></tr>`;
+        return `<tr><td data-l="Revision"><b>${h(p.key)}</b>${window.tbWo ? tbWo.tag(p.key) : ''}</td><td data-l="A/C"><b>${h(p.reg)}</b> ${h(p.acType)}</td><td data-l="Customer">${h(p.cust)}</td><td data-l="Hangar">${h(p.hangar)}</td><td data-l="Maintenance">${h(p.maint)}</td>${ok ? `<td data-l="Status">${status}</td>` : ''}
+          <td class="pd-act"><button class="btn-row ${ok && !d ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${ok && !d ? 'Buat' : 'Buka'}</button></td></tr>`;
       }).join('');
       $('pdRows').innerHTML = rows || `<tr><td colspan="${ok ? 7 : 6}" class="table-empty">Tidak ada proyek aktif.</td></tr>`;
       view.querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
@@ -150,7 +208,7 @@
   function blank() {
     return S.type === 'charter'
       ? { wo: '', jc: '', jcManual: false, mhrs: '', mhManual: false, roles: {}, meetDaily: false, meetCar: false, days: '', time: '', place: '', risks: [{ a: '', b: '' }], problems: [{ a: '', b: '' }], signPO: '', signGM: '', signVP: '' }
-      : { wo: '', desc: '', members: [] };
+      : { wo: '', members: [] };
   }
   /* memuat data di dalam halaman proyek yang dipilih */
   function open(key) {
@@ -175,6 +233,7 @@
     S.data = Object.assign(blank(), d ? JSON.parse(JSON.stringify(d.data)) : {});
     if (d && d.data.mhrs && d.data.mhManual === undefined) S.data.mhManual = true;
     applyDefaults(!d);
+    S.data.wo = (window.tbWo && tbWo.get(key)) || S.data.wo || '';
     S.dirty = false; S.edit = -1; editor();
   }
 
@@ -186,42 +245,72 @@
   const figure = k => S.data[AUTO[k].manual] ? S.data[k] : AUTO[k].value();
 
   /* ---------- kerangka editor ---------- */
+  const woField = () => group('WO Number', `<input type="text" value="${h(S.data.wo)}" readonly placeholder="Belum diisi"><small class="pd-hint">Diisi melalui menu Daily Report.</small>`);
+  const addBtn = (attr, label) => `<button type="button" class="btn-small btn-secondary pd-add" ${attr}>${IC.plus} ${label}</button>`;
+  const delBtn = attr => `<button type="button" class="btn-row btn-row-danger pd-ic" ${attr} title="Hapus" aria-label="Hapus">${IC.trash}<span>Hapus</span></button>`;
+  const touch = () => { S.dirty = true; const t = $('pdState'); if (t) { t.className = 'pd-state on'; t.textContent = 'Ada perubahan yang belum disimpan'; } };
   const card = (title, body, tools, hint) => `<div class="section-card"><div class="section-toolbar"><div><h3 class="section-title">${title}</h3>${hint ? `<span class="section-hint">${hint}</span>` : ''}</div>${tools || ''}</div>${body}</div>`;
   const group = (label, html) => `<div class="form-group"><label>${label}</label>${html}</div>`;
   const field = (label, k, ph) => group(label, `<input type="text" data-f="${k}" value="${h(S.data[k])}" placeholder="${h(ph || '')}" ${isViewOnly ? 'readonly' : ''}>`);
 
   function editor() {
     const p = proj(), ro = isViewOnly, view = $(VIEW[S.type]), y = window.scrollY;
-    const others = S.docs.filter(x => x.type === S.type && x.key !== S.key);
+    const saved_ = docOf(S.type, S.key);
     view.innerHTML = `<div class="section-card"><div class="section-toolbar">
         <div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]} : ${h(p.reg)}</h2><span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}</span></div>${logoSvg('class="pd-logo"')}</div>
       <div class="pd-actions"><button class="btn-small btn-secondary" id="pdBack">${IC.back} Kembali</button>
-        ${ro ? '' : `<button class="btn-small btn-primary" id="pdSave">${IC.save} Simpan</button>`}
+        ${ro ? '' : `<button class="btn-small btn-secondary" id="pdTpl">${IC.copy} Gunakan Template</button>`}
+      </div></div><div id="pdBody"></div>
+      <div class="pd-bar"><span class="pd-state ${S.dirty ? 'on' : ''}" id="pdState">${S.dirty ? 'Ada perubahan yang belum disimpan' : saved_ ? 'Tersimpan ' + h(saved_.updatedAt) : 'Belum pernah disimpan'}</span>
         <button class="btn-small btn-secondary" id="pdPrint">${IC.pdf} Ekspor PDF</button>
         <button class="btn-small btn-secondary" id="pdXlsx">${IC.xls} Ekspor Excel</button>
-        ${ro || !others.length ? '' : `<select id="pdTpl"><option value="">Salin template dari proyek lain...</option>${others.map(x => `<option value="${h(x.key)}">${h(x.reg)} | ${h(x.maint)} | ${h(x.key)}</option>`).join('')}</select>`}
-      </div></div><div id="pdBody"></div>`;
+        ${ro ? '' : `<button class="btn-small btn-primary" id="pdSave">${IC.save} Simpan</button>`}</div>`;
     (S.type === 'charter' ? charterBody : rosterBody)();
-    view.querySelectorAll('[data-f]').forEach(i => i.oninput = () => { S.data[i.dataset.f] = i.value; S.dirty = true; const t = $('pdTitle'); if (t) t.innerHTML = titles().map(h).join('<br>'); });
-    $('pdBack').onclick = () => { if (!S.dirty || confirm('Perubahan belum disimpan. Tetap keluar?')) { S.key = ''; list(); } };
+    view.querySelectorAll('[data-f]').forEach(i => i.oninput = () => { S.data[i.dataset.f] = i.value; touch(); const t = $('pdTitle'); if (t) t.innerHTML = titles().map(h).join('<br>'); });
+    $('pdBack').onclick = () => {
+      const go = () => { S.key = ''; S.dirty = false; list(); };
+      if (!S.dirty) return go();
+      tbConfirm({ title: 'Tinggalkan halaman isian ini?', text: 'Perubahan yang belum Anda simpan akan hilang.', yes: 'Tetap di Halaman', no: 'Tinggalkan Halaman', yesValue: false }).then(leave => { if (leave) go(); });
+    };
     $('pdPrint').onclick = () => print_();
     $('pdXlsx').onclick = excel;
     if ($('pdSave')) $('pdSave').onclick = save;
-    if ($('pdTpl')) $('pdTpl').onchange = ev => copyFrom(ev.target.value);
+    if ($('pdTpl')) $('pdTpl').onclick = templates;
     window.scrollTo(0, y);
   }
   const redraw = () => { S.dirty = true; editor(); };
 
+  function templates() {
+    const others = S.docs.filter(x => x.type === S.type && x.key !== S.key);
+    const box = document.createElement('div');
+    box.className = 'modal-overlay';
+    box.innerHTML = `<div class="modal-box modal-box-lg pd-modal"><h3>Gunakan Template</h3>
+      <div class="section-hint">Pilih dokumen ${TITLE[S.type]} yang sudah tersimpan. WO Number${S.type === 'charter' ? ', angka Statement of Work, dan penanda tangan' : ''} proyek ini tidak ikut diganti.</div>
+      ${others.length ? others.map(x => `<div class="pd-tpl"><div><b>${h(x.reg)}</b> ${h(x.maint)}<br><span class="section-hint">Revision ${h(x.key)} | disimpan ${h(x.updatedAt)} ${h(x.updatedBy)}</span></div><button type="button" class="btn-small btn-primary" data-use="${h(x.key)}">Gunakan</button></div>`).join('')
+        : `<div class="pd-loading">Belum ada ${TITLE[S.type]} proyek lain yang tersimpan. Isi lalu simpan satu dokumen terlebih dahulu, kemudian dokumen itu muncul di sini.</div>`}
+      <div class="pd-foot"><button type="button" class="btn-small btn-secondary" data-close>Tutup</button></div></div>`;
+    document.body.appendChild(box);
+    box.querySelector('[data-close]').onclick = () => box.remove();
+    box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
+      box.remove();
+      const filled = S.dirty || docOf(S.type, S.key);
+      if (!filled) return copyFrom(b.dataset.use);
+      tbConfirm({ title: 'Ganti isian dengan template?', text: 'Isian proyek ini akan diganti. Data baru tersimpan setelah Anda menekan Simpan.', yes: 'Gunakan Template', no: 'Batal', yesValue: true })
+        .then(ok => { if (ok) copyFrom(b.dataset.use); });
+    });
+  }
+
   function copyFrom(key) {
     const src = docOf(S.type, key); if (!src) return;
-    if (!confirm('Isian saat ini akan diganti dengan template dari ' + src.reg + '. Lanjutkan?')) { editor(); return; }
     const c = JSON.parse(JSON.stringify(src.data));
     ['wo', 'desc', 'jc', 'jcManual', 'mhrs', 'mhManual', 'signPO', 'signGM', 'signVP'].forEach(k => delete c[k]);
     if (c.roles) { delete c.roles[PO]; delete c.roles[GM]; }
+    /* lisensi anggota diambil ulang supaya yang kedaluwarsa tidak ikut tersalin */
+    if (c.members) c.members = c.members.map(m => { const e = m.no && S.emp.find(x => x.no === m.no); return e ? memberFrom(e) : m; });
     const keep = S.data;
     S.data = Object.assign(blank(), c, { wo: keep.wo });
-    if (S.type === 'roster') S.data.desc = keep.desc;
-    else Object.assign(S.data, { jc: keep.jc, jcManual: keep.jcManual, mhrs: keep.mhrs, mhManual: keep.mhManual });
+    if (S.type === 'charter') Object.assign(S.data, { jc: keep.jc, jcManual: keep.jcManual, mhrs: keep.mhrs, mhManual: keep.mhManual });
+    S.edit = -1;
     applyDefaults(true);
     redraw(); showToast('Template disalin. Periksa isinya lalu klik Simpan.');
   }
@@ -240,7 +329,7 @@
   function save() {
     const p = proj(), btn = $('pdSave'), type = S.type, key = S.key, d = docOf(type, key);
     const changes = contactChanges();
-    const data = JSON.parse(JSON.stringify(S.data, (k, v) => k === '_edit' ? undefined : v));
+    const data = JSON.parse(JSON.stringify(S.data, (k, v) => k === '_edit' || k === '_new' ? undefined : v));
     const book = Object.assign({}, S.contacts);
     changes.forEach(c => { book[c.key] = c.phone; });
     if (data.roles) Object.values(data.roles).forEach(list => list.forEach(m => { if (book[contactKey(m)]) m.contact = book[contactKey(m)]; }));
@@ -268,35 +357,35 @@
         <input type="text" inputmode="decimal" data-f="${k}" value="${h(figure(k))}" ${man && !ro ? '' : 'readonly'} placeholder="${man ? 'Isi angka' : 'Belum ada data job card'}">`); };
     const contactCell = (r, i) => { const m = D.roles[r][i], lock = saved(m) && !m._edit;
       return `<div class="pd-contact"><input type="tel" data-r="${h(r)}" data-i="${i}" data-k="contact" value="${h(lock ? saved(m) : m.contact)}" ${lock || ro ? 'readonly' : ''}>${lock && !ro ? `<button type="button" class="btn-row" data-edit="${h(r)}" data-i="${i}">Edit</button>` : ''}</div>`; };
-    const roleRows = r => D.roles[r].map((m, i) => `<tr><td>${i ? '' : h(r)}</td>
-      <td><input type="text" list="${r === PO ? 'pdLM' : 'pdEmp'}" data-r="${h(r)}" data-i="${i}" data-k="name" value="${h(m.name)}" placeholder="Ketik nama..." ${dis}></td>
-      <td><input type="text" data-r="${h(r)}" data-i="${i}" data-k="email" value="${h(m.email)}" ${dis}></td>
-      <td data-cell="${h(r)}|${i}">${contactCell(r, i)}</td>
-      <td class="pd-c">${ro ? '' : i ? `<button class="btn-row btn-row-danger" data-del="${h(r)}" data-i="${i}">Hapus</button>` : `<button class="btn-row" data-add="${h(r)}" title="Tambah orang">${IC.plus}</button>`}</td></tr>`).join('');
-    const pairs = (k, a, b) => `<div class="pd-wrap"><table><thead><tr><th>${a}</th><th>${b}</th><th></th></tr></thead><tbody>${D[k].map((x, i) => `<tr><td><textarea rows="2" data-p="${k}" data-i="${i}" data-k="a" ${dis}>${h(x.a)}</textarea></td><td><textarea rows="2" data-p="${k}" data-i="${i}" data-k="b" ${dis}>${h(x.b)}</textarea></td><td class="pd-c">${ro ? '' : `<button class="btn-row btn-row-danger" data-pdel="${k}" data-i="${i}">Hapus</button>`}</td></tr>`).join('')}</tbody></table></div>`;
-    const addRow = k => ro ? '' : `<button class="btn-small btn-secondary" data-padd="${k}">Tambah baris</button>`;
+    const roleRows = r => D.roles[r].map((m, i) => `<tr><td class="pd-fn">${i ? '' : h(r)}</td>
+      <td data-l="Person Incharge"><input type="text" list="${r === PO ? 'pdLM' : 'pdEmp'}" data-r="${h(r)}" data-i="${i}" data-k="name" value="${h(m.name)}" placeholder="Ketik nama..." ${dis}></td>
+      <td data-l="Email"><input type="text" data-r="${h(r)}" data-i="${i}" data-k="email" value="${h(m.email)}" ${dis}></td>
+      <td data-l="Contact No." data-cell="${h(r)}|${i}">${contactCell(r, i)}</td>
+      <td class="pd-act">${ro ? '' : (i ? delBtn(`data-del="${h(r)}" data-i="${i}"`) : '') + `<button type="button" class="btn-row pd-ic" data-add="${h(r)}" title="Tambah orang" aria-label="Tambah orang">${IC.plus}<span>Tambah orang</span></button>`}</td></tr>`).join('');
+    const pairs = (k, a, b) => `<table class="pd-t"><thead><tr><th style="width:47%">${a}</th><th>${b}</th>${ro ? '' : '<th class="pd-act"></th>'}</tr></thead><tbody>${D[k].map((x, i) => `<tr><td data-l="${a}"><textarea rows="2" data-p="${k}" data-i="${i}" data-k="a" ${dis}>${h(x.a)}</textarea></td><td data-l="${b}"><textarea rows="2" data-p="${k}" data-i="${i}" data-k="b" ${dis}>${h(x.b)}</textarea></td>${ro ? '' : `<td class="pd-act">${delBtn(`data-pdel="${k}" data-i="${i}"`)}</td>`}</tr>`).join('')}</tbody></table>`;
+    const addRow = k => ro ? '' : addBtn(`data-padd="${k}"`, 'Tambah baris');
     const body = $('pdBody');
     body.innerHTML = card('Informasi Proyek', `<div class="pd-info">${info.map(x => `<div><span>${x[0]}</span><b>${h(x[1]) || '-'}</b></div>`).join('')}</div>`) +
-      card('Statement of Work', `<div class="form-grid">${field('WO Number', 'wo')}${auto('jc')}${auto('mhrs')}</div>`) +
-      S.form.map(s => card(h(s.title), `<div class="pd-resp">${h(s.resp)}</div><div class="pd-wrap"><table><thead><tr><th style="width:24%">Function</th><th>Person Incharge</th><th>Email</th><th>Contact No.</th><th style="width:70px"></th></tr></thead><tbody>${s.roles.map(roleRows).join('')}</tbody></table></div>`)).join('') +
+      card('Statement of Work', `<div class="pd-fields">${woField()}${auto('jc')}${auto('mhrs')}</div>`) +
+      S.form.map(s => card(h(s.title), `<div class="pd-resp">${h(s.resp)}</div><table class="pd-t"><thead><tr><th style="width:22%">Function</th><th style="width:28%">Person Incharge</th><th style="width:26%">Email</th><th>Contact No.</th><th class="pd-act"></th></tr></thead><tbody>${s.roles.map(roleRows).join('')}</tbody></table>`)).join('') +
       card('Production Meeting Schedule', `<label class="pd-check"><input type="checkbox" data-c="meetDaily" ${D.meetDaily ? 'checked' : ''}> Meeting 07.30 - 08.00 WIB setiap hari di Job Control Room</label>
-        <label class="pd-check"><input type="checkbox" data-c="meetCar" ${D.meetCar ? 'checked' : ''}> Progress Report Meeting dengan CAR</label><div class="form-grid">${field('Days', 'days')}${field('Time', 'time')}${field('Place', 'place')}</div>`) +
-      card('Potential Risk During Maintenance', pairs('risks', 'Risk', 'Respon Strategies &amp; Preventive Action'), addRow('risks')) +
-      card('Previous Maintenance Problem', pairs('problems', 'Previous Maintenance Problem', 'Preventive/Corrective Action'), addRow('problems')) +
-      card('Penanda Tangan', `<div class="form-grid">${field('Project Owner', 'signPO')}${field('GM Base Maintenance Production Hangar', 'signGM')}${field('VP Base Maintenance', 'signVP')}</div>`) +
+        <label class="pd-check"><input type="checkbox" data-c="meetCar" ${D.meetCar ? 'checked' : ''}> Progress Report Meeting dengan CAR</label><div class="pd-fields">${field('Days', 'days')}${field('Time', 'time')}${field('Place', 'place')}</div>`) +
+      card('Potential Risk During Maintenance', pairs('risks', 'Risk', 'Respon Strategies &amp; Preventive Action') + addRow('risks')) +
+      card('Previous Maintenance Problem', pairs('problems', 'Previous Maintenance Problem', 'Preventive/Corrective Action') + addRow('problems')) +
+      card('Penanda Tangan', `<div class="pd-fields">${field('Project Owner', 'signPO')}${field('GM Base Maintenance Production Hangar', 'signGM')}${field('VP Base Maintenance', 'signVP')}</div>`) +
       `<datalist id="pdLM">${managers().map(e => `<option value="${h(e.name)}">${h(e.title)}</option>`).join('')}</datalist>
        <datalist id="pdEmp">${S.emp.map(e => `<option value="${h(e.name)}">${h(e.no)} | ${h(e.unit)}</option>`).join('')}</datalist>`;
 
     const bindContact = cell => {
       const [r, i] = cell.dataset.cell.split('|'), m = D.roles[r][i];
       cell.innerHTML = contactCell(r, i);
-      cell.querySelector('input').oninput = e => { m.contact = e.target.value; S.dirty = true; };
+      cell.querySelector('input').oninput = e => { m.contact = e.target.value; touch(); };
       const b = cell.querySelector('[data-edit]');
       if (b) b.onclick = () => { m._edit = true; m.contact = saved(m); bindContact(cell); cell.querySelector('input').focus(); };
     };
     body.querySelectorAll('[data-cell]').forEach(bindContact);
     body.querySelectorAll('[data-k=name][data-r],[data-k=email][data-r]').forEach(i => i.oninput = () => {
-      const m = D.roles[i.dataset.r][i.dataset.i]; m[i.dataset.k] = i.value; S.dirty = true;
+      const m = D.roles[i.dataset.r][i.dataset.i]; m[i.dataset.k] = i.value; touch();
       if (i.dataset.k !== 'name') return;
       const e = S.emp.find(x => x.name === i.value), row = i.closest('tr');
       const before = m.no; m.no = e ? e.no : ''; delete m._edit;
@@ -305,8 +394,8 @@
       m.contact = saved(m);
       bindContact(row.querySelector('[data-cell]'));
     });
-    body.querySelectorAll('[data-p]').forEach(i => i.oninput = () => { D[i.dataset.p][i.dataset.i][i.dataset.k] = i.value; S.dirty = true; });
-    body.querySelectorAll('[data-c]').forEach(i => { i.disabled = ro; i.onchange = () => { D[i.dataset.c] = i.checked; S.dirty = true; }; });
+    body.querySelectorAll('[data-p]').forEach(i => i.oninput = () => { D[i.dataset.p][i.dataset.i][i.dataset.k] = i.value; touch(); });
+    body.querySelectorAll('[data-c]').forEach(i => { i.disabled = ro; i.onchange = () => { D[i.dataset.c] = i.checked; touch(); }; });
     body.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
       const k = b.dataset.mode, a = AUTO[k], man = b.dataset.v === '1';
       if (man === !!D[a.manual]) return;
@@ -355,24 +444,30 @@
       if (k === 'scope' && a.length > 1) return `<ol class="pd-scope">${a.map(x => `<li>${h(x)}</li>`).join('')}</ol>`;
       return h(a.join('\n')) || '-';
     };
-    const rows = D.members.map((m, i) => `<tr><td class="pd-c">${i + 1}</td>
-      <td>${i === S.edit ? `<input type="text" data-m="${i}" data-k="name" value="${h(m.name)}">` : h(m.name) || '-'}</td>
-      <td class="pd-c">${i === S.edit ? `<input type="text" data-m="${i}" data-k="no" value="${h(m.no)}">` : h(m.no) || '-'}</td>
-      ${COLS.map(c => `<td class="pd-pre ${c[0] === 'scope' ? '' : 'pd-c'}">${cell(m, i, c[0])}</td>`).join('')}
-      ${ro ? '' : `<td class="pd-c" ><button class="btn-row" data-ed="${i}">${i === S.edit ? 'Selesai' : 'Edit'}</button><button class="btn-row btn-row-danger" data-rm="${i}">Hapus</button></td>`}</tr>`).join('');
-    body.innerHTML = card('Identitas Roster', `<div class="pd-head" id="pdTitle">${titles().map(h).join('<br>')}</div>
-        <div class="form-grid">${field('WO Number', 'wo', 'WO-ATC-CHK-24-0170')}${field('Uraian Check', 'desc', '1C+2C+OOP CHECK 2024')}</div>`) +
-      card(`Anggota Roster (${D.members.length})`, `<div class="pd-wrap"><table class="pd-roster"><thead>
+    const rows = D.members.map((m, i) => { const ed = i === S.edit;
+      return `<tr class="${ed && m._new ? 'pd-new' : ''}" data-row="${i}"><td data-l="No">${i + 1}</td>
+      <td class="pd-l" data-l="Name"><div>${ed && m._new ? '<span class="pd-badge">Anggota baru</span>' : ''}${ed ? `<input type="text" data-m="${i}" data-k="name" value="${h(m.name)}" placeholder="Nama">` : h(m.name) || '-'}</div></td>
+      <td data-l="Employee No.">${ed ? `<input type="text" data-m="${i}" data-k="no" value="${h(m.no)}" placeholder="Nomor">` : h(m.no) || '-'}</td>
+      ${COLS.map(c => `<td class="pd-pre ${c[0] === 'scope' ? 'pd-l' : ''}" data-l="${c[1]}">${cell(m, i, c[0])}</td>`).join('')}
+      ${ro ? '' : `<td class="pd-act"><button type="button" class="btn-row pd-ic ${ed ? 'btn-row-primary' : ''}" data-ed="${i}" title="${ed ? 'Selesai' : 'Edit'}" aria-label="${ed ? 'Selesai' : 'Edit'}">${ed ? IC.check : IC.edit}<span>${ed ? 'Selesai' : 'Edit'}</span></button>${delBtn(`data-rm="${i}"`)}</td>`}</tr>`; }).join('');
+    body.innerHTML = card('Identitas Roster', `<div class="pd-head" id="pdTitle">${titles().map(h).join('<br>')}</div><div class="pd-fields">${woField()}</div>`) +
+      card(`Anggota Roster (${D.members.length})`, `<table class="pd-t pd-roster"><thead>
           <tr><th rowspan="2">No</th><th rowspan="2">Name</th><th rowspan="2">Employee No.</th><th rowspan="2">Stamp No.</th><th rowspan="2">AMEL No.</th><th rowspan="2">Rating</th><th colspan="2">GMF/Customer Authorization</th>${ro ? '' : '<th rowspan="2">Aksi</th>'}</tr>
-          <tr><th>Autho No.</th><th>Scope</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="table-empty">Belum ada anggota. Klik "Tambah Anggota".</td></tr>`}</tbody></table></div>`,
-        ro ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdAddBtn">${IC.plus} Tambah Anggota</button><button class="btn-small btn-secondary" id="pdManual">Tambah Manual</button></div>`,
+          <tr><th>Autho No.</th><th>Scope</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="table-empty">Belum ada anggota. Klik "Tambah Anggota".</td></tr>`}</tbody></table>`,
+        ro ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdAddBtn">${IC.plus} Tambah Anggota</button><button class="btn-small btn-secondary" id="pdManual">${IC.edit} Tambah Manual</button></div>`,
         'Kolom lisensi terisi otomatis dari Data Pegawai TB. Lisensi yang kedaluwarsa tidak ikut.');
     if (ro) return;
-    body.querySelectorAll('[data-m]').forEach(i => i.oninput = () => { D.members[i.dataset.m][i.dataset.k] = i.value; S.dirty = true; });
+    body.querySelectorAll('[data-m]').forEach(i => i.oninput = () => { D.members[i.dataset.m][i.dataset.k] = i.value; touch(); });
     body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { S.edit = S.edit === +b.dataset.ed ? -1 : +b.dataset.ed; editor(); });
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { D.members.splice(b.dataset.rm, 1); S.edit = -1; redraw(); });
     $('pdAddBtn').onclick = picker;
-    $('pdManual').onclick = () => { D.members.push({ no: '', name: '', stamp: '', amel: '', rating: '', auth: '', scope: '' }); S.edit = D.members.length - 1; redraw(); };
+    /* baris baru muncul paling atas, disorot, dan langsung siap diketik */
+    $('pdManual').onclick = () => {
+      D.members.forEach(m => delete m._new);
+      D.members.unshift({ no: '', name: '', stamp: '', amel: '', rating: '', auth: '', scope: '', _new: true }); S.edit = 0; redraw();
+      const row = document.querySelector('#viewRoster [data-row="0"]');
+      row.scrollIntoView({ block: 'center' }); row.querySelector('[data-k=name]').focus({ preventScroll: true });
+    };
   }
 
   /* ---------- jendela pilih anggota ---------- */
@@ -427,7 +522,7 @@
   }
   const titles = () => {
     const p = proj(), D = S.data;
-    if (S.type === 'roster') return [`${p.reg} / ${p.acType} / ${p.maint} / ${p.cust}`, [`REV. ${p.key}`, `WO : ${D.wo}`, D.desc].filter(Boolean).join(' / ')];
+    if (S.type === 'roster') return [`${p.reg} / ${p.acType} / ${p.maint} / ${p.cust}`, `REV. ${p.key} / WO : ${D.wo}`];
     return [`${p.reg}/${p.acType}/${p.maint}/${p.cust}`, `${p.key}/${D.wo}/ (${fmtDate(p.start)} - ${fmtDate(p.finish)})`];
   };
   /* tinggi baris (mm) dari panjang teks, dipakai bersama oleh PDF dan Excel */
