@@ -327,7 +327,7 @@
         <div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]} : ${h(p.reg)}</h2><span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}</span></div>${logoSvg('class="pd-logo"')}</div>
       <div class="pd-actions"><button class="btn-small btn-secondary" id="pdBack">${IC.back} Kembali</button>
         ${ro ? '' : `<button class="btn-small btn-secondary" id="pdTpl">${IC.copy} Gunakan Template</button>`}
-        ${ro || S.type !== 'charter' ? '' : `<button class="btn-small btn-secondary" id="pdPersonTop">${IC.people} Tambah Customer / Non TB</button>`}
+        ${ro || S.type !== 'charter' ? '' : `<button class="btn-small btn-secondary" id="pdPersonTop">${IC.people} Pilih Customer / Non TB</button>`}
       </div></div><div id="pdBody"></div>
       <div class="pd-bar"><span class="pd-state ${S.dirty ? 'on' : ''}" id="pdState">${S.dirty ? 'Ada perubahan yang belum disimpan' : saved_ ? 'Tersimpan ' + h(saved_.updatedAt) : 'Belum pernah disimpan'}</span>
         <button class="btn-small btn-secondary" id="pdPrint">${IC.pdf} Ekspor PDF</button>
@@ -340,6 +340,7 @@
       if (!S.dirty) return go();
       tbConfirm({ title: 'Tinggalkan halaman isian ini?', text: 'Perubahan yang belum Anda simpan akan hilang.', yes: 'Tetap di Halaman', no: 'Tinggalkan Halaman', yesValue: false }).then(leave => { if (leave) go(); });
     };
+    if ($('pdPersonTop')) $('pdPersonTop').onclick = () => pickOutside(allRoles());
     $('pdPrint').onclick = () => print_();
     $('pdXlsx').onclick = excel;
     if ($('pdSave')) $('pdSave').onclick = save;
@@ -347,11 +348,6 @@
     window.scrollTo(0, y);
   }
   const redraw = () => { S.dirty = true; editor(); };
-  document.addEventListener('click', ev => {
-    if (!ev.target.closest || !ev.target.closest('#pdPersonTop')) return;
-    openPerson(null, e => { editor(); showToast(e.name + ' tersimpan. Namanya sekarang bisa dipilih pada kolom Person Incharge.'); });
-  });
-
   function templates() {
     const others = S.docs.filter(x => x.type === S.type && x.key !== S.key);
     const box = document.createElement('div');
@@ -541,17 +537,14 @@
       card(`Anggota Roster (${D.members.length})`, `<table class="pd-t pd-roster"><thead>
           <tr><th rowspan="2">No</th><th rowspan="2">Name</th><th rowspan="2">Employee No.</th><th rowspan="2">Stamp No.</th><th rowspan="2">AMEL No.</th><th rowspan="2">Rating</th><th colspan="2">GMF/Customer Authorization</th>${ro ? '' : '<th rowspan="2">Aksi</th>'}</tr>
           <tr><th>Autho No.</th><th>Scope</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="table-empty">Belum ada anggota. Klik "Tambah Anggota".</td></tr>`}</tbody></table>`,
-        ro ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdAddBtn">${IC.plus} Tambah Anggota</button><button class="btn-small btn-secondary" id="pdManual">${IC.edit} Tambah Manual</button><button class="btn-small btn-secondary" id="pdPersonBtn">${IC.people} Tambah Customer / Non TB</button></div>`,
+        ro ? '' : `<div class="pd-actions"><button class="btn-small btn-primary" id="pdAddBtn">${IC.plus} Tambah Anggota</button><button class="btn-small btn-secondary" id="pdManual">${IC.edit} Tambah Manual</button><button class="btn-small btn-secondary" id="pdPersonBtn">${IC.people} Pilih Customer / Non TB</button></div>`,
         'Kolom lisensi terisi otomatis dari Data Pegawai TB dan Customer & Non TB Personel. Lisensi yang kedaluwarsa tidak ikut.');
     if (ro) return;
     body.querySelectorAll('[data-m]').forEach(i => i.oninput = () => { D.members[i.dataset.m][i.dataset.k] = i.value; touch(); });
     body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { S.edit = S.edit === +b.dataset.ed ? -1 : +b.dataset.ed; editor(); });
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { D.members.splice(b.dataset.rm, 1); S.edit = -1; redraw(); });
     $('pdAddBtn').onclick = picker;
-    $('pdPersonBtn').onclick = () => openPerson(null, e => {
-      D.members.push(memberFrom(e)); redraw();
-      showToast(e.name + ' tersimpan dan masuk roster. Klik Simpan untuk menyimpan roster.');
-    });
+    $('pdPersonBtn').onclick = () => pickOutside();
     /* baris baru muncul paling atas, disorot, dan langsung siap diketik */
     $('pdManual').onclick = () => {
       D.members.forEach(m => delete m._new);
@@ -600,6 +593,53 @@
     el('[data-close]').onclick = () => box.remove();
     el('[data-ok]').onclick = () => {
       S.emp.filter(e => picked.has(e.no)).forEach(e => D.members.push(memberFrom(e)));
+      box.remove(); redraw();
+    };
+    draw();
+  }
+
+  /* Customer & Non TB hanya dipilih di sini. Input dan ubah datanya lewat menu Customer & Non TB Personel.
+     roles diisi untuk Charter (orang ditempatkan pada satu Function), kosong untuk Roster. */
+  function pickOutside(roles) {
+    const D = S.data, picked = new Set();
+    let q = '', role = roles ? roles[0] : '';
+    const taken = () => new Set((roles ? D.roles[role] || [] : D.members).map(m => m.no).filter(Boolean));
+    const all = () => pickable().filter(e => e.extra);
+    const box = document.createElement('div');
+    box.className = 'modal-overlay';
+    box.innerHTML = `<div class="modal-box modal-box-lg pd-modal"><h3>Pilih Customer / Non TB Personel</h3>
+      <div class="section-hint">Daftar ini berasal dari menu ${TITLE.people}. Bila namanya belum ada, input terlebih dahulu di menu tersebut.</div>
+      ${roles ? group('Function', `<select data-role>${roles.map(r => `<option value="${h(r)}">${h(r)}</option>`).join('')}</select>`) : ''}
+      <input type="text" class="adm-search" style="width:100%;margin:10px 0" data-q placeholder="Cari nama, nomor, atau dinas...">
+      <div class="pd-list pd-results" data-res></div>
+      <div class="pd-foot"><button type="button" class="btn-small btn-secondary" data-close>Batal</button><button type="button" class="btn-small btn-primary" data-ok></button></div></div>`;
+    document.body.appendChild(box);
+    const el = s => box.querySelector(s);
+    const foot = () => { el('[data-ok]').textContent = `Tambahkan ${picked.size} orang`; el('[data-ok]').disabled = !picked.size; };
+    const draw = () => {
+      const have = taken(), s = norm(q), free = all().filter(e => !have.has(e.no));
+      const shown = free.filter(e => !s || norm([e.name, e.no, e.unit].join(' ')).includes(s));
+      el('[data-res]').innerHTML = shown.map(e => `<label><input type="checkbox" data-pick value="${h(e.no)}" ${picked.has(e.no) ? 'checked' : ''}> <b>${h(e.name)}</b> <span class="section-hint">${h(e.no)} | ${h(e.unit)} | ${h(e.title) || '-'}</span></label>`).join('')
+        || `<div class="section-hint">${!all().length ? 'Belum ada data Customer atau Non TB.' : !free.length ? 'Semua personel sudah dipilih.' : 'Tidak ada nama yang cocok.'}</div>`;
+      foot();
+    };
+    box.addEventListener('change', ev => {
+      const t = ev.target;
+      if (t.hasAttribute('data-role')) { role = t.value; picked.clear(); draw(); }
+      else if (t.hasAttribute('data-pick')) { t.checked ? picked.add(t.value) : picked.delete(t.value); foot(); }
+    });
+    el('[data-q]').oninput = e => { q = e.target.value; draw(); };
+    el('[data-close]').onclick = () => box.remove();
+    el('[data-ok]').onclick = () => {
+      all().filter(e => picked.has(e.no)).forEach(e => {
+        if (!roles) return D.members.push(memberFrom(e));
+        /* isi baris kosong lebih dulu, baru tambah baris */
+        const rows = D.roles[role];
+        let m = rows.find(x => !x.name && !x.email && !x.contact);
+        if (!m) rows.push(m = person());
+        Object.assign(m, { no: e.no, name: e.name, email: e.email });
+        m.contact = saved(m);
+      });
       box.remove(); redraw();
     };
     draw();
