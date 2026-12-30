@@ -112,7 +112,7 @@
   .pd-who{padding:6px 10px 14px}.pd-who b,.pd-who span{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.6}.pd-who b{font-size:13px}
   @media (max-width:760px){.pd-team{gap:10px}.pd-team .pd-person{width:calc(50% - 5px)}.pd-person img{width:100px;height:100px}}
   .pd-person-form{display:flex;gap:18px;margin:14px 0}.pd-person-form .pd-fields{flex:1}
-  .pd-photo{display:flex;flex-direction:column;align-items:center;gap:10px}.pd-photo img{width:140px;height:140px;object-fit:cover;border:1px solid var(--line);border-radius:10px}.pd-pick{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:140px;padding:8px 10px;border:1.5px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer}.pd-pick:hover,.pd-pick:focus-visible{background:var(--navy);color:#fff}
+  .pd-photo{display:flex;flex-direction:column;align-items:center;gap:10px}.pd-photo img{width:140px;height:140px;object-fit:cover;border:1px solid var(--line);border-radius:10px}.pd-cert{max-width:260px;margin-bottom:10px}.pd-pick{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:140px;padding:8px 10px;border:1.5px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer}.pd-pick:hover,.pd-pick:focus-visible{background:var(--navy);color:#fff}
   .pd-lic{display:grid;grid-template-columns:190px 1fr 2fr 160px auto;gap:8px;margin-bottom:8px;align-items:center}
   .pd-lic input,.pd-lic select,.pd-person-form input{width:100%;margin:0}
   @media (max-width:760px){.pd-person-form{flex-direction:column}.pd-lic{grid-template-columns:1fr;border:1px solid var(--line);border-radius:10px;padding:10px}}
@@ -371,7 +371,13 @@
   }
 
   /* ---------- charter ---------- */
-  const allRoles = () => S.form.flatMap(s => s.roles);
+  /* CERTIFYING STAFF punya dua versi form: 3 posisi (bawaan) dan 6 posisi, dipilih per proyek (data.cert) */
+  const CERT6 = ['Airframe', 'Engine', 'Radio', 'Electrical', 'Instrument', 'Release Man'];
+  const CERT3 = ['C Category', 'Airframe / Power Plant (B1)', 'Electrical / Avionic (B2)'];
+  const isCert = s => /CERTIFYING/i.test(s.title);
+  const sections = D => S.form.map(s => isCert(s) && D.cert === '6' ? Object.assign({}, s, { roles: CERT6 }) : s);
+  const allRoles = () => sections(S.data).flatMap(s => s.roles);
+  const certSwitch = D => `<div class="pd-seg pd-cert" role="group" aria-label="Versi Certifying Staff">${[['3', '3 posisi'], ['6', '6 posisi']].map(x => `<button type="button" data-cert="${x[0]}" class="${(D.cert === '6' ? '6' : '3') === x[0] ? 'on' : ''}" ${isViewOnly ? 'disabled' : ''}>${x[1]}</button>`).join('')}</div>`;
   function charterBody() {
     const D = S.data, p = proj(), ro = isViewOnly, dis = ro ? 'readonly' : '';
     allRoles().forEach(r => { if (!D.roles[r] || !D.roles[r].length) D.roles[r] = [person()]; });
@@ -391,7 +397,7 @@
     const body = $('pdBody');
     body.innerHTML = card('Informasi Proyek', `<div class="pd-info">${info.map(x => `<div><span>${x[0]}</span><b>${h(x[1]) || '-'}</b></div>`).join('')}</div>`) +
       card('Statement of Work', `<div class="pd-fields">${woField()}${auto('jc')}${auto('mhrs')}</div>`) +
-      S.form.map(s => card(h(s.title), `<div class="pd-resp">${h(s.resp)}</div><table class="pd-t"><thead><tr><th style="width:22%">Function</th><th style="width:28%">Person Incharge</th><th style="width:26%">Email</th><th>Contact No.</th><th class="pd-act"></th></tr></thead><tbody>${s.roles.map(roleRows).join('')}</tbody></table>`)).join('') +
+      sections(D).map(s => card(h(s.title), `${isCert(s) ? certSwitch(D) : ''}<div class="pd-resp">${h(s.resp)}</div><table class="pd-t"><thead><tr><th style="width:22%">Function</th><th style="width:28%">Person Incharge</th><th style="width:26%">Email</th><th>Contact No.</th><th class="pd-act"></th></tr></thead><tbody>${s.roles.map(roleRows).join('')}</tbody></table>`)).join('') +
       card('Production Meeting Schedule', `<label class="pd-check"><input type="checkbox" data-c="meetDaily" ${D.meetDaily ? 'checked' : ''}> Meeting 07.30 - 08.00 WIB setiap hari di Job Control Room</label>
         <label class="pd-check"><input type="checkbox" data-c="meetCar" ${D.meetCar ? 'checked' : ''}> Progress Report Meeting dengan CAR</label><div class="pd-fields">${field('Days', 'days')}${field('Time', 'time')}${field('Place', 'place')}</div>`) +
       card('Potential Risk During Maintenance', pairs('risks', 'Risk', 'Respon Strategies &amp; Preventive Action') + addRow('risks')) +
@@ -425,6 +431,11 @@
       if (man === !!D[a.manual]) return;
       if (man && !D[k]) D[k] = String(a.value());
       D[a.manual] = man; redraw();
+    });
+    body.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => {
+      if ((D.cert === '6' ? '6' : '3') === b.dataset.cert) return;
+      if (b.dataset.cert === '6') D.cert = '6'; else delete D.cert;
+      redraw();
     });
     body.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { D.roles[b.dataset.add].push(person()); redraw(); });
     body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { D.roles[b.dataset.del].splice(b.dataset.i, 1); redraw(); });
@@ -589,14 +600,14 @@
     add([bar('PROJECT ROLES & RESPONSIBILITY')]);
     const green = R([C('FUNCTION', 1, 'green'), C('PERSON INCHARGE', 1, 'green'), C('EMAIL', 2, 'green'), C('CONTACT NO.', 1, 'green')], 7.2);
     const MIN = [27, 20, 30, 20, 17, 22];
-    S.form.forEach((s, si) => {
+    sections(D).forEach((s, si) => {
       head = null;
       add([R([C(s.title + '\n\n' + s.resp, 5, 'grey')], MIN[si] || 17)]);
       head = green;
       let first = true;
       s.roles.forEach(role => (D.roles[role] && D.roles[role].length ? D.roles[role] : [{}]).forEach((m, i) => {
         const row = R([C(i ? '' : role), C(m.name), C(m.email, 2), C(m.contact)], 9.2);
-        if (role === 'NDT' && !i) { brk(); pages[pages.length - 1].push(green); used = green.h; }
+        if (role === 'NDT' && !i && D.cert !== '6') { brk(); pages[pages.length - 1].push(green); used = green.h; }
         if (first) { add([green, row]); first = false; } else add([row], true);
       }));
     });
@@ -628,6 +639,12 @@
   ];
   const SOLID = 'M591 175V247 M591 304V471 M591 528V632 M114 538H1068 M114 538V551 M276 538V551 M439 538V551 M744 538V551 M908 538V551 M1068 538V551 M114 632H1068 M114 632V646 M276 632V646 M439 632V646 M591 632V646 M744 632V646 M908 632V646 M1068 632V646';
   const DASH = 'M349 138H519 M664 138H836 M187 232H996 M349 321H591 M187 321H204 M591 321H836 M981 321H996 M114 382H1068 M114 382V398 M276 382V398 M439 382V398 M744 382V398 M908 382V398 M1068 382V398';
+  /* versi 6 posisi: baris shop memuat 9 kotak yang lebih ramping, garis tengah lewat di sela kotak */
+  const ROW6 = ['Component Shop', ...CERT6, 'NDT', 'Engine Shop'];
+  const X6 = [42, 262, 371, 480, 598, 707, 816, 925, 1034], W6 = 104;
+  const boxes6 = () => BOXES.filter(b => b[1] !== 551).concat(ROW6.map((role, i) => [X6[i], 551, LBLUE, role, W6]));
+  const solid6 = () => SOLID.replace('M114 538H1068 M114 538V551 M276 538V551 M439 538V551 M744 538V551 M908 538V551 M1068 538V551',
+    `M${X6[0] + W6 / 2} 538H${X6[8] + W6 / 2} ` + X6.map(x => `M${x + W6 / 2} 538V551`).join(' '));
   function chartSvg() {
     const D = S.data, t = titles();
     const text = (x, y, v, size, extra, max) => {
@@ -635,13 +652,21 @@
       const fs = max ? Math.max(4.5, Math.min(size, max / Math.max(1, v.length * 0.53))) : size;
       return `<text x="${x}" y="${y}" font-size="${fs}" ${extra || ''}>${h(v)}</text>`;
     };
-    const boxes = BOXES.map(([x, y, color, role]) => {
+    const six = D.cert === '6';
+    const boxes = (six ? boxes6() : BOXES).map(([x, y, color, role, w = 145]) => {
       const m = D.roles[role] || [], join = k => m.map(a => a[k]).filter(Boolean).join(', ');
-      return `<g><rect x="${x}" y="${y}" width="145" height="57" fill="#fff" stroke="#000" stroke-width=".8"/><rect x="${x}" y="${y}" width="145" height="15" fill="${color}" stroke="#000" stroke-width=".8"/>
-        <path d="M${x} ${y + 29}h145M${x} ${y + 43}h145M${x + 17} ${y + 15}v42" stroke="#000" stroke-width=".6" fill="none"/>
-        ${text(x + 72.5, y + 11, role, 8.5, 'text-anchor="middle" font-weight="bold"', 140)}
+      /* pada kotak ramping, email dipecah dua baris di tanda @ agar tetap terbaca */
+      const line = (k, i) => {
+        const v = join(k), at = v.indexOf('@');
+        if (k === 'email' && w < 145 && m.filter(a => a.email).length === 1 && at > 0)
+          return text(x + 20, y + 35, v.slice(0, at), 6, '', w - 23) + text(x + 20, y + 41.5, v.slice(at), 6, '', w - 23);
+        return text(x + 20, y + 25 + i * 14, v, 8, '', w - 23);
+      };
+      return `<g><rect x="${x}" y="${y}" width="${w}" height="57" fill="#fff" stroke="#000" stroke-width=".8"/><rect x="${x}" y="${y}" width="${w}" height="15" fill="${color}" stroke="#000" stroke-width=".8"/>
+        <path d="M${x} ${y + 29}h${w}M${x} ${y + 43}h${w}M${x + 17} ${y + 15}v42" stroke="#000" stroke-width=".6" fill="none"/>
+        ${text(x + w / 2, y + 11, role, 8.5, 'text-anchor="middle" font-weight="bold"', w - 5)}
         <g fill="#333"><circle cx="${x + 8.5}" cy="${y + 20}" r="2.6"/><path d="M${x + 3.5} ${y + 27}q5 -7 10 0z"/><rect x="${x + 3.5}" y="${y + 32.5}" width="10" height="7"/><path d="M${x + 3.5} ${y + 32.5}l5 4l5 -4" stroke="#fff" fill="none"/><rect x="${x + 5}" y="${y + 45}" width="7" height="10" rx="1" fill="none" stroke="#333"/></g>
-        ${['name', 'email', 'contact'].map((k, i) => text(x + 20, y + 25 + i * 14, join(k), 8, '', 122)).join('')}</g>`;
+        ${['name', 'email', 'contact'].map(line).join('')}</g>`;
     }).join('');
     const sign = (x, a, b, n) => `<g text-anchor="middle" font-weight="bold">${text(x, 722, a, 9.5)}${text(x, 735, b, 9.5)}${text(x, 772, n, 10)}${text(x, 790, '(NAME & SIGN)', 8.5, 'font-weight="normal"')}</g>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1169 826" width="297mm" height="209.8mm" font-family="Arial, Helvetica, sans-serif"><rect width="1169" height="826" fill="#fff"/>
@@ -649,7 +674,7 @@
       ${logoSvg('x="30" y="19" width="180" height="32" preserveAspectRatio="xMinYMid meet"')}
       ${text(1140, 41, 'AIRCRAFT MAINTENANCE PROJECT CHARTER', 17, 'text-anchor="end" font-weight="bold" fill="#3a3a3a"')}
       <g text-anchor="middle" font-weight="bold">${text(591, 72, 'PROJECT STRUCTURE', 10.5)}${text(591, 86, t[0], 10.5)}${text(591, 100, t[1], 10.5)}</g>
-      <path d="${SOLID}" stroke="#000" fill="none"/><path d="${DASH}" stroke="#000" fill="none" stroke-dasharray="5 4"/>${boxes}
+      <path d="${six ? solid6() : SOLID}" stroke="#000" fill="none"/><path d="${DASH}" stroke="#000" fill="none" stroke-dasharray="5 4"/>${boxes}
       ${sign(299, 'Prepared By,', 'Project Owner', D.signPO)}${sign(591, 'Checked By,', 'GM Base Maintenance Production Hangar', D.signGM)}${sign(869, 'Approved by,', 'VP Base Maintenance', D.signVP)}
       ${text(16, 812, 'Form No.: GMF/Q-458', 10)}</svg>`;
   }
@@ -746,9 +771,11 @@
   function teamRows() {
     const d = docOf('charter', S.key); if (!d) return [];
     const roles = d.data.roles || {};
-    const known = [].concat(...LEVELS), extra = Object.keys(roles).filter(r => !known.includes(r));
+    const known = [].concat(...LEVELS, CERT6), extra = Object.keys(roles).filter(r => !known.includes(r));
+    /* versi 6 posisi: Certifying Staff mendapat baris sendiri, di atas Component Shop, NDT, dan Engine Shop */
+    const levels = d.data.cert === '6' ? LEVELS.flatMap(l => l.includes('Component Shop') ? [CERT6, l.filter(r => !CERT3.includes(r))] : [l]) : LEVELS;
     const rows = [];
-    LEVELS.map((l, i) => i === LEVELS.length - 1 ? l.concat(extra) : l).forEach(level => {
+    levels.map((l, i) => i === levels.length - 1 ? l.concat(extra) : l).forEach(level => {
       const people = [];
       level.forEach(role => (roles[role] || []).forEach(m => {
         if (!String(m.name || '').trim()) return;
