@@ -299,6 +299,7 @@
     const d = docOf(S.type, key);
     S.data = Object.assign(blank(), d ? JSON.parse(JSON.stringify(d.data)) : {});
     if (d && d.data.mhrs && d.data.mhManual === undefined) S.data.mhManual = true;
+    (S.data.members || []).forEach(m => { m.scope = noDate(lines(m.scope)).join('\n'); });
     applyDefaults(!d);
     S.data.wo = (window.tbWo && tbWo.get(key)) || S.data.wo || '';
     S.dirty = false; S.edit = -1;
@@ -510,8 +511,10 @@
     const t = [e.amel, e.coma, e.comp].join('\n').toUpperCase();
     return uniq(aircraft(t).map(x => x.split('-')[0]).concat(ENGINES.filter(x => x[1].test(t)).map(x => x[0])));
   }
+  /* lisensi tanpa scope di database hanya berisi "nomor | tanggal terbit"; tanggal itu bukan scope */
+  const noDate = list => list.filter(x => !/^\d{1,2}[ -][A-Za-z]{3,}[ -]\d{4}$/.test(x));
   function memberFrom(e) {
-    const scope = part(e.comp, 1);
+    const scope = noDate(part(e.comp, 1));
     return { no: e.no, name: e.name, stamp: part(e.stamp, 0).join('\n'), amel: part(e.amel, 0).join('\n'),
       rating: aircraft(scope.concat(lines(e.amel).filter(l => e.extra || /AIRFRAME/i.test(l))).join('\n')).join('\n'), auth: part(e.comp, 0).join('\n'), scope: scope.join('\n') };
   }
