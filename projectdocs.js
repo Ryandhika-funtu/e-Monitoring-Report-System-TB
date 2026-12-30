@@ -112,7 +112,7 @@
   .pd-who{padding:6px 10px 14px}.pd-who b,.pd-who span{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.6}.pd-who b{font-size:13px}
   @media (max-width:760px){.pd-team{gap:10px}.pd-team .pd-person{width:calc(50% - 5px)}.pd-person img{width:100px;height:100px}}
   .pd-person-form{display:flex;gap:18px;margin:14px 0}.pd-person-form .pd-fields{flex:1}
-  .pd-photo{display:flex;flex-direction:column;align-items:center;gap:10px}.pd-photo img{width:140px;height:140px;object-fit:cover;border:1px solid var(--line);border-radius:10px}.pd-cert{max-width:260px;margin-bottom:10px}.pd-pick{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:140px;padding:8px 10px;border:1.5px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer}.pd-pick:hover,.pd-pick:focus-visible{background:var(--navy);color:#fff}
+  .pd-photo{display:flex;flex-direction:column;align-items:center;gap:10px}.pd-photo img{width:140px;height:140px;object-fit:cover;border:1px solid var(--line);border-radius:10px}button.btn-row.pd-exp{padding:4px 7px;margin-right:6px;line-height:0;vertical-align:middle}button.btn-row.pd-exp-pdf{color:#c62828}button.btn-row.pd-exp-xls{color:#1b7f46}.pd-list-t td.pd-act button{vertical-align:middle}.pd-cert{max-width:260px;margin-bottom:10px}.pd-pick{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:140px;padding:8px 10px;border:1.5px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer}.pd-pick:hover,.pd-pick:focus-visible{background:var(--navy);color:#fff}
   .pd-lic{display:grid;grid-template-columns:190px 1fr 2fr 160px auto;gap:8px;margin-bottom:8px;align-items:center}
   .pd-lic input,.pd-lic select,.pd-person-form input{width:100%;margin:0}
   @media (max-width:760px){.pd-person-form{flex-direction:column}.pd-lic{grid-template-columns:1fr;border:1px solid var(--line);border-radius:10px;padding:10px}}
@@ -172,20 +172,63 @@
       <div class="section-toolbar"><div><h2 class="section-title">${IC[S.type]} ${TITLE[S.type]}</h2>
         <span class="section-hint">${S.type === 'team' ? 'Pilih proyek. Susunan tim diambil dari Project Charter yang sudah disimpan.' : 'Pilih proyek aktif untuk membuat atau membuka dokumen.'}</span></div>${logoSvg('class="pd-logo"')}</div>
       <div class="adm-filters"><input type="text" class="adm-search" id="pdSearch" placeholder="Cari registrasi, customer, atau revision..." value="${h(query)}"></div>
-      <div class="table-container"><table class="adm-table pd-t pd-list-t"><thead><tr><th>Revision</th><th>A/C</th><th>Customer</th><th>Hangar</th><th>Maintenance</th>${ok ? '<th>Status</th>' : ''}<th></th></tr></thead><tbody id="pdRows"></tbody></table></div></div>`;
+      <div class="table-container"><table class="adm-table pd-t pd-list-t"><thead><tr><th>Revision</th><th>A/C</th><th>Customer</th><th>Hangar</th><th>Maintenance</th><th>Status</th><th></th></tr></thead><tbody id="pdRows"></tbody></table></div></div>`;
+    let failed = false;
     const draw = () => {
+      const ok = ready();
       const q = norm(query);
       const rows = projects().filter(p => norm([p.key, p.reg, p.cust, p.maint, p.acType].join('')).includes(q)).map(p => {
         const d = docOf(S.type === 'team' ? 'charter' : S.type, p.key);
         const status = S.type === 'team' ? (d ? '<span class="pill pill-closed">Charter tersimpan</span>' : '<span class="pill pill-pend">Charter belum diisi</span>') : d ? `<span class="pill pill-closed">Tersimpan</span><br><span class="section-hint">${h(d.updatedAt)} ${h(d.updatedBy)}</span>` : '<span class="pill pill-pend">Belum dibuat</span>';
-        return `<tr><td data-l="Revision"><b>${h(p.key)}</b>${window.tbWo ? tbWo.tag(p.key) : ''}</td><td data-l="A/C"><b>${h(p.reg)}</b> ${h(p.acType)}</td><td data-l="Customer">${h(p.cust)}</td><td data-l="Hangar">${h(p.hangar)}</td><td data-l="Maintenance">${h(p.maint)}</td>${ok ? `<td data-l="Status">${status}</td>` : ''}
-          <td class="pd-act"><button class="btn-row ${ok && !d && S.type !== 'team' ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${S.type === 'team' ? 'Lihat' : ok && !d ? 'Buat' : 'Buka'}</button></td></tr>`;
+        const exp = ok && d ? `<button type="button" class="btn-row pd-exp pd-exp-pdf" data-exp="pdf" data-key="${h(p.key)}" title="Ekspor PDF" aria-label="Ekspor PDF ${h(p.reg)}">${fileIcon('PDF')}</button><button type="button" class="btn-row pd-exp pd-exp-xls" data-exp="xlsx" data-key="${h(p.key)}" title="Ekspor Excel" aria-label="Ekspor Excel ${h(p.reg)}">${fileIcon('XLS')}</button>` : '';
+        return `<tr><td data-l="Revision"><b>${h(p.key)}</b>${window.tbWo ? tbWo.tag(p.key) : ''}</td><td data-l="A/C"><b>${h(p.reg)}</b> ${h(p.acType)}</td><td data-l="Customer">${h(p.cust)}</td><td data-l="Hangar">${h(p.hangar)}</td><td data-l="Maintenance">${h(p.maint)}</td><td data-l="Status">${ok ? status : `<span class="section-hint">${failed ? 'Belum dapat dimuat' : 'Memeriksa...'}</span>`}</td>
+          <td class="pd-act">${exp}<button class="btn-row ${ok && !d && S.type !== 'team' ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${S.type === 'team' ? 'Lihat' : ok && !d ? 'Buat' : 'Buka'}</button></td></tr>`;
       }).join('');
-      $('pdRows').innerHTML = rows || `<tr><td colspan="${ok ? 7 : 6}" class="table-empty">Tidak ada proyek aktif.</td></tr>`;
+      $('pdRows').innerHTML = rows || `<tr><td colspan="7" class="table-empty">Tidak ada proyek aktif.</td></tr>`;
       view.querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
+      view.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => exportSaved(b.dataset.exp, b.dataset.key));
     };
     $('pdSearch').oninput = e => { query = e.target.value; draw(); };
     draw();
+    if (!ok) {
+      const type = S.type, box = $('pdRows'), here = () => S.type === type && !S.key && $('pdRows') === box;
+      fetchData().then(() => { if (here()) draw(); }).catch(() => { if (here()) { failed = true; draw(); } });
+    }
+  }
+
+  const fileIcon = label => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10V4a2 2 0 0 1 2-2h7l5 5v3M14 2v5h5M5 20a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><rect x="1.5" y="10.5" width="21" height="9" rx="2" fill="currentColor" stroke="none"/><text x="12" y="17.3" font-family="Arial, Helvetica, sans-serif" font-size="6.6" font-weight="bold" text-anchor="middle" fill="#fff" stroke="none">${label}</text></svg>`;
+
+  /* ekspor langsung dari daftar, memakai data yang sudah tersimpan */
+  async function exportSaved(kind, key) {
+    const type = S.type;
+    /* jendela cetak harus dibuka saat tombol ditekan, sebelum menunggu data */
+    const w = kind === 'pdf' ? window.open('', '_blank') : null;
+    if (kind === 'pdf' && !w) { showToast('Izinkan pop-up untuk mencetak.'); return; }
+    if (w) w.document.write('<p style="font-family:Arial">Menyiapkan dokumen...</p>');
+    const veil = document.createElement('div');
+    veil.className = 'modal-overlay';
+    veil.innerHTML = '<div class="modal-box"><div class="pd-loading" role="status"><span class="pd-spin"></span>Menyiapkan file...</div></div>';
+    document.body.appendChild(veil);
+    const alive = () => { if (S.type !== type || S.key !== key) throw new Error('Ekspor dibatalkan karena Anda berpindah menu.'); };
+    try {
+      if (!ready() || Date.now() - S.at > 120000) await fetchData();
+      if (S.type !== type) throw new Error('Ekspor dibatalkan karena Anda berpindah menu.');
+      S.key = key;
+      if (!proj() || !docOf(type === 'team' ? 'charter' : type, key)) throw new Error('Data proyek ini belum tersimpan.');
+      load(key);
+      if (type === 'team') {
+        if (!teamMembers().length) throw new Error('Project Charter proyek ini belum memuat nama personel.');
+        await loadPhotos(teamMembers());
+        alive();
+      }
+      if (kind === 'pdf') print_(w);
+      else await download();
+    } catch (e) {
+      if (w) w.close();
+      showToast('Ekspor gagal: ' + ((e && e.message) || 'coba lagi.'));
+    }
+    if (S.type === type && S.key === key) { S.key = ''; S.data = null; S.dirty = false; }
+    veil.remove();
   }
 
   /* ---------- isi otomatis dari database ---------- */
@@ -247,13 +290,18 @@
     });
   }
   function fill(key) {
-    if (S.type === 'team') { S.data = {}; S.dirty = false; return teamView(); }
+    load(key);
+    if (S.type === 'team') return teamView();
+    editor();
+  }
+  function load(key) {
+    if (S.type === 'team') { S.data = {}; S.dirty = false; return; }
     const d = docOf(S.type, key);
     S.data = Object.assign(blank(), d ? JSON.parse(JSON.stringify(d.data)) : {});
     if (d && d.data.mhrs && d.data.mhManual === undefined) S.data.mhManual = true;
     applyDefaults(!d);
     S.data.wo = (window.tbWo && tbWo.get(key)) || S.data.wo || '';
-    S.dirty = false; S.edit = -1; editor();
+    S.dirty = false; S.edit = -1;
   }
 
   const round = v => v == null ? '' : Math.round(v * 100) / 100;
@@ -353,6 +401,7 @@
   function save() {
     const p = proj(), btn = $('pdSave'), type = S.type, key = S.key, d = docOf(type, key);
     const changes = contactChanges();
+    const before = JSON.stringify(S.data);
     const data = JSON.parse(JSON.stringify(S.data, (k, v) => k === '_edit' || k === '_new' ? undefined : v));
     const book = Object.assign({}, S.contacts);
     changes.forEach(c => { book[c.key] = c.phone; });
@@ -365,7 +414,10 @@
       S.docs.push({ type, key, reg: p.reg, maint: p.maint, updatedAt: r.updatedAt, updatedBy: r.updatedBy, data });
       S.contacts = book;
       showToast('Tersimpan.');
-      if (S.key === key && S.type === type) { S.data = JSON.parse(JSON.stringify(data)); S.dirty = false; S.edit = -1; editor(); }
+      if (S.key !== key || S.type !== type) return;
+      /* isian yang diubah selagi menyimpan tidak boleh hilang: tetap di halaman ini */
+      if (JSON.stringify(S.data) !== before) { editor(); return; }
+      S.key = ''; S.data = null; S.dirty = false; S.edit = -1; list(); window.scrollTo(0, 0);
     }).withFailureHandler(e => { btn.disabled = false; showToast('Gagal menyimpan: ' + (e && e.message)); })
       .pdSave(type, key, p.reg, p.maint, data, d ? d.updatedAt : '', changes);
   }
@@ -745,9 +797,10 @@
     return css + charterPages().map(rows => `<div class="pg"><div class="in" style="left:11.5mm;top:20mm;width:187mm"><table>${cols(CW)}${banner(5, 'AIRCRAFT MAINTENANCE PROJECT CHARTER', 21)}${trs(rows)}</table></div><div class="foot" style="left:12mm">Form No.: GMF/Q-458</div></div>`).join('') +
       `<div class="pg land">${chartSvg()}</div>`;
   }
-  function print_() {
-    const w = window.open('', '_blank');
+  function print_(ready_) {
+    const w = ready_ || window.open('', '_blank');
     if (!w) { showToast('Izinkan pop-up untuk mencetak.'); return; }
+    if (ready_) w.document.open();
     w.document.write(`<!doctype html><meta charset="utf-8"><title>${h(fileName())}</title>` + printHtml());
     w.document.close(); w.focus();
     Promise.all([...w.document.images].map(i => i.decode().catch(() => {}))).then(() => setTimeout(() => w.print(), 400));
@@ -1107,14 +1160,15 @@
   }
   async function excel() {
     const b = $('pdXlsx'); b.disabled = true;
-    try {
-      await loadExcel();
-      const buf = await (await buildWorkbook()).xlsx.writeBuffer();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-      a.download = fileName() + '.xlsx'; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    } catch (e) { showToast('Ekspor Excel gagal: ' + e.message); }
+    try { await download(); } catch (e) { showToast('Ekspor Excel gagal: ' + e.message); }
     b.disabled = false;
+  }
+  async function download() {
+    await loadExcel();
+    const buf = await (await buildWorkbook()).xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = fileName() + '.xlsx'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 })();
