@@ -221,7 +221,7 @@
   .al-rt{grid-column:1/-1;height:8px;border-radius:4px;background:#eef1f6;overflow:hidden}.al-rt i{display:block;height:100%;border-radius:4px;background:#7f93b3}.al-rank li.top .al-rt i{background:#14335c}
   .al-foot{margin:14px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}.al-none{font-size:13px;color:var(--muted)}
   .al-empty{background:#fff;border:1.5px dashed #c7d0dd;border-radius:18px;padding:44px 20px;text-align:center}.al-empty svg{width:44px;height:44px;fill:none;stroke:#14335c;stroke-width:1.6}.al-empty h3{margin:12px 0 6px;color:var(--navy);font-size:17px}.al-empty p{margin:0 auto 16px;max-width:440px;font-size:13px;color:var(--muted)}
-  .al-scroll .al-t{min-width:100%}
+  #viewActionlog .al-scroll table.al-t{min-width:100%}
   @media(max-width:900px){.al-top{grid-template-columns:repeat(2,minmax(0,1fr))}.al-hero{grid-column:1/-1;grid-row:auto}}
   .al-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:16px}
   .al-charts svg{display:block;width:100%;height:auto;max-width:680px!important;margin:10px auto 0}
