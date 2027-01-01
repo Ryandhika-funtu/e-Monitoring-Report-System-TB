@@ -21,7 +21,7 @@
     ['Corrective action & preventive action (lesson learned) telah dirumuskan', 'Project Owner'],
     ['Rekapitulasi PICA & grafik analisis telah diverifikasi untuk bahan PPR', 'Project Owner'],
     ['Daftar masalah & tindakan korektif diserahkan resmi ke Planner untuk rapat PPR', 'Project Owner ke Planner']];
-  const EXTRA_ROLES = [['msm1', 'MSM Shift 1'], ['msm2', 'MSM Shift 2'], ['doc', 'Doc. Controller'], ['mat', 'Mat. Controller'], ['planner', 'Planner (penerima PPR)']];
+  const EXTRA_ROLES = [['msm1', 'MSM Shift 1'], ['msm2', 'MSM Shift 2'], ['planner', 'Planner (penerima PPR)']];
   const LINKS = ['Folder proyek', 'Initialization System / Internal Daily Report', 'Master Tracking', 'Tracking Report', 'MRM', 'CSP', 'Query', 'QP-209-05 (PDF)'];
   /* tautan yang sudah dimiliki e-Monitoring (indeks LINKS) */
   const AUTO_LINK = { 2: 'JOBCARD', 3: 'MDR', 4: 'MRM' };
@@ -119,10 +119,13 @@
     const c = charter(p), roles = (c && c.roles) || {}, out = [];
     const from = (role, label, fallback) => {
       const list = (roles[role] || []).filter(m => m.name);
-      out.push({ role: label, name: list.map(m => m.name).join(', ') || fallback || '', email: list.map(m => m.email).filter(Boolean).join(', '), phone: list.map(m => S.contacts[contactKey(m.name)] || m.contact).filter(Boolean).join(', '), auto: true });
+      out.push({ role: label, name: list.map(m => m.name).join(', ') || fallback || '', email: list.map(m => m.email || (empOf(m.name) || {}).email).filter(Boolean).join(', '), phone: list.map(m => S.contacts[contactKey(m.name)] || m.contact).filter(Boolean).join(', '), auto: true });
     };
     from('Project Owner', 'Project Owner', p.owner); from('Project Leader', 'Project Leader'); from('Customer Authorized Representative (CAR)', 'Customer Authorized Representative');
-    EXTRA_ROLES.forEach(([k, label]) => { const m = data.info.roles[k] || {}; const e = empOf(m.name); out.push({ key: k, role: label, name: m.name || '', email: (e && e.email) || m.email || '', phone: (m.name && S.contacts[contactKey(m.name)]) || m.phone || '' }); });
+    EXTRA_ROLES.forEach(([k, label]) => {
+      if (k === 'planner') { from('Production Control', 'Doc. Controller'); from('Fleet Logistic Controller', 'Mat. Controller'); }
+      const m = data.info.roles[k] || {}; const e = empOf(m.name); out.push({ key: k, role: label, name: m.name || '', email: (e && e.email) || m.email || '', phone: (m.name && S.contacts[contactKey(m.name)]) || m.phone || '' });
+    });
     return out;
   }
   const who = (p, data, role) => (team(p, data).find(m => m.role === role) || {}).name || '';
@@ -204,6 +207,22 @@
   .al-f textarea{resize:vertical;min-height:74px}
   .al-v{min-height:36px;box-sizing:border-box;padding:8px 10px;border-radius:8px;background:#eef6f0;color:#14233b;font-size:13px;overflow-wrap:anywhere}
   .al-tag{display:inline-block;font-size:10px;font-weight:700;border-radius:99px;padding:0 7px;margin-left:6px;background:#e7f5ec;color:#166534}
+  .al-top{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+  .al-hero{grid-row:span 2;background:linear-gradient(135deg,#0b2447,#1b4478);color:#fff;border-radius:18px;padding:22px 24px;box-shadow:0 10px 26px rgba(11,36,71,.22)}
+  .al-eyebrow{font-size:12px;font-weight:700;opacity:.75}.al-big{display:flex;align-items:baseline;flex-wrap:wrap;gap:12px;margin:6px 0 14px}.al-big b{font-size:56px;line-height:1;letter-spacing:-2px}.al-big b small{font-size:24px;opacity:.7}.al-big em{font-style:normal;font-size:13px;opacity:.8}
+  .al-stack{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,.18)}.al-stack i{display:block}
+  .al-key{list-style:none;display:flex;flex-wrap:wrap;gap:8px 20px;margin:14px 0 0;padding:0;font-size:12.5px}.al-key li{display:flex;align-items:center;gap:7px}.al-key i{width:10px;height:10px;border-radius:3px;box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}.al-key b{font-size:15px}
+  .al-kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;box-shadow:0 2px 8px rgba(11,36,71,.05)}
+  .al-kpi span{font-size:12px;color:var(--muted);font-weight:600}.al-kpi b{font-size:30px;line-height:1.1;color:var(--navy)}.al-kpi b small{font-size:13px;color:var(--muted);font-weight:600}.al-kpi em{font-style:normal;font-size:11.5px;color:var(--muted)}
+  .al-kpi.bad{background:#fdf1f0;border-color:#f0c4c0}.al-kpi.bad b,.al-kpi.bad em{color:#b91c1c}
+  .al-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:14px;margin-bottom:16px}
+  .al-panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 2px 8px rgba(11,36,71,.05)}.al-panel h3{margin:0 0 14px;font-size:15px;color:var(--navy)}
+  .al-rank{list-style:none;margin:0;padding:0;display:grid;gap:12px}.al-rank li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;font-size:12.5px}.al-rl{font-weight:600;color:var(--navy)}.al-rv{color:var(--muted)}.al-rv b{color:var(--navy);font-size:14px}
+  .al-rt{grid-column:1/-1;height:8px;border-radius:4px;background:#eef1f6;overflow:hidden}.al-rt i{display:block;height:100%;border-radius:4px;background:#7f93b3}.al-rank li.top .al-rt i{background:#14335c}
+  .al-foot{margin:14px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}.al-none{font-size:13px;color:var(--muted)}
+  .al-empty{background:#fff;border:1.5px dashed #c7d0dd;border-radius:18px;padding:44px 20px;text-align:center}.al-empty svg{width:44px;height:44px;fill:none;stroke:#14335c;stroke-width:1.6}.al-empty h3{margin:12px 0 6px;color:var(--navy);font-size:17px}.al-empty p{margin:0 auto 16px;max-width:440px;font-size:13px;color:var(--muted)}
+  .al-scroll .al-t{min-width:100%}
+  @media(max-width:900px){.al-top{grid-template-columns:repeat(2,minmax(0,1fr))}.al-hero{grid-column:1/-1;grid-row:auto}}
   .al-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:16px}
   .al-charts svg{display:block;width:100%;height:auto;max-width:680px!important;margin:10px auto 0}
   .al-charts .section-card{margin:0!important;overflow:auto}.al-charts .al-full{grid-column:1/-1}
@@ -277,7 +296,7 @@
     v.querySelector('[data-back]').onclick = () => leave(list);
     const daily = v.querySelector('[data-daily]'); if (daily) daily.onclick = () => leave(() => switchTab('dashboard'));
     v.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => exportDoc(b.dataset.exp, p.key));
-    const add = v.querySelector('[data-add]'); if (add) add.onclick = () => leave(() => editItem(null));
+    v.querySelectorAll('[data-add]').forEach(add => add.onclick = () => leave(() => editItem(null)));
     v.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => leave(() => { S.tab = b.dataset.tab; render(); }));
   }
   function render() {
@@ -562,11 +581,35 @@
     return `<div class="al-scroll"><table class="al-t"><thead><tr><th>ID</th><th style="min-width:280px">Problem</th><th>Dicatat</th><th>In progress</th><th>Pending</th><th>Selesai</th><th>Lama selesai</th></tr></thead><tbody>${items.map(it => { const n = solveDays(it);
       return `<tr><td>${h(it.id)}</td><td style="max-width:360px"><div class="al-clip">${h(it.problem)}</div></td><td>${dmy(it.date)}</td><td>${dmy(firstDate(it, 'IN PROGRESS'))}</td><td>${dmy(firstDate(it, 'PENDING'))}</td><td>${it.status === 'DONE' ? dmy(it.done) : ''}</td><td>${it.status === 'DONE' && n == null ? 'Selesai, tanggal tidak tercatat' : n == null ? `<span class="${late(it) ? 'al-late' : ''}">Belum selesai (${diff(today(), it.date)} hari berjalan)</span>` : `<b>${n} hari</b>`}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
+  // batang peringkat: hanya yang ada isinya, sisanya diringkas satu baris
+  function rankCard(title, items, keys, field) {
+    const all = count(items, keys, field), hit = all.filter(x => x[1]).sort((a, b) => b[1] - a[1]), max = hit.length ? hit[0][1] : 1;
+    const none = items.length - all.reduce((a, x) => a + x[1], 0), zero = all.filter(x => !x[1]).map(x => x[0]);
+    const note = [none ? `${none} item belum diisi` : '', hit.length && zero.length ? `Tanpa temuan: ${zero.join(', ').toLowerCase()}` : ''].filter(Boolean).join('. ');
+    return `<div class="al-panel"><h3>${title}</h3>${hit.length ? `<ol class="al-rank">${hit.map(([k, n], x) => `<li class="${x ? '' : 'top'}" title="${h(k)}: ${n} dari ${items.length} item"><span class="al-rl">${h(k)}</span><span class="al-rv"><b>${n}</b> ${Math.round(n / items.length * 100)}%</span><span class="al-rt"><i style="width:${n / max * 100}%"></i></span></li>`).join('')}</ol>` : '<div class="al-none">Belum ada data.</div>'}${note ? `<p class="al-foot">${h(note)}</p>` : ''}</div>`;
+  }
+  function overview(items) {
+    const x = stats(items), s = solveStats(items), pct = x.total ? Math.round(x.done / x.total * 100) : 0;
+    const parts = [['Open', x.open, ST.OPEN[1]], ['In progress', x.prog, ST['IN PROGRESS'][1]], ['Pending', x.pend, ST.PENDING[1]], ['Done', x.done, ST.DONE[1]]];
+    const kpi = (label, value, unit, sub, cls) => `<div class="al-kpi ${cls || ''}"><span>${label}</span><b>${value}<small>${unit}</small></b><em>${sub}</em></div>`;
+    return `<div class="al-top">
+      <div class="al-hero"><span class="al-eyebrow">Penyelesaian action plan</span><div class="al-big"><b>${pct}<small>%</small></b><em>${x.done} dari ${x.total} item selesai</em></div>
+        <div class="al-stack" role="img" aria-label="${parts.map(p => `${p[0]} ${p[1]}`).join(', ')}">${parts.filter(p => p[1]).map(p => `<i style="flex:${p[1]};background:${p[2]}" title="${p[0]}: ${p[1]}"></i>`).join('')}</div>
+        <ul class="al-key">${parts.map(p => `<li><i style="background:${p[2]}"></i>${p[0]}<b>${p[1]}</b></li>`).join('')}</ul></div>
+      ${kpi('Overdue', x.late, ' item', x.late ? 'Lewat due date, belum selesai' : 'Tidak ada yang terlambat', x.late ? 'bad' : '')}
+      ${kpi('Rata-rata selesai', s.avg, ' hari', s.done ? `Terlama ${s.max} hari` : 'Belum ada item selesai')}
+      ${kpi('Di Activity Plan', x.ctrl, ' item', `dari ${x.total} item`)}
+      ${kpi('Masuk PPR', x.ppr, ' item', `dari ${x.total} item`)}</div>`;
+  }
   function picaTab() {
-    const p = proj(), data = dataOf(p.key), g = charts(data.items), rows = data.items.filter(i => i.ppr === 'Yes');
+    const p = proj(), data = dataOf(p.key), rows = data.items.filter(i => i.ppr === 'Yes'), s = solveStats(data.items);
     const cols = ['id', 'stage', 'source', 'problem', 'cat', 'detail', 'action', 'pic', 'status', 'preventive'].map(k => COLS.find(c => c[0] === k));
-    shell(`<div class="al-charts"><div class="section-card al-full"><h3 class="section-title">Root cause category</h3>${g.cause}</div><div class="section-card"><h3 class="section-title">Status action plan</h3>${g.status}</div><div class="section-card"><h3 class="section-title">Impact status</h3>${g.impact}</div></div>
-      <div style="height:16px"></div>${card('Lama penyelesaian masalah', solveTable(data.items), `${solveStats(data.items).done} selesai · rata-rata ${solveStats(data.items).avg} hari · terlama ${solveStats(data.items).max} hari`)}
+    if (!data.items.length) {
+      shell(`${overview(data.items)}<div class="al-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><h3>Belum ada item untuk dianalisis</h3><p>Grafik root cause, impact, dan lama penyelesaian muncul setelah item pertama dicatat.</p>${canEdit(p) ? btn('data-add', '+ Tambah item', 'btn-primary') : ''}</div>`);
+      return;
+    }
+    shell(`${overview(data.items)}<div class="al-two">${rankCard('Root cause category', data.items, Object.keys(REF.cause), 'cat')}${rankCard('Impact status', data.items, REF.impact, 'impact')}</div>
+      ${card('Lama penyelesaian masalah', solveTable(data.items), `${s.done} selesai · rata-rata ${s.avg} hari · terlama ${s.max} hari`)}
       ${card(`Rekapitulasi PICA (${rows.length} item masuk PPR)`, rows.length ? `<div class="al-scroll"><table class="al-t"><thead><tr>${cols.map(c => `<th style="min-width:${c[2]}px">${h(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(it => `<tr>${cols.map(c => `<td style="max-width:${c[2] + 20}px">${cellHtml(it, c[0], p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="table-empty">Belum ada item yang masuk PPR.</div>')}`);
   }
   function handTab() {
