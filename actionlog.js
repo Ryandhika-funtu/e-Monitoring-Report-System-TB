@@ -237,6 +237,14 @@
   const btn = (attr, label, cls) => `<button type="button" class="btn-small ${cls || 'btn-secondary'}" ${attr}>${label}</button>`;
   const card = (title, body, hint) => `<div class="section-card"><div class="section-toolbar"><div><h3 class="section-title">${title}</h3>${hint ? `<span class="section-hint">${hint}</span>` : ''}</div></div>${body}</div>`;
   const view = () => $('viewActionlog');
+  // ikon sama dengan Project Charter
+  const ico = d => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+  const IC = {
+    back: ico('<path d="M19 12H5M12 19l-7-7 7-7"/>'), save: ico('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'),
+    pdf: ico('<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>'),
+    xls: ico('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'), plus: ico('<path d="M12 5v14M5 12h14"/>')
+  };
+  const fileIcon = label => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10V4a2 2 0 0 1 2-2h7l5 5v3M14 2v5h5M5 20a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><rect x="1.5" y="10.5" width="21" height="9" rx="2" fill="currentColor" stroke="none"/><text x="12" y="17.3" font-family="Arial, Helvetica, sans-serif" font-size="6.6" font-weight="bold" text-anchor="middle" fill="#fff" stroke="none">${label}</text></svg>`;
   const loading = t => `<div class="pd-loading" role="status"><span class="pd-spin"></span>${t}</div>`;
 
   function list() {
@@ -252,9 +260,9 @@
         const d = ok && docOf(TYPE, p.key), x = d && stats(d.data.items || []);
         const noWo = ok && !woOf(p) ? '<div class="al-late">WO belum diisi di Daily Report</div>' : '';
         const status = failed ? '<span class="pill pill-late">Gagal dimuat</span>' : !ok ? '<span class="pill pill-open">Memuat...</span>' : d ? `<span class="pill ${x.late ? 'pill-late' : 'pill-closed'}">${x.total} item · ${x.late} overdue</span>` : '<span class="pill pill-pend">Belum dibuat</span>';
-        const exp = d ? `<button type="button" class="btn-row" data-exp="pdf" data-key="${h(p.key)}">PDF</button> <button type="button" class="btn-row" data-exp="xlsx" data-key="${h(p.key)}">Excel</button> ` : '';
+        const exp = d ? [['pdf', 'pdf', 'PDF', 'PDF'], ['xlsx', 'xls', 'XLS', 'Excel']].map(([kind, cls, label, name]) => `<button type="button" class="btn-row pd-exp pd-exp-${cls}" data-exp="${kind}" data-key="${h(p.key)}" title="Ekspor ${name}" aria-label="Ekspor ${name} ${h(p.reg)}">${fileIcon(label)}</button>`).join('') : '';
         return `<tr><td data-l="Revision"><b>${h(p.key)}</b></td><td data-l="A/C"><b>${h(p.reg)}</b> ${h(p.acType)}</td><td data-l="Customer">${h(p.cust)}</td><td data-l="Hangar">${h(p.hangar)}</td><td data-l="Maintenance">${h(p.maint)}</td><td data-l="Status">${status}${noWo}</td>
-          <td class="pd-act">${exp}<button type="button" class="btn-row ${ok && !d && canEdit(p) ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${ok && !d && canEdit(p) ? 'Buat' : 'Buka'}</button></td></tr>`;
+          <td class="pd-act">${exp}<button type="button" class="btn-row" data-open="${h(p.key)}">Buka</button></td></tr>`;
       }).join('') || '<tr><td colspan="7" class="table-empty">Tidak ada proyek aktif.</td></tr>';
       box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
       box.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => exportDoc(b.dataset.exp, b.dataset.key));
@@ -289,14 +297,15 @@
     const p = proj(), exists = docOf(TYPE, p.key);
     view().innerHTML = `<div class="section-card"><div class="section-toolbar"><div><h2 class="section-title">Action Log : ${h(p.reg)}</h2>
         <span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}${exists ? ` | Diubah ${h(exists.updatedBy)}, ${h(exists.updatedAt)}` : ' | Belum dibuat'}</span></div></div>
-      <div class="al-actions">${btn('data-back', 'Kembali')}${btn('data-exp="pdf"', 'Ekspor PDF')}${btn('data-exp="xlsx"', 'Ekspor Excel')}${canEdit(p) ? btn('data-add', '+ Tambah item', 'btn-primary') : ''}</div>
+      <div class="pd-actions">${btn('data-back', IC.back + ' Kembali')}${canEdit(p) ? btn('data-add', IC.plus + ' Tambah item', 'btn-primary') : ''}</div>
       ${woOf(p) ? '' : `<div class="al-warn">WO Number proyek ini belum diisi. Isi dulu di Daily Report. Sampai terisi, Action Log hanya bisa dilihat. ${btn('data-daily', 'Buka Daily Report', 'btn-primary')}</div>`}
-      <div class="al-tabs" role="tablist">${[['info', 'Info Proyek'], ['list', 'Daftar'], ['pica', 'Dashboard PICA'], ['hand', 'Handover PPR & Checklist']].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>${body}`;
+      <div class="al-tabs" role="tablist">${[['info', 'Info Proyek'], ['list', 'Daftar'], ['pica', 'Dashboard PICA'], ['hand', 'Handover PPR & Checklist']].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>${body}${S.edit ? '' : actionBar(p)}`;
     const v = view();
     v.querySelector('[data-back]').onclick = () => leave(list);
     const daily = v.querySelector('[data-daily]'); if (daily) daily.onclick = () => leave(() => switchTab('dashboard'));
     v.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => exportDoc(b.dataset.exp, p.key));
     v.querySelectorAll('[data-add]').forEach(add => add.onclick = () => leave(() => editItem(null)));
+    const flush = v.querySelector('[data-flush]'); if (flush) flush.onclick = () => saveNow(p);
     v.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => leave(() => { S.tab = b.dataset.tab; render(); }));
   }
   function render() {
@@ -414,7 +423,7 @@
       ${it.id ? changeCard(data.items.find(i => i.id === it.id) || it) : ''}
       <datalist id="alSources">${['Daily Report', 'MRM', 'MDR', 'Job Card', 'Query', 'CSP', 'Induction Meeting', 'Laporan Lapangan'].map(o => `<option>${o}</option>`).join('')}</datalist>
       <datalist id="alTeam">${names.map(n => `<option>${h(n)}</option>`).join('')}</datalist>
-      <div class="al-bar">${it.id && !ro ? btn('data-del', 'Hapus item', 'btn-ghost') : ''}<span class="al-state" id="alState"></span>${btn('data-cancel', ro ? 'Tutup' : 'Batal')}${ro ? '' : btn('data-save', 'Simpan', 'btn-primary')}</div>`);
+      <div class="pd-bar">${it.id && !ro ? btn('data-del', 'Hapus item', 'btn-ghost') : ''}<span class="pd-state" id="alState"></span>${btn('data-cancel', ro ? 'Tutup' : 'Batal')}${ro ? '' : btn('data-save', IC.save + ' Simpan', 'btn-primary')}</div>`);
     const v = view(), touch = () => { S.dirty = true; $('alState').textContent = 'Ada perubahan yang belum disimpan'; };
     v.querySelectorAll('[data-k]').forEach(el => el.oninput = el.onchange = () => {
       const k = el.dataset.k; if (it[k] === el.value) return;
@@ -504,7 +513,17 @@
   }
 
   /* ---------- tab Info Proyek dan Handover ---------- */
-  function saveBar(p) { return canEdit(p) ? `<div class="al-bar"><span class="al-state" id="alState"></span>${btn('data-save', docOf(TYPE, p.key) ? 'Simpan' : 'Buat Action Log', 'btn-primary')}</div>` : ''; }
+  function actionBar(p) {
+    const doc = docOf(TYPE, p.key);
+    return `<div class="pd-bar"><span class="pd-state" id="alState">${doc ? 'Tersimpan ' + h(doc.updatedAt) : 'Belum pernah disimpan'}</span>
+      ${btn('data-exp="pdf"', IC.pdf + ' Ekspor PDF')}${btn('data-exp="xlsx"', IC.xls + ' Ekspor Excel')}${canEdit(p) ? btn(S.tab === 'hand' ? 'data-save' : 'data-flush', IC.save + ' Simpan', 'btn-primary') : ''}</div>`;
+  }
+  // isian Info Proyek sudah tersimpan saat pindah field; tombol ini memastikan semuanya terkirim
+  function saveNow(p) {
+    if (document.activeElement && view().contains(document.activeElement)) document.activeElement.blur();
+    autoSave(p, d => d);
+    queue.then(() => { const el = $('alState'), doc = docOf(TYPE, p.key); if (el && doc && S.key === p.key && !S.saving && el.textContent !== 'Gagal menyimpan') { el.textContent = 'Tersimpan ' + doc.updatedAt; showToast('Action Log tersimpan.'); } });
+  }
   function bindDraft(p, draft, apply) {
     const v = view();
     v.querySelectorAll('[data-set]').forEach(el => el.oninput = el.onchange = () => {
@@ -554,7 +573,7 @@
         <datalist id="alEmp">${S.emp.map(e => `<option value="${h(e.name)}">${h(e.title || '')}</option>`).join('')}</datalist>`, c ? 'Baris berlabel Charter diambil dari Project Charter. Baris lain dipilih dari database pegawai; email terisi otomatis.' : 'Project Charter proyek ini belum diisi. Isi di menu Project Charter agar tim terisi otomatis.')}
       ${card('Kontrol dokumen (QP 209-05)', `<div class="al-grid"><label class="al-f al-wide"><span>Referensi prosedur${lockTag}</span>${area('info|ref', refText(data), 'Referensi prosedur')}</label><label class="al-f al-wide"><span>Catatan arsip Drive${lockTag}</span>${area('info|archive', archiveText(data), 'Catatan arsip Drive')}</label><div class="al-f"><span>Pemegang dokumen<span class="al-tag">Otomatis</span></span><div class="al-v">${h([who(p, data, 'Project Owner'), who(p, data, 'Project Leader')].filter(Boolean).join(', '))}</div></div></div>`)}
       ${card('Tautan referensi file proyek', `<div class="table-container"><table class="adm-table"><thead><tr><th>Dokumen / folder</th><th>Tautan</th></tr></thead><tbody>${LINKS.map(linkRow).join('')}</tbody></table></div>`, `<span id="alMiss">${miss ? miss + ' tautan wajib belum diisi.' : 'Semua tautan sudah terisi.'}</span>`)}
-      ${canEdit(p) ? '<div class="al-bar"><span class="al-state" id="alState">Isian tersimpan otomatis saat Anda pindah dari field</span></div>' : ''}`);
+`);
     view().querySelectorAll('[data-set]').forEach(el => el.onchange = () => {
       const path = el.dataset.set.split('|'), val = el.value.trim(), contacts = [];
       let apply;
@@ -625,8 +644,7 @@
       ${card('Daftar masalah & tindakan korektif yang diserahkan', rows.length ? `<div class="al-scroll" style="max-height:420px"><table class="al-t"><thead><tr>${cols.map(c => `<th style="min-width:${c[2]}px">${h(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(it => `<tr>${cols.map(c => `<td style="max-width:${c[2] + 20}px">${cellHtml(it, c[0], p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="table-empty">Belum ada item yang masuk PPR.</div>')}
       ${card('Checklist kelengkapan serah terima (par. 3.2.14)', `<div class="table-container"><table class="adm-table"><thead><tr><th>Item kelengkapan</th><th>PIC</th><th>Sudah</th></tr></thead><tbody>${CHECKS.map(([t, pic], i) => `<tr><td>${i + 1}. ${h(t)}</td><td>${pic}</td><td><input type="checkbox" data-set="hand|checks|${i}" aria-label="Item ${i + 1}" ${data.hand.checks[i] ? 'checked' : ''} ${dis}></td></tr>`).join('')}</tbody></table></div>`)}
       ${card('Sign-off serah terima', `<div class="table-container"><table class="adm-table"><thead><tr><th>Peran</th><th>Nama</th><th>Tanggal serah terima</th></tr></thead><tbody>${SIGN.map((r, i) => `<tr><td>${r}</td><td><b>${h(names[i])}</b></td><td>${input('hand|dates|' + i, data.hand.dates[i], 'date', 'Tanggal ' + r)}</td></tr>`).join('')}</tbody></table></div>`, 'Tanda tangan dibubuhkan pada hasil cetak PDF.')}
-      ${card('Checklist kepatuhan QP 209-05 (4 titik)', `<div class="table-container"><table class="adm-table"><thead><tr><th>Fase</th><th>Ketentuan</th><th>PIC</th><th>Status</th><th>Tanggal</th><th>Bukti / catatan</th></tr></thead><tbody>${QP.map(([fase, par, ket, pic], i) => `<tr><td><b>${fase}</b><div class="section-hint">${par}</div></td><td>${h(ket)}</td><td>${pic}</td><td><select class="al-in" style="min-width:120px" data-set="qp|${i}|status" aria-label="Status ${fase}" ${dis}>${['Open', 'In Progress', 'Done'].map(o => `<option ${data.qp[i].status === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td><td>${input(`qp|${i}|date`, data.qp[i].date, 'date', 'Tanggal ' + fase)}</td><td>${input(`qp|${i}|note`, data.qp[i].note, 'text', 'Bukti ' + fase)}</td></tr>`).join('')}</tbody></table></div>`)}
-      ${saveBar(p)}`);
+      ${card('Checklist kepatuhan QP 209-05 (4 titik)', `<div class="table-container"><table class="adm-table"><thead><tr><th>Fase</th><th>Ketentuan</th><th>PIC</th><th>Status</th><th>Tanggal</th><th>Bukti / catatan</th></tr></thead><tbody>${QP.map(([fase, par, ket, pic], i) => `<tr><td><b>${fase}</b><div class="section-hint">${par}</div></td><td>${h(ket)}</td><td>${pic}</td><td><select class="al-in" style="min-width:120px" data-set="qp|${i}|status" aria-label="Status ${fase}" ${dis}>${['Open', 'In Progress', 'Done'].map(o => `<option ${data.qp[i].status === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td><td>${input(`qp|${i}|date`, data.qp[i].date, 'date', 'Tanggal ' + fase)}</td><td>${input(`qp|${i}|note`, data.qp[i].note, 'text', 'Bukti ' + fase)}</td></tr>`).join('')}</tbody></table></div>`)}`);
     bindDraft(p, data, (d, src) => { if (src) { d.qp = src.qp; d.hand = src.hand; } return pick(d); });
   }
 
