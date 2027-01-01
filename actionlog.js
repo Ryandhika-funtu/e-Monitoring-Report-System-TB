@@ -23,6 +23,10 @@
     ['Daftar masalah & tindakan korektif diserahkan resmi ke Planner untuk rapat PPR', 'Project Owner ke Planner']];
   const EXTRA_ROLES = [['msm1', 'MSM Shift 1'], ['msm2', 'MSM Shift 2'], ['doc', 'Doc. Controller'], ['mat', 'Mat. Controller'], ['planner', 'Planner (penerima PPR)']];
   const LINKS = ['Folder proyek', 'Initialization System / Internal Daily Report', 'Master Tracking', 'Tracking Report', 'MRM', 'CSP', 'Query', 'QP-209-05 (PDF)'];
+  /* tautan yang sudah dimiliki e-Monitoring (indeks LINKS) */
+  const AUTO_LINK = { 2: 'JOBCARD', 3: 'MDR', 4: 'MRM' };
+  const DEF_REF = 'QP 209-05 (nomor form & tempat penyimpanan tidak disebut; Action Log tidak ada di daftar form par. 1.6)';
+  const DEF_ARCHIVE = 'QP-209-05 versi yang tersimpan di Drive saat ini adalah Issue 11 Rev. 2 (17 Sep 2021, 52 halaman)';
   const SIGN = ['Diserahkan oleh (Project Owner)', 'Didampingi oleh (Project Leader)', 'Diterima oleh (Planner PIC PPR)'];
   /* [kunci, judul, lebar layar, lebar Excel] urutan 21 kolom sama dengan formulir Excel */
   const COLS = [['id', 'ID', 70, 9], ['stage', 'Stage QP 209-05', 96, 14], ['day', 'Day #', 52, 7], ['date', 'Date Raised', 86, 12], ['source', 'Source', 170, 22], ['ref', 'Ref (W/O / P/N)', 160, 22],
@@ -39,13 +43,17 @@
   const anyDate = v => { if (!v) return ''; if (/^\d{4}-\d{2}-\d{2}/.test(v)) return String(v).slice(0, 10); try { return formatDateForInput(v) || ''; } catch (e) { return ''; } };
 
   /* ---------- data ---------- */
-  const S = { loaded: false, at: 0, user: '', docs: [], emp: [], key: '', tab: 'list', filter: 'ALL', query: '', find: '', edit: null, info: null, hand: null, dirty: false };
+  const S = { loaded: false, at: 0, user: '', docs: [], emp: [], contacts: {}, saving: 0, note: '', key: '', tab: 'list', filter: 'ALL', query: '', find: '', edit: null, info: null, hand: null, dirty: false };
   let pending = null;
   const call = (fn, ...args) => new Promise((ok, no) => google.script.run.withSuccessHandler(r => r && r.status ? ok(r) : no(new Error((r && r.msg) || 'Permintaan gagal.'))).withFailureHandler(no)[fn](...args));
   function fetchData() {
     if (pending) return pending;
     const user = currentEmpid;
-    pending = call('pdGetAll').then(r => { pending = null; Object.assign(S, { docs: r.docs, emp: r.employees || [], loaded: true, at: Date.now(), user }); }, e => { pending = null; throw e; });
+    pending = Promise.all([call('pdGetAll'), call('pdGetWO')]).then(([r, w]) => {
+      pending = null;
+      if (window.tbWo) { tbWo.map = w.wo; tbWo.at = Date.now(); }
+      Object.assign(S, { docs: r.docs, emp: r.employees || [], contacts: r.contacts || {}, loaded: true, at: Date.now(), user });
+    }, e => { pending = null; throw e; });
     return pending;
   }
   const ready = () => S.loaded && S.user === currentEmpid;
@@ -65,6 +73,28 @@
     x.info = Object.assign({ roles: {}, links: {} }, x.info); x.hand = Object.assign({ checks: [], dates: [] }, x.hand);
     return x;
   }
+  const woOf = p => (window.tbWo && tbWo.get(p.key)) || '';
+  const empOf = name => norm(name) ? S.emp.find(e => norm(e.name) === norm(name)) : null;
+  const contactKey = name => { const e = empOf(name); return (e && e.no) || (norm(name) ? 'N:' + norm(name) : ''); };
+  function autoLink(p, i) {
+    const kind = AUTO_LINK[i]; if (!kind) return '';
+    const base = (p.row[COL.REV] || '') + '_' + (p.row[COL.AC_REG] || '');
+    const c = kind === 'MRM' ? materialConfigMap[base] : trackingConfigMap[base + '_' + kind];
+    return c && /^https:\/\//.test(c.gsLink || '') ? c.gsLink : '';
+  }
+  const linkOf = (p, data, i) => autoLink(p, i) || data.info.links[i] || '';
+  const missingLinks = (p, data) => LINKS.filter((n, i) => !linkOf(p, data, i)).length;
+  const refText = data => data.info.ref === undefined ? DEF_REF : data.info.ref;
+  const archiveText = data => data.info.archive === undefined ? DEF_ARCHIVE : data.info.archive;
+  /* timeline: tanggal dicatat, lalu setiap perubahan status yang tersimpan */
+  function events(it) {
+    const list = (it.history || []).slice();
+    if (!list.length && it.status !== 'OPEN') list.push({ status: it.status, date: it.done || '' });
+    return [{ status: 'DICATAT', date: it.date }].concat(list);
+  }
+  const firstDate = (it, status) => (events(it).find(e => e.status === status) || {}).date || '';
+  const solveDays = it => it.status === 'DONE' && it.done ? diff(it.done, it.date) : null;
+  const eventText = e => [dmy(e.date) || 'tanggal tidak tercatat', e.status === 'DICATAT' ? 'Item dicatat' : e.status, e.by, e.note].filter(Boolean).join(' · ');
   const dayNo = (it, p) => { const n = diff(it.date, p.start); return n == null ? '' : n + 1; };
   const aging = it => !it.due ? null : it.done ? diff(it.done, it.due) : it.status === 'DONE' ? 0 : diff(today(), it.due);
   const late = it => it.status !== 'DONE' && aging(it) > 0;
@@ -74,7 +104,9 @@
     if (k === 'date' || k === 'start' || k === 'due' || k === 'done') return dmy(it[k]);
     return it[k] || '';
   }
-  const canEdit = p => !isViewOnly && (isSuperAdmin || isEditAll || norm(p.hangar) === norm(currentHangar));
+  const canAccess = p => !isViewOnly && (isSuperAdmin || isEditAll || norm(p.hangar) === norm(currentHangar));
+  /* WO Number wajib sudah diisi di Daily Report sebelum Action Log bisa diubah */
+  const canEdit = p => canAccess(p) && !!woOf(p);
   function stats(items) {
     const n = s => items.filter(i => i.status === s).length;
     return { total: items.length, open: n('OPEN'), prog: n('IN PROGRESS'), pend: n('PENDING'), done: n('DONE'), late: items.filter(late).length,
@@ -87,10 +119,10 @@
     const c = charter(p), roles = (c && c.roles) || {}, out = [];
     const from = (role, label, fallback) => {
       const list = (roles[role] || []).filter(m => m.name);
-      out.push({ role: label, name: list.map(m => m.name).join(', ') || fallback || '', email: list.map(m => m.email).filter(Boolean).join(', '), phone: list.map(m => m.contact).filter(Boolean).join(', '), auto: true });
+      out.push({ role: label, name: list.map(m => m.name).join(', ') || fallback || '', email: list.map(m => m.email).filter(Boolean).join(', '), phone: list.map(m => S.contacts[contactKey(m.name)] || m.contact).filter(Boolean).join(', '), auto: true });
     };
     from('Project Owner', 'Project Owner', p.owner); from('Project Leader', 'Project Leader'); from('Customer Authorized Representative (CAR)', 'Customer Authorized Representative');
-    EXTRA_ROLES.forEach(([k, label]) => { const m = data.info.roles[k] || {}; out.push({ key: k, role: label, name: m.name || '', email: m.email || '', phone: m.phone || '' }); });
+    EXTRA_ROLES.forEach(([k, label]) => { const m = data.info.roles[k] || {}; const e = empOf(m.name); out.push({ key: k, role: label, name: m.name || '', email: (e && e.email) || m.email || '', phone: (m.name && S.contacts[contactKey(m.name)]) || m.phone || '' }); });
     return out;
   }
   const who = (p, data, role) => (team(p, data).find(m => m.role === role) || {}).name || '';
@@ -99,21 +131,22 @@
     return [['Customer', p.cust, 'Daily Report'], ['A/C Registration', p.reg, 'Daily Report'], ['A/C Type', p.acType, 'Daily Report'], ['Maintenance Type', p.maint, 'Daily Report'],
       ['Revision', p.key, 'Daily Report'], ['Hangar', p.hangar, 'Daily Report'], ['Start Date', dmy(p.start), 'Daily Report'], ['Plan / Revised RTS', dmy(p.finish), 'Daily Report'],
       ['TAT', p.tat ? p.tat + ' hari' : '', 'Daily Report'], ['Hari proyek (Day ke-)', day === '' ? '' : day > 0 ? day : 'Belum mulai', 'Otomatis'], ['Total Job Card', p.jc, 'Daily Report'],
-      ['WO Number', (window.tbWo && tbWo.get(p.key)) || (c && c.wo) || '', 'Daily Report'], ['General Phase', p.phase, 'Daily Report'], ['Total Manhours', (c && c.mhrs) || '', 'Project Charter'],
+      ['WO Number', woOf(p), 'Daily Report'], ['General Phase', p.phase, 'Daily Report'], ['Total Manhours', (c && c.mhrs) || '', 'Project Charter'],
       ['MSN / FSN', i.msn || '', '', 'msn'], ['Working Team', i.team || '', '', 'team']];
   }
 
   /* ---------- simpan: selalu diterapkan pada versi terbaru di server ---------- */
-  async function commit(p, mutate, retry) {
+  async function commit(p, mutate, retry, contacts) {
     const doc = docOf(TYPE, p.key), data = dataOf(p.key);
     mutate(data);
     try {
-      const r = await call('pdSave', TYPE, p.key, p.reg, p.maint, data, doc ? doc.updatedAt : '', []);
+      const r = await call('pdSave', TYPE, p.key, p.reg, p.maint, data, doc ? doc.updatedAt : '', contacts || []);
+      (contacts || []).forEach(c => { S.contacts[c.key] = c.phone; });
       const rec = { type: TYPE, key: p.key, reg: p.reg, maint: p.maint, updatedAt: r.updatedAt, updatedBy: r.updatedBy, data };
       const i = S.docs.findIndex(d => d.type === TYPE && d.key === p.key);
       if (i < 0) S.docs.push(rec); else S.docs[i] = rec;
     } catch (e) {
-      if (retry !== false && /Pengguna lain/i.test(e.message)) { await fetchData(); return commit(p, mutate, false); }
+      if (retry !== false && /Pengguna lain/i.test(e.message)) { await fetchData(); return commit(p, mutate, false, contacts); }
       if (/tidak valid/i.test(e.message)) throw new Error('Server belum mengenali Action Log. Hubungi admin untuk deploy versi terbaru.');
       throw e;
     }
@@ -160,6 +193,10 @@
   .al-t tr[data-item]{cursor:pointer}.al-t tr[data-item]:hover td{background:#f6f9ff}
   .al-clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
   .al-late{color:#b91c1c;font-weight:700}
+  .al-warn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff4e5;border:1px solid #f3c27a;color:#8a4b08;font-size:13px}.al-warn .btn-small{margin:0}
+  .al-f input.al-missing{border-color:#dc2626;background:#fff7f7}input.al-in.al-missing{border-color:#dc2626;background:#fff7f7}
+  .al-time{list-style:none;margin:6px 0 0;padding:0}.al-time li{position:relative;padding:0 0 14px 20px;border-left:2px solid var(--line);margin-left:6px;font-size:13px}.al-time li:last-child{border-left-color:transparent;padding-bottom:0}
+  .al-time li::before{content:'';position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:#14335c}.al-time small{display:block;color:var(--muted)}
   .al-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
   .al-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0;margin:0}
   .al-f.al-wide{grid-column:1/-1}
@@ -194,9 +231,10 @@
       const ok = ready(), q = norm(S.query);
       box.innerHTML = projects().filter(p => norm([p.key, p.reg, p.cust, p.maint, p.acType].join('')).includes(q)).map(p => {
         const d = ok && docOf(TYPE, p.key), x = d && stats(d.data.items || []);
+        const noWo = ok && !woOf(p) ? '<div class="al-late">WO belum diisi di Daily Report</div>' : '';
         const status = failed ? '<span class="pill pill-late">Gagal dimuat</span>' : !ok ? '<span class="pill pill-open">Memuat...</span>' : d ? `<span class="pill ${x.late ? 'pill-late' : 'pill-closed'}">${x.total} item · ${x.late} overdue</span>` : '<span class="pill pill-pend">Belum dibuat</span>';
         const exp = d ? `<button type="button" class="btn-row" data-exp="pdf" data-key="${h(p.key)}">PDF</button> <button type="button" class="btn-row" data-exp="xlsx" data-key="${h(p.key)}">Excel</button> ` : '';
-        return `<tr><td data-l="Revision"><b>${h(p.key)}</b></td><td data-l="A/C"><b>${h(p.reg)}</b> ${h(p.acType)}</td><td data-l="Customer">${h(p.cust)}</td><td data-l="Hangar">${h(p.hangar)}</td><td data-l="Maintenance">${h(p.maint)}</td><td data-l="Status">${status}</td>
+        return `<tr><td data-l="Revision"><b>${h(p.key)}</b></td><td data-l="A/C"><b>${h(p.reg)}</b> ${h(p.acType)}</td><td data-l="Customer">${h(p.cust)}</td><td data-l="Hangar">${h(p.hangar)}</td><td data-l="Maintenance">${h(p.maint)}</td><td data-l="Status">${status}${noWo}</td>
           <td class="pd-act">${exp}<button type="button" class="btn-row ${ok && !d && canEdit(p) ? 'btn-row-primary' : ''}" data-open="${h(p.key)}">${ok && !d && canEdit(p) ? 'Buat' : 'Buka'}</button></td></tr>`;
       }).join('') || '<tr><td colspan="7" class="table-empty">Tidak ada proyek aktif.</td></tr>';
       box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
@@ -233,9 +271,11 @@
     view().innerHTML = `<div class="section-card"><div class="section-toolbar"><div><h2 class="section-title">Action Log : ${h(p.reg)}</h2>
         <span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}${exists ? ` | Diubah ${h(exists.updatedBy)}, ${h(exists.updatedAt)}` : ' | Belum dibuat'}</span></div></div>
       <div class="al-actions">${btn('data-back', 'Kembali')}${btn('data-exp="pdf"', 'Ekspor PDF')}${btn('data-exp="xlsx"', 'Ekspor Excel')}${canEdit(p) ? btn('data-add', '+ Tambah item', 'btn-primary') : ''}</div>
+      ${woOf(p) ? '' : `<div class="al-warn">WO Number proyek ini belum diisi. Isi dulu di Daily Report. Sampai terisi, Action Log hanya bisa dilihat. ${btn('data-daily', 'Buka Daily Report', 'btn-primary')}</div>`}
       <div class="al-tabs" role="tablist">${[['info', 'Info Proyek'], ['list', 'Daftar'], ['pica', 'Dashboard PICA'], ['hand', 'Handover PPR & Checklist']].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>${body}`;
     const v = view();
     v.querySelector('[data-back]').onclick = () => leave(list);
+    const daily = v.querySelector('[data-daily]'); if (daily) daily.onclick = () => leave(() => switchTab('dashboard'));
     v.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => exportDoc(b.dataset.exp, p.key));
     const add = v.querySelector('[data-add]'); if (add) add.onclick = () => leave(() => editItem(null));
     v.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => leave(() => { S.tab = b.dataset.tab; render(); }));
@@ -261,24 +301,78 @@
     const p = proj(), data = dataOf(p.key), x = stats(data.items);
     const tiles = [['ALL', 'Total', x.total], ['OPEN', 'Open', x.open], ['IN PROGRESS', 'In progress', x.prog], ['PENDING', 'Pending', x.pend], ['DONE', 'Done', x.done], ['LATE', 'Overdue', x.late], ['CTRL', 'Terkontrol di Activity Plan', x.ctrl], ['PPR', 'Masuk PPR', x.ppr]];
     shell(`<div class="al-tiles">${tiles.map(([k, t, n]) => `<button type="button" class="al-tile ${S.filter === k ? 'on' : ''}" data-filter="${k}"><span>${t}</span><b>${n}</b></button>`).join('')}</div>
-      <div class="section-card"><div class="adm-filters"><input type="text" class="adm-search" id="alFind" placeholder="Cari masalah, PIC, W/O, P/N..." value="${h(S.find)}"></div><div id="alTable"></div></div>`);
+      ${missingLinks(p, data) ? `<div class="al-warn" style="margin:0 0 16px">${missingLinks(p, data)} tautan wajib belum diisi. Lengkapi di tab Info Proyek.</div>` : ''}
+      <div class="section-card"><div class="adm-filters"><input type="text" class="adm-search" id="alFind" placeholder="Cari masalah, PIC, W/O, P/N..." value="${h(S.find)}"></div><div id="alTable"></div></div>
+      ${(data.log || []).length ? card('Riwayat item dihapus', `<ul class="al-time">${data.log.slice().reverse().map(e => `<li><b>${h(e.id)} dihapus oleh ${h(e.by)}</b><small>${h(stamp(e.at))}</small><div>${h(e.problem)}</div></li>`).join('')}</ul>`) : ''}`);
     const draw = () => {
       const rows = filtered(data.items);
-      $('alTable').innerHTML = rows.length ? `<div class="al-scroll"><table class="al-t"><thead><tr>${COLS.map(c => `<th style="min-width:${c[2]}px">${h(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(it => `<tr data-item="${h(it.id)}" tabindex="0">${COLS.map(c => `<td style="max-width:${c[2] + 20}px">${cellHtml(it, c[0], p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-        <div class="section-hint">${rows.length} dari ${data.items.length} item. Klik baris untuk ${canEdit(p) ? 'mengubah' : 'melihat'}. Geser ke samping untuk melihat semua kolom.</div>`
+      $('alTable').innerHTML = rows.length ? `<div class="al-scroll"><table class="al-t"><thead><tr><th style="min-width:150px">Aksi</th>${COLS.map(c => `<th style="min-width:${c[2]}px">${h(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(it => `<tr data-item="${h(it.id)}" tabindex="0"><td class="pd-act">${!canEdit(p) ? '' : `<button type="button" class="btn-row" data-edit="${h(it.id)}">Edit</button> <button type="button" class="btn-row" data-remove="${h(it.id)}">Hapus</button>`}</td>${COLS.map(c => `<td style="max-width:${c[2] + 20}px">${cellHtml(it, c[0], p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="section-hint">${rows.length} dari ${data.items.length} item. Klik baris untuk membuka. Geser ke samping untuk melihat semua kolom.</div>`
         : `<div class="table-empty">${data.items.length ? 'Tidak ada item yang cocok.' : 'Belum ada item. ' + (canEdit(p) ? 'Tekan "+ Tambah item" untuk mencatat masalah pertama.' : '')}</div>`;
-      view().querySelectorAll('[data-item]').forEach(r => { r.onclick = () => editItem(r.dataset.item); r.onkeydown = e => { if (e.key === 'Enter') r.onclick(); }; });
+      view().querySelectorAll('[data-item]').forEach(r => { r.onclick = () => editItem(r.dataset.item); r.onkeydown = e => { if (e.key === 'Enter' && e.target === r) r.onclick(); }; });
+      view().querySelectorAll('[data-remove]').forEach(b => b.onclick = async e => {
+        e.stopPropagation();
+        if (await removeItem(b.dataset.remove, b)) listTab();
+      });
     };
     view().querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; listTab(); });
     $('alFind').oninput = e => { S.find = e.target.value; draw(); };
     draw();
   }
 
+  /* ---------- riwayat perubahan ---------- */
+  const clip = (v, n) => { v = String(v == null ? '' : v); return v.length > n ? v.slice(0, n) + '...' : v; };
+  const DATES = ['date', 'start', 'due', 'done'];
+  function changesOf(a, b) {
+    return COLS.filter(([k]) => !['id', 'day', 'aging'].includes(k) && String(a[k] || '') !== String(b[k] || '')).map(([k, label]) => {
+      let from = String(a[k] || ''), to = String(b[k] || '');
+      if (DATES.includes(k)) { from = dmy(from); to = dmy(to); }
+      // teks panjang: simpan bagian yang berubah saja
+      if (from.length > 200 || to.length > 200) {
+        let i = 0; while (i < from.length && from[i] === to[i]) i++;
+        if (i > 40) { from = '...' + from.slice(i - 30); to = '...' + to.slice(i - 30); }
+      }
+      return { f: label, a: clip(from, 300), b: clip(to, 300) };
+    });
+  }
+  const stamp = at => { const d = new Date(at); return `${dmy(iso(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const changeLine = c => `${c.f}: "${c.a || '(kosong)'}" menjadi "${c.b || '(kosong)'}"`;
+  // satu baris per perubahan, untuk layar, PDF, dan Excel
+  function changeRows(data) {
+    const out = [];
+    data.items.forEach(it => {
+      if (it.createdAt) out.push({ at: it.createdAt, by: it.createdBy, id: it.id, text: 'Item dibuat' });
+      (it.changes || []).forEach(e => e.list.forEach(c => out.push({ at: e.at, by: e.by, id: it.id, text: changeLine(c) })));
+    });
+    (data.log || []).forEach(e => out.push({ at: e.at, by: e.by, id: e.id, text: `Item dihapus: "${e.problem}"` }));
+    return out.sort((x, y) => x.at - y.at);
+  }
+  function changeCard(it) {
+    const list = (it.changes || []).slice().reverse();
+    const li = (title, who, body) => `<li><b>${h(title)}</b><small>${h(who)}</small>${body}</li>`;
+    const body = list.map(e => li(e.by || '-', stamp(e.at), e.list.map(c => `<div>${h(changeLine(c))}</div>`).join(''))).join('')
+      + (it.createdAt ? li(it.createdBy || '-', stamp(it.createdAt), '<div>Item dibuat</div>') : '');
+    return card('Riwayat perubahan', body ? `<ul class="al-time">${body}</ul>` : '<div class="table-empty">Belum ada perubahan.</div>', 'Terbaru di atas.');
+  }
+
   /* ---------- form item ---------- */
+  async function removeItem(id, button) {
+    const p = proj();
+    if (!await tbConfirm({ title: `Hapus ${id}?`, text: 'Item ini akan dihapus dari Action Log dan tidak bisa dikembalikan.', yes: 'Batal', no: 'Hapus item', yesValue: false })) return false;
+    button.disabled = true;
+    try {
+      await commit(p, d => {
+        const cur = d.items.find(x => x.id === id);
+        if (cur) d.log = (d.log || []).concat({ id, problem: clip(cur.problem, 160), by: currentUser, at: Date.now() }).slice(-200);
+        d.seq = Math.max(d.seq || 0, +id.slice(3) || 0); d.items = d.items.filter(x => x.id !== id);
+      });
+      showToast('Item dihapus.'); return true;
+    } catch (e) { showToast('Gagal menghapus: ' + e.message); button.disabled = false; return false; }
+  }
   function editItem(id) {
     const p = proj(), data = dataOf(p.key), old = data.items.find(i => i.id === id);
     S.edit = old ? clone(old) : { id: '', stage: 'Harian', date: today(), source: '', ref: '', problem: '', cat: '', detail: '', pic: '', action: '', start: '', due: '', ctrl: 'Belum Masuk', status: 'OPEN', done: '', impact: '', remarks: '', ppr: 'Yes', preventive: '' };
-    S.dirty = false; S.tab = 'list';
+    S.dirty = false; S.tab = 'list'; S.note = '';
     form();
     window.scrollTo(0, 0);
   }
@@ -296,7 +390,9 @@
       ${card('Root cause & tindakan', `<div class="al-grid">${f('Root Cause Category', sel('cat', Object.keys(REF.cause), 'Pilih'))}${f('Root Cause Detail', sel('detail', REF.cause[it.cat] || [], it.cat ? 'Pilih' : 'Pilih category dulu'))}${f('PIC / Unit', inp('pic', 'text', 'list="alTeam" placeholder="Nama atau unit"'))}
         ${f('Corrective Action Plan', area('action', 'Rencana tindakan korektif'), true)}${f('Start Date', inp('start', 'date'))}${f('Due Date', inp('due', 'date'))}</div>`)}
       ${card('Kontrol & hasil', `<div class="al-grid">${f('Activity Plan Control', sel('ctrl', REF.ctrl))}${f('Status', sel('status', REF.status))}${f('Actual Done Date', inp('done', 'date'))}${f('Aging / Delay (hari)', `<div class="al-v" id="alAging">${a == null ? '' : a}</div>`, false, true)}
-        ${f('Impact Status', sel('impact', REF.impact, 'Pilih'))}${f('Include in PPR?', sel('ppr', ['Yes', 'No']))}${f('Remarks / Bukti', area('remarks', 'Catatan update atau tautan bukti'), true)}${f('Preventive Action / Lesson Learned', area('preventive', 'Pencegahan untuk proyek berikutnya'), true)}</div>`)}
+        ${f('Impact Status', sel('impact', REF.impact, 'Pilih'))}${f('Include in PPR?', sel('ppr', ['Yes', 'No']))}${ro ? '' : f('Catatan update status (masuk timeline)', `<input type="text" data-note value="${h(S.note)}" placeholder="Apa yang sudah dikerjakan pada update ini">`, true)}${f('Remarks / Bukti', area('remarks', 'Catatan update atau tautan bukti'), true)}${f('Preventive Action / Lesson Learned', area('preventive', 'Pencegahan untuk proyek berikutnya'), true)}</div>`)}
+      ${it.id ? card('Timeline status', `<ul class="al-time">${events(data.items.find(i => i.id === it.id) || it).map(e => `<li><b>${h(e.status === 'DICATAT' ? 'Item dicatat' : e.status)}</b><small>${h([dmy(e.date), e.by, e.note].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul>`, solveDays(it) == null ? `Berjalan ${diff(today(), it.date)} hari` : `Selesai dalam ${solveDays(it)} hari`) : ''}
+      ${it.id ? changeCard(data.items.find(i => i.id === it.id) || it) : ''}
       <datalist id="alSources">${['Daily Report', 'MRM', 'MDR', 'Job Card', 'Query', 'CSP', 'Induction Meeting', 'Laporan Lapangan'].map(o => `<option>${o}</option>`).join('')}</datalist>
       <datalist id="alTeam">${names.map(n => `<option>${h(n)}</option>`).join('')}</datalist>
       <div class="al-bar">${it.id && !ro ? btn('data-del', 'Hapus item', 'btn-ghost') : ''}<span class="al-state" id="alState"></span>${btn('data-cancel', ro ? 'Tutup' : 'Batal')}${ro ? '' : btn('data-save', 'Simpan', 'btn-primary')}</div>`);
@@ -308,18 +404,32 @@
       if (k === 'status') { const d = v.querySelector('[data-k="done"]'); if (it.status === 'DONE' && !it.done) it.done = d.value = today(); if (it.status !== 'DONE') it.done = d.value = ''; }
       $('alDay').textContent = dayNo(it, p); const g = aging(it); $('alAging').textContent = g == null ? '' : g;
     });
+    const note = v.querySelector('[data-note]'); if (note) note.oninput = () => { S.note = note.value; touch(); };
     v.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => picker(b.dataset.pick));
     v.querySelector('[data-cancel]').onclick = () => leave(render);
     const save = v.querySelector('[data-save]');
     if (save) save.onclick = async () => {
       if (!it.problem.trim()) { showToast('Problem / Highlight wajib diisi.'); return; }
       if (!it.date) { showToast('Date Raised wajib diisi.'); return; }
+      if (it.done && it.done < it.date) { showToast('Actual Done Date tidak boleh sebelum Date Raised.'); return; }
       save.disabled = true; save.textContent = 'Menyimpan...';
       try {
         const before = it.u || 0;
         await commit(p, d => {
           const rec = Object.assign(clone(it), { u: Date.now() });
-          if (!rec.id) { d.seq = Math.max(d.seq || 0, ...d.items.map(x => +x.id.slice(3) || 0)) + 1; rec.id = 'AL-' + String(d.seq).padStart(3, '0'); d.items.push(rec); return; }
+          const prev = rec.id ? d.items.find(x => x.id === rec.id) : null, note = S.note.trim();
+          const history = ((prev && prev.history) || []).slice();
+          if (note || (prev ? prev.status !== rec.status : rec.status !== 'OPEN'))
+            history.push({ status: rec.status, date: rec.status === 'DONE' && (!prev || prev.status !== 'DONE') ? rec.done : today(), by: currentUser, note, at: Date.now() });
+          else if (prev && rec.status === 'DONE' && prev.done !== rec.done) {
+            for (let i = history.length - 1; i >= 0; i--) if (history[i].status === 'DONE') { history[i] = Object.assign({}, history[i], { date: rec.done }); break; }
+          }
+          rec.history = history;
+          if (prev) {
+            const list = changesOf(prev, rec);
+            rec.changes = (prev.changes || []).concat(list.length ? { at: Date.now(), by: currentUser, list } : []).slice(-100);
+          }
+          if (!rec.id) { rec.createdBy = currentUser; rec.createdAt = Date.now(); rec.changes = []; d.seq = Math.max(d.seq || 0, ...d.items.map(x => +x.id.slice(3) || 0)) + 1; rec.id = 'AL-' + String(d.seq).padStart(3, '0'); d.items.push(rec); return; }
           const i = d.items.findIndex(x => x.id === rec.id);
           if (i < 0 || (d.items[i].u || 0) !== before) throw new Error('Item ini sudah diubah atau dihapus pengguna lain. Batalkan lalu buka lagi.');
           d.items[i] = rec;
@@ -328,12 +438,7 @@
       } catch (e) { showToast('Gagal menyimpan: ' + e.message); save.disabled = false; save.textContent = 'Simpan'; }
     };
     const del = v.querySelector('[data-del]');
-    if (del) del.onclick = async () => {
-      if (!await tbConfirm({ title: `Hapus ${it.id}?`, text: 'Item ini akan dihapus dari Action Log dan tidak bisa dikembalikan.', yes: 'Batal', no: 'Hapus item', yesValue: false })) return;
-      del.disabled = true;
-      try { await commit(p, d => { d.seq = Math.max(d.seq || 0, +it.id.slice(3) || 0); d.items = d.items.filter(x => x.id !== it.id); }); showToast('Item dihapus.'); S.dirty = false; S.edit = null; render(); }
-      catch (e) { showToast('Gagal menghapus: ' + e.message); del.disabled = false; }
-    };
+    if (del) del.onclick = async () => { if (await removeItem(it.id, del)) { S.dirty = false; S.edit = null; render(); } };
   }
 
   /* ---------- ambil dari data e-monitoring ---------- */
@@ -403,26 +508,66 @@
       } catch (e) { showToast('Gagal menyimpan: ' + e.message); save.disabled = false; save.textContent = 'Simpan'; }
     };
   }
+  /* setiap isian langsung tersimpan saat pengguna meninggalkan field; antre agar tidak saling menimpa */
+  let queue = Promise.resolve();
+  function autoSave(p, apply, contacts) {
+    const say = t => { const el = $('alState'); if (el && S.key === p.key) el.textContent = t; };
+    S.saving++; say('Menyimpan...');
+    queue = queue.then(() => commit(p, apply, true, contacts)).then(
+      () => { S.saving--; if (!S.saving) say('Semua perubahan tersimpan'); },
+      e => { S.saving--; say('Gagal menyimpan'); showToast('Gagal menyimpan: ' + e.message); });
+  }
+  window.addEventListener('beforeunload', e => { if (S.saving) { e.preventDefault(); e.returnValue = ''; } });
   function infoTab() {
-    const p = proj(), data = dataOf(p.key), dis = canEdit(p) ? '' : 'disabled';
-    const pick = d => [d.info];
-    S.base = JSON.stringify(pick(data));
-    const input = (path, val, extra) => `<input type="text" class="al-in" data-set="${path}" value="${h(val)}" ${dis} ${extra || ''}>`;
-    const c = charter(p);
-    shell(`${card('Data pesawat & proyek', `<div class="al-grid">${facts(p, data).map(([label, val, src, key]) => `<div class="al-f"><span>${label}${src ? `<span class="al-tag">${src}</span>` : ''}</span>${src ? `<div class="al-v">${h(val)}</div>` : input('info|' + key, val, `aria-label="${label}"`)}</div>`).join('')}</div>`)}
-      ${card('Tim proyek & stakeholder', `<div class="table-container"><table class="adm-table"><thead><tr><th>Peran</th><th>Nama</th><th>Email</th><th>Kontak</th></tr></thead><tbody>${team(p, data).map(m => m.auto ? `<tr><td>${m.role}<span class="al-tag">Charter</span></td><td><b>${h(m.name)}</b></td><td>${h(m.email)}</td><td>${h(m.phone)}</td></tr>`
-        : `<tr><td>${m.role}</td><td>${input(`info|roles|${m.key}|name`, m.name, 'list="alEmp" aria-label="Nama ' + m.role + '"')}</td><td>${input(`info|roles|${m.key}|email`, m.email, 'aria-label="Email ' + m.role + '"')}</td><td>${input(`info|roles|${m.key}|phone`, m.phone, 'aria-label="Kontak ' + m.role + '"')}</td></tr>`).join('')}</tbody></table></div>
-        <datalist id="alEmp">${S.emp.map(e => `<option value="${h(e.name)}">`).join('')}</datalist>`, c ? 'Baris berlabel Charter diambil dari Project Charter proyek ini.' : 'Project Charter proyek ini belum diisi. Isi di menu Project Charter agar tim terisi otomatis.')}
-      ${card('Kontrol dokumen (QP 209-05)', `<div class="al-grid"><div class="al-f"><span>Referensi prosedur<span class="al-tag">Otomatis</span></span><div class="al-v">QP 209-05</div></div><div class="al-f"><span>Pemegang dokumen<span class="al-tag">Otomatis</span></span><div class="al-v">${h([who(p, data, 'Project Owner'), who(p, data, 'Project Leader')].filter(Boolean).join(', '))}</div></div><div class="al-f"><span>Catatan arsip / penyimpanan</span>${input('info|archive', data.info.archive, 'aria-label="Catatan arsip"')}</div></div>`)}
-      ${card('Tautan referensi file proyek', `<div class="table-container"><table class="adm-table"><thead><tr><th>Dokumen / folder</th><th>Tautan</th></tr></thead><tbody>${LINKS.map((n, i) => { const u = data.info.links[i] || ''; return `<tr><td>${n}${/^https:\/\//.test(u) ? ` <a href="${h(u)}" target="_blank" rel="noopener">Buka</a>` : ''}</td><td>${input('info|links|' + i, u, `placeholder="Tempel tautan" aria-label="Tautan ${n}"`)}</td></tr>`; }).join('')}</tbody></table></div>`)}
-      ${saveBar(p)}`);
-    bindDraft(p, data, (d, src) => { if (src) d.info = src.info; return pick(d); });
+    const p = proj(), data = dataOf(p.key), dis = canEdit(p) ? '' : 'disabled', adm = canEdit(p) && isSuperAdmin ? '' : 'disabled';
+    const input = (path, val, extra, lock) => `<input type="text" class="al-in" data-set="${path}" value="${h(val)}" ${lock === undefined ? dis : lock} ${extra || ''}>`;
+    const area = (path, val, label) => `<textarea data-set="${path}" aria-label="${label}" ${adm}>${h(val)}</textarea>`;
+    const c = charter(p), miss = missingLinks(p, data), lockTag = isSuperAdmin ? '' : '<span class="al-tag">Hanya admin</span>';
+    const linkRow = (n, i) => {
+      const auto = autoLink(p, i), u = auto || data.info.links[i] || '';
+      const open = /^https?:\/\//.test(u) ? ` <a href="${h(u)}" target="_blank" rel="noopener">Buka</a>` : '';
+      return `<tr><td>${n}${auto ? '<span class="al-tag">e-Monitoring</span>' : ' <span class="al-late" title="Wajib diisi">*</span>'}${open}</td><td>${auto ? `<div class="al-v">${h(auto)}</div>`
+        : input('info|links|' + i, u, `class="al-in ${u ? '' : 'al-missing'}" placeholder="Wajib: tempel tautan https://" aria-label="Tautan ${n}"`).replace('class="al-in" ', '')}</td></tr>`;
+    };
+    shell(`${card('Data pesawat & proyek', `<div class="al-grid">${facts(p, data).map(([label, val, src, key]) => `<div class="al-f"><span>${label}${src ? `<span class="al-tag">${src}</span>` : ''}</span>${src ? `<div class="al-v">${label === 'WO Number' && !val ? '<span class="al-late">Wajib diisi di Daily Report</span>' : h(val)}</div>` : input('info|' + key, val, `aria-label="${label}"`)}</div>`).join('')}</div>`)}
+      ${card('Tim proyek & stakeholder', `<div class="table-container"><table class="adm-table"><thead><tr><th>Peran</th><th>Nama</th><th>Email</th><th>No. HP</th></tr></thead><tbody>${team(p, data).map(m => m.auto ? `<tr><td>${m.role}<span class="al-tag">Charter</span></td><td><b>${h(m.name)}</b></td><td>${h(m.email)}</td><td>${h(m.phone)}</td></tr>`
+        : `<tr data-role="${m.key}"><td>${m.role}</td><td>${input(`info|roles|${m.key}|name`, m.name, `list="alEmp" placeholder="Pilih nama" aria-label="Nama ${m.role}"`)}</td><td data-email>${h(m.email)}</td><td>${input(`info|roles|${m.key}|phone`, m.phone, `inputmode="tel" aria-label="No. HP ${m.role}"`)}</td></tr>`).join('')}</tbody></table></div>
+        <datalist id="alEmp">${S.emp.map(e => `<option value="${h(e.name)}">${h(e.title || '')}</option>`).join('')}</datalist>`, c ? 'Baris berlabel Charter diambil dari Project Charter. Baris lain dipilih dari database pegawai; email terisi otomatis.' : 'Project Charter proyek ini belum diisi. Isi di menu Project Charter agar tim terisi otomatis.')}
+      ${card('Kontrol dokumen (QP 209-05)', `<div class="al-grid"><label class="al-f al-wide"><span>Referensi prosedur${lockTag}</span>${area('info|ref', refText(data), 'Referensi prosedur')}</label><label class="al-f al-wide"><span>Catatan arsip Drive${lockTag}</span>${area('info|archive', archiveText(data), 'Catatan arsip Drive')}</label><div class="al-f"><span>Pemegang dokumen<span class="al-tag">Otomatis</span></span><div class="al-v">${h([who(p, data, 'Project Owner'), who(p, data, 'Project Leader')].filter(Boolean).join(', '))}</div></div></div>`)}
+      ${card('Tautan referensi file proyek', `<div class="table-container"><table class="adm-table"><thead><tr><th>Dokumen / folder</th><th>Tautan</th></tr></thead><tbody>${LINKS.map(linkRow).join('')}</tbody></table></div>`, `<span id="alMiss">${miss ? miss + ' tautan wajib belum diisi.' : 'Semua tautan sudah terisi.'}</span>`)}
+      ${canEdit(p) ? '<div class="al-bar"><span class="al-state" id="alState">Isian tersimpan otomatis saat Anda pindah dari field</span></div>' : ''}`);
+    view().querySelectorAll('[data-set]').forEach(el => el.onchange = () => {
+      const path = el.dataset.set.split('|'), val = el.value.trim(), contacts = [];
+      let apply;
+      if (path[1] === 'links') {
+        if (val && !/^https?:\/\/\S+$/.test(val)) { el.classList.add('al-missing'); showToast('Tautan harus diawali https:// dan tanpa spasi.'); return; }
+        el.classList.toggle('al-missing', !val);
+        data.info.links[path[2]] = val;
+        const n = missingLinks(p, data); $('alMiss').textContent = n ? n + ' tautan wajib belum diisi.' : 'Semua tautan sudah terisi.';
+        apply = d => { d.info.links[path[2]] = val; };
+      } else if (path[1] === 'roles') {
+        const key = path[2], tr = el.closest('[data-role]'), nameEl = tr.querySelector('[data-set$="|name"]'), phoneEl = tr.querySelector('[data-set$="|phone"]');
+        const name = nameEl.value.trim(), e = empOf(name);
+        if (path[3] === 'name') { phoneEl.value = S.contacts[contactKey(name)] || ''; tr.querySelector('[data-email]').textContent = (e && e.email) || ''; }
+        const rec = { name: e ? e.name : name, email: (e && e.email) || '', phone: phoneEl.value.trim() };
+        if (path[3] === 'phone' && rec.name && rec.phone) contacts.push({ key: contactKey(rec.name), name: rec.name, phone: rec.phone });
+        apply = d => { d.info.roles[key] = rec; };
+      } else apply = d => { d.info[path[1]] = val; };
+      autoSave(p, apply, contacts);
+    });
+  }
+  const solveStats = items => { const n = items.map(solveDays).filter(v => v != null); return { done: n.length, avg: n.length ? (n.reduce((a, b) => a + b, 0) / n.length).toFixed(1) : '-', max: n.length ? Math.max(...n) : '-' }; };
+  function solveTable(items) {
+    if (!items.length) return '<div class="table-empty">Belum ada item.</div>';
+    return `<div class="al-scroll"><table class="al-t"><thead><tr><th>ID</th><th style="min-width:280px">Problem</th><th>Dicatat</th><th>In progress</th><th>Pending</th><th>Selesai</th><th>Lama selesai</th></tr></thead><tbody>${items.map(it => { const n = solveDays(it);
+      return `<tr><td>${h(it.id)}</td><td style="max-width:360px"><div class="al-clip">${h(it.problem)}</div></td><td>${dmy(it.date)}</td><td>${dmy(firstDate(it, 'IN PROGRESS'))}</td><td>${dmy(firstDate(it, 'PENDING'))}</td><td>${it.status === 'DONE' ? dmy(it.done) : ''}</td><td>${it.status === 'DONE' && n == null ? 'Selesai, tanggal tidak tercatat' : n == null ? `<span class="${late(it) ? 'al-late' : ''}">Belum selesai (${diff(today(), it.date)} hari berjalan)</span>` : `<b>${n} hari</b>`}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
   function picaTab() {
     const p = proj(), data = dataOf(p.key), g = charts(data.items), rows = data.items.filter(i => i.ppr === 'Yes');
     const cols = ['id', 'stage', 'source', 'problem', 'cat', 'detail', 'action', 'pic', 'status', 'preventive'].map(k => COLS.find(c => c[0] === k));
     shell(`<div class="al-charts"><div class="section-card al-full"><h3 class="section-title">Root cause category</h3>${g.cause}</div><div class="section-card"><h3 class="section-title">Status action plan</h3>${g.status}</div><div class="section-card"><h3 class="section-title">Impact status</h3>${g.impact}</div></div>
-      <div style="height:16px"></div>${card(`Rekapitulasi PICA (${rows.length} item masuk PPR)`, rows.length ? `<div class="al-scroll"><table class="al-t"><thead><tr>${cols.map(c => `<th style="min-width:${c[2]}px">${h(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(it => `<tr>${cols.map(c => `<td style="max-width:${c[2] + 20}px">${cellHtml(it, c[0], p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="table-empty">Belum ada item yang masuk PPR.</div>')}`);
+      <div style="height:16px"></div>${card('Lama penyelesaian masalah', solveTable(data.items), `${solveStats(data.items).done} selesai · rata-rata ${solveStats(data.items).avg} hari · terlama ${solveStats(data.items).max} hari`)}
+      ${card(`Rekapitulasi PICA (${rows.length} item masuk PPR)`, rows.length ? `<div class="al-scroll"><table class="al-t"><thead><tr>${cols.map(c => `<th style="min-width:${c[2]}px">${h(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(it => `<tr>${cols.map(c => `<td style="max-width:${c[2] + 20}px">${cellHtml(it, c[0], p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="table-empty">Belum ada item yang masuk PPR.</div>')}`);
   }
   function handTab() {
     const p = proj(), data = dataOf(p.key), dis = canEdit(p) ? '' : 'disabled', rows = data.items.filter(i => i.ppr === 'Yes');
@@ -474,7 +619,9 @@
       <td><b>${h(it.cat)}</b><br>${h(it.detail)}</td><td class="pre">${h(it.action)}${it.preventive ? `<div class="sub"><b>Preventive:</b> ${h(it.preventive)}</div>` : ''}</td>
       <td>${h(it.pic)}</td><td>${it.start ? 'Start ' + dmy(it.start) + '<br>' : ''}Due ${dmy(it.due) || '-'}<br>${it.done ? 'Done ' + dmy(it.done) + '<br>' : ''}${a == null ? '' : `<span class="${late(it) ? 'late' : ''}">Aging ${a > 0 ? '+' : ''}${a} hari</span>`}</td>
       <td>${pill(it.status)}<br>${h(it.ctrl)}<br>${h(it.impact)}<br>PPR: ${h(it.ppr)}</td></tr>`; }).join('') || '<tr><td colspan="8">Belum ada item.</td></tr>';
-    const links = LINKS.map((n, i) => data.info.links[i] ? `<tr><td>${n}</td><td class="br">${h(data.info.links[i])}</td></tr>` : '').join('');
+    // dua tautan per baris agar ringkasan muat dalam satu halaman
+    const linkCell = i => i < LINKS.length ? `<td>${LINKS[i]}</td><td class="br">${h(linkOf(p, data, i)) || '<span class="late">Belum diisi</span>'}</td>` : '<td></td><td></td>';
+    const links = Array.from({ length: Math.ceil(LINKS.length / 2) }, (_, r) => `<tr>${linkCell(r * 2)}${linkCell(r * 2 + 1)}</tr>`).join('');
     const names = [who(p, data, 'Project Owner'), who(p, data, 'Project Leader'), who(p, data, 'Planner (penerima PPR)')];
     return `<!doctype html><html><head><meta charset="utf-8"><title>${h(fileName(p))}</title><style>
       @page{size:A4 landscape;margin:10mm 9mm 12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -497,14 +644,16 @@
         <div class="facts">${facts(p, data).map(([l, v]) => `<div><span>${l}</span><b>${h(v) || '-'}</b></div>`).join('')}</div>
         <div class="tiles">${[['Total', x.total], ['Open', x.open], ['In progress', x.prog], ['Pending', x.pend], ['Done', x.done], ['Overdue', x.late], ['Di Activity Plan', x.ctrl], ['Masuk PPR', x.ppr]].map(([l, n]) => `<div><span>${l}</span><b>${n}</b></div>`).join('')}</div>
         <h2>Tim proyek</h2>${tbl(['Peran', 'Nama', 'Email', 'Kontak'], team(p, data).map(m => `<tr><td>${m.role}</td><td><b>${h(m.name)}</b></td><td>${h(m.email)}</td><td>${h(m.phone)}</td></tr>`).join(''), [20, 30, 35, 15])}
-        ${data.info.archive ? `<p><b>Catatan arsip:</b> ${h(data.info.archive)}</p>` : ''}${links ? `<h2>Tautan referensi</h2>${tbl(['Dokumen', 'Tautan'], links, [28, 72])}` : ''}</div>
+        <h2>Kontrol dokumen</h2>${tbl(['Item', 'Keterangan'], `<tr><td>Referensi prosedur</td><td>${h(refText(data))}</td></tr><tr><td>Catatan arsip Drive</td><td>${h(archiveText(data))}</td></tr>`, [28, 72])}<h2>Tautan referensi</h2>${tbl(['Dokumen', 'Tautan', 'Dokumen', 'Tautan'], links, [18, 32, 18, 32])}</div>
       <div class="pg">${head('Analisis PICA')}<div class="charts"><div class="box"><h2>Root cause category</h2>${g.cause}</div><div><div class="box donut"><h2>Status action plan</h2>${g.status}</div><div style="height:10px"></div><div class="box"><h2>Impact status</h2>${g.impact}</div></div></div></div>
       <div class="pg">${head('Action Log')}${tbl(['ID / Stage', 'Source / Ref', 'Problem / Highlight', 'Root Cause', 'Corrective Action Plan', 'PIC', 'Jadwal', 'Status / Impact'], itemRows, [8, 10, 22, 12, 23, 8, 8, 9])}</div>
+      <div class="pg">${head('Timeline & Lama Penyelesaian')}<p>Selesai: <b>${solveStats(data.items).done}</b> dari ${data.items.length} item · Rata-rata <b>${solveStats(data.items).avg}</b> hari · Terlama <b>${solveStats(data.items).max}</b> hari</p>${tbl(['ID', 'Problem', 'Timeline status', 'Status', 'Lama selesai'], data.items.map(it => { const n = solveDays(it); return `<tr><td><b>${h(it.id)}</b></td><td class="pre">${h(it.problem)}</td><td class="pre">${h(events(it).map(eventText).join('\n'))}</td><td>${pill(it.status)}</td><td>${it.status === 'DONE' && n == null ? 'Selesai, tanggal tidak tercatat' : n == null ? 'Belum selesai<br>' + diff(today(), it.date) + ' hari berjalan' : '<b>' + n + ' hari</b>'}</td></tr>`; }).join('') || '<tr><td colspan="5">Belum ada item.</td></tr>', [6, 40, 34, 9, 11])}</div>
       <div class="pg">${head('Serah Terima ke Planner (PPR)')}<p>Total issue: <b>${data.items.length}</b> · Masuk PPR: <b>${rows.length}</b></p>
         ${tbl(['ID', 'Problem', 'Root Cause', 'Corrective Action', 'Status', 'Preventive / Lesson Learned'], rows.map(it => `<tr><td><b>${h(it.id)}</b></td><td class="pre">${h(it.problem)}</td><td>${h(it.cat)}</td><td class="pre">${h(it.action)}</td><td>${pill(it.status)}</td><td class="pre">${h(it.preventive)}</td></tr>`).join('') || '<tr><td colspan="6">Belum ada item.</td></tr>', [6, 27, 11, 27, 9, 20])}
         <h2>Checklist kelengkapan (par. 3.2.14)</h2>${tbl(['Item', 'PIC', 'Sudah'], CHECKS.map(([t, pic], i) => `<tr><td>${i + 1}. ${h(t)}</td><td>${pic}</td><td class="ck">${data.hand.checks[i] ? '&#10003;' : ''}</td></tr>`).join(''), [70, 22, 8])}
         <h2>Checklist kepatuhan QP 209-05</h2>${tbl(['Fase', 'Ketentuan', 'PIC', 'Status', 'Tanggal', 'Bukti / catatan'], QP.map(([fase, par, ket, pic], i) => { const q = data.qp[i] || {}; return `<tr><td><b>${fase}</b><br>${par}</td><td>${h(ket)}</td><td>${pic}</td><td>${h(q.status || 'Open')}</td><td>${dmy(q.date)}</td><td>${h(q.note)}</td></tr>`; }).join(''), [14, 34, 13, 9, 10, 20])}
         <div style="break-inside:avoid"><h2>Sign-off</h2><table class="sign"><thead><tr>${SIGN.map(s => `<th>${s}</th>`).join('')}</tr></thead><tbody><tr>${names.map((n, i) => `<td style="vertical-align:bottom;text-align:center"><b>${h(n) || '(                              )'}</b><br>Tanggal: ${dmy(data.hand.dates[i]) || '..................'}</td>`).join('')}</tr></tbody></table></div></div>
+      ${changeRows(data).length ? `<div class="pg">${head('Riwayat Perubahan')}${tbl(['Waktu', 'Oleh', 'ID', 'Perubahan'], changeRows(data).map(r => `<tr><td>${h(stamp(r.at))}</td><td>${h(r.by)}</td><td><b>${h(r.id)}</b></td><td class="rm">${h(r.text)}</td></tr>`).join(''), [13, 15, 7, 65])}</div>` : ''}
       ${data.items.some(i => i.remarks) ? `<div class="pg">${head('Lampiran · Remarks / Bukti')}${tbl(['ID', 'Remarks / Bukti'], data.items.filter(i => i.remarks).map(i => `<tr><td><b>${h(i.id)}</b></td><td class="pre rm">${h(i.remarks).replace(/ \| /g, '\n')}</td></tr>`).join(''), [7, 93])}</div>` : ''}
       </body></html>`;
   }
@@ -558,11 +707,11 @@
     facts(p, data).forEach(([l, v]) => { put(ws, r, 1, l, { bold: true, fill: 'FFEEF2F7' }); put(ws, r, 2, safe(String(v)), { span: 2 }); r++; });
     r++; section(ws, r++, 'Tim proyek'); head(ws, r++, ['Peran', 'Nama', 'Email', 'Kontak'], [1, 1, 2, 2]);
     team(p, data).forEach(m => row(ws, r++, [m.role, safe(m.name), safe(m.email), safe(m.phone)], [1, 1, 2, 2]));
-    r++; section(ws, r++, 'Kontrol dokumen'); row(ws, r++, ['Referensi prosedur', 'QP 209-05'], [1, 2]); row(ws, r++, ['Catatan arsip', safe(data.info.archive || '')], [1, 2]);
+    r++; section(ws, r++, 'Kontrol dokumen'); [['Referensi prosedur', refText(data)], ['Catatan arsip Drive', archiveText(data)]].forEach(([l, v]) => { row(ws, r, [l, safe(v)], [1, 3]); ws.getRow(r).height = 30; r++; });
     r++; section(ws, r++, 'Checklist kepatuhan QP 209-05'); head(ws, r++, ['Fase', 'Ketentuan', 'PIC', 'Status', 'Tanggal', 'Bukti / catatan'], [1, 1, 1, 1, 1, 1]);
     QP.forEach(([fase, par, ket, pic], i) => { const q = data.qp[i] || {}; row(ws, r, [`${fase} (${par})`, ket, pic, q.status || 'Open', d(q.date), safe(q.note || '')]); ws.getCell(r, 5).numFmt = 'dd mmm yyyy'; r++; });
     r++; section(ws, r++, 'Tautan referensi'); head(ws, r++, ['Dokumen / folder', 'Tautan'], [1, 5]);
-    LINKS.forEach((n, i) => { const u = data.info.links[i] || ''; row(ws, r, [n, /^https:\/\//.test(u) ? { text: u, hyperlink: u } : safe(u)], [1, 5]); r++; });
+    LINKS.forEach((n, i) => { const u = linkOf(p, data, i); row(ws, r, [n, /^https:\/\//.test(u) ? { text: u, hyperlink: u } : safe(u)], [1, 5]); r++; });
 
     /* 5 dibuat sebelum dipakai rumus dan dropdown, tetapi ditaruh di urutan terakhir */
     const items = data.items, N = Math.max(items.length, 1), first = 5, last = first + N - 1;
@@ -628,8 +777,28 @@
     r++; section(ws, r++, 'Sign-off'); head(ws, r++, ['Peran', 'Nama', 'Tanggal', 'Tanda tangan'], [3, 2, 1, 2]);
     [who(p, data, 'Project Owner'), who(p, data, 'Project Leader'), who(p, data, 'Planner (penerima PPR)')].forEach((n, i) => { row(ws, r, [SIGN[i], safe(n), d(data.hand.dates[i]), ''], [3, 2, 1, 2]); ws.getCell(r, 6).numFmt = 'dd mmm yyyy'; ws.getRow(r).height = 46; r++; });
 
-    /* 5. Referensi */
-    ws = setup('5. Referensi & Dropdown', [20, 22, 28, 16, 22, 34, 70]);
+    /* 5. Timeline */
+    ws = setup('5. Timeline & Durasi', [9, 50, 13, 56, 13, 13, 13, 14], true);
+    title(ws, 'TIMELINE STATUS & LAMA PENYELESAIAN', 8);
+    head(ws, 4, ['ID', 'Problem', 'Date Raised', 'Timeline status', 'Status', 'Actual Done Date', 'Lama selesai (hari)', 'Berjalan (hari)']);
+    items.forEach((it, i) => { const n = 5 + i, ev = events(it).map(eventText), days = solveDays(it);
+      row(ws, n, [it.id, safe(it.problem), d(it.date), safe(ev.join('\n')), it.status, it.status === 'DONE' ? d(it.done) : '',
+        { formula: `IF(F${n}="","",F${n}-C${n})`, result: days == null ? '' : days }, { formula: `IF(AND(F${n}="",E${n}<>"DONE"),TODAY()-C${n},"")`, result: days == null && it.status !== 'DONE' ? diff(today(), it.date) : '' }]);
+      ws.getCell(n, 3).numFmt = ws.getCell(n, 6).numFmt = 'dd mmm yyyy';
+      ws.getRow(n).height = Math.min(220, 13 * Math.max(2, Math.ceil(it.problem.length / 50), ev.reduce((a, t) => a + Math.ceil(t.length / 56), 0)) + 4); });
+    ws.views = [{ state: 'frozen', ySplit: 4, showGridLines: false }];
+    ws.pageSetup.printTitlesRow = '4:4';
+
+    const hist = changeRows(data);
+    ws = setup('6. Riwayat Perubahan', [20, 24, 10, 100], true);
+    title(ws, 'RIWAYAT PERUBAHAN ITEM', 4);
+    head(ws, 4, ['Waktu', 'Oleh', 'ID', 'Perubahan']);
+    hist.forEach((r, i) => { row(ws, 5 + i, [stamp(r.at), safe(r.by || ''), r.id, safe(r.text)]); ws.getRow(5 + i).height = 13 * Math.max(1, Math.ceil(r.text.length / 100)) + 4; });
+    ws.views = [{ state: 'frozen', ySplit: 4, showGridLines: false }];
+    ws.pageSetup.printTitlesRow = '4:4';
+
+    /* 7. Referensi */
+    ws = setup('7. Referensi & Dropdown', [20, 22, 28, 16, 22, 34, 70]);
     title(ws, 'REFERENSI & DROPDOWN', 7);
     head(ws, 4, ['Stage QP 209-05', 'Action Plan Status', 'Activity Plan Control', 'Include in PPR?', 'Impact Status', 'Root Cause Category', 'Root Cause Detail']);
     const details = Object.entries(REF.cause).flatMap(([c, l]) => l.map(x => [c, x]));

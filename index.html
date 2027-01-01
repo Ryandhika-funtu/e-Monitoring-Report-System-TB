@@ -301,7 +301,7 @@
           <div class="section-toolbar">
             <div>
               <h2 class="section-title">Daily Report Progress</h2>
-              <span class="section-hint">Diperbarui otomatis setiap 1 menit saat tab ini terbuka</span>
+              <span class="section-hint">Refreshes automatically every minute while this tab is open</span>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               <button id="btnRefreshDashboard" class="btn-small btn-ghost" onclick="manualRefreshDashboard()">
@@ -317,11 +317,11 @@
 
           <div class="filter-bar">
             <div class="seg" id="dashHangarSeg" role="group" aria-label="Filter hangar">
-              <button type="button" class="on" data-h="">Semua</button>
+              <button type="button" class="on" data-h="">All</button>
               <button type="button" data-h="HANGAR 1">Hangar 1</button>
               <button type="button" data-h="HANGAR 3">Hangar 3</button>
             </div>
-            <input id="dashSearch" class="search-input" type="search" placeholder="Cari AC Reg, customer, revisi..." autocomplete="off">
+            <input id="dashSearch" class="search-input" type="search" placeholder="Search AC Reg, customer, revision..." autocomplete="off">
             <span class="section-hint" id="dashCount"></span>
           </div>
 
@@ -333,8 +333,8 @@
                   <th class="sortable" onclick="sortTable(3, this, false, 'dashboard')">AC Reg <span class="sort-icon"></span></th>
                   <th class="sortable" onclick="sortTable(4, this, false, 'dashboard')">Customer <span class="sort-icon"></span></th>
                   <th class="sortable" onclick="sortTable(9, this, false, 'dashboard')">Maintenance Type <span class="sort-icon"></span></th>
-                  <th class="sortable" onclick="sortTable(6, this, false, 'dashboard')">Lokasi <span class="sort-icon"></span></th>
-                  <th class="sortable" onclick="sortTable(15, this, true, 'dashboard')">Sisa Hari RTS <span class="sort-icon"></span></th>
+                  <th class="sortable" onclick="sortTable(6, this, false, 'dashboard')">Location <span class="sort-icon"></span></th>
+                  <th class="sortable" onclick="sortTable(15, this, true, 'dashboard')">Days to RTS <span class="sort-icon"></span></th>
                   <th class="sortable" onclick="sortTable(26, this, true, 'dashboard')">% Closed <span class="sort-icon"></span></th>
                   <th class="sortable" style="text-align:center;" onclick="sortTable(0, this, false, 'dashboard')">Last Update <span class="sort-icon"></span></th>
                   <th style="text-align:center;">Action</th>
@@ -1329,11 +1329,11 @@ z-index:9500;">
   </div>
   
   <div id="toastRoot" role="status" aria-live="polite"></div>
-  <script src="parking.js?v=6"></script>
-  <script src="app.js?v=10.7"></script>
+  <script src="parking.js?v=7"></script>
+  <script src="app.js?v=10.8"></script>
   <script src="common.js?v=2"></script>
   <script src="projectdocs.js?v=13"></script>
-  <script src="actionlog.js?v=1"></script>
+  <script src="actionlog.js?v=4"></script>
 
   
   <div id="colorPalettePopover"></div>

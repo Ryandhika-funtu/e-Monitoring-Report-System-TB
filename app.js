@@ -142,7 +142,7 @@ const formSchema = [
   { name: "AC Reg", type: "text", group: "General Info" },
   { name: "Customer", type: "text", group: "General Info" },
   { name: "GA/NON GA", type: "select", options: ["GARUDA", "NON GARUDA"], group: "General Info" },
-  { name: "Location", type: "select", options: ["Hangar 1 - Line 1 - A", "Hangar 1 - Line 1 - B", "Hangar 1 - Line 2 - A", "Hangar 1 - Line 2 - B", "Hangar 3 - Line 1 - A", "Hangar 3 - Line 1 - B", "Hangar 3 - Line 2 - A", "Hangar 3 - Line 2 - B", "Hangar 3 - Line 3 - A", "Hangar 3 - Line 3 - B", "Showroom - Hangar 1 - A", "Showroom - Hangar 1 - B", "Showroom - Hangar 1 - C", "Showroom - Hangar 1 - D", "Showroom - Hangar 1 - E", "Showroom - Hangar 1 - F", "Showroom - Hangar 1 - G", "Showroom - Hangar 1 - H", "Showroom - Hangar 1 - I", "Showroom - Hangar 3 - A", "Showroom - Hangar 3 - B", "Showroom - Hangar 3 - C", "Showroom - Hangar 3 - D", "Washing Bay - A", "Washing Bay - B", "Washing Bay - C", "Hangar 2 - Line 1 - A", "Hangar 2 - Line 2 - A", "Hangar 2 - Line 3 - A", "Hangar 2 - Line 4 - A", "Hangar 2 - Line 5 - A", "Hangar 2 - Line 6 - A", "Hangar 2 - Line 7 - A", "Hangar 2 - Line 8 - A", "Runway Hangar 3 Line 1", "Runway Hangar 3 Line 2", "Runway Hangar 3 Line 3", "Run Up Bay", "Belum Tiba di GMF"], group: "General Info" },
+  { name: "Location", type: "select", options: ["Hangar 1 - Line 1 - A", "Hangar 1 - Line 1 - B", "Hangar 1 - Line 2 - A", "Hangar 1 - Line 2 - B", "Hangar 3 - Line 1 - A", "Hangar 3 - Line 1 - B", "Hangar 3 - Line 2 - A", "Hangar 3 - Line 2 - B", "Hangar 3 - Line 3 - A", "Hangar 3 - Line 3 - B", "Showroom - Hangar 1 - A", "Showroom - Hangar 1 - B", "Showroom - Hangar 1 - C", "Showroom - Hangar 1 - D", "Showroom - Hangar 1 - E", "Showroom - Hangar 1 - F", "Showroom - Hangar 1 - G", "Showroom - Hangar 1 - H", "Showroom - Hangar 1 - I", "Showroom - Hangar 3 - A", "Showroom - Hangar 3 - B", "Showroom - Hangar 3 - C", "Showroom - Hangar 3 - D", "Washing Bay - A", "Washing Bay - B", "Washing Bay - C", "Hangar 2 - Line 1 - A", "Hangar 2 - Line 2 - A", "Hangar 2 - Line 3 - A", "Hangar 2 - Line 4 - A", "Hangar 2 - Line 5 - A", "Hangar 2 - Line 6 - A", "Hangar 2 - Line 7 - A", "Hangar 2 - Line 8 - A", "Runway Hangar 3 Line 1", "Runway Hangar 3 Line 2", "Runway Hangar 3 Line 3", "Run Up Bay", "Not Yet Arrived at GMF"], group: "General Info" },
   { name: "Aircraft Type", type: "select", options: ["A330", "B777", "B747"], group: "General Info" },
   { name: "Project Owner", type: "datalist", listId: "ownerList", group: "Project Details" },
   { name: "Maintenance Type", type: "text", group: "Project Details" },
@@ -863,9 +863,9 @@ function parsePct(v) {
 function remainBadge(d) {
   if (d === '' || d == null || isNaN(d)) return '<span class="badge">-</span>';
   d = Number(d);
-  if (d < 0) return `<span class="badge badge-danger">Lewat ${Math.abs(d)} hari</span>`;
-  if (d <= 7) return `<span class="badge badge-warn">${d} hari</span>`;
-  return `<span class="badge badge-info">${d} hari</span>`;
+  if (d < 0) return `<span class="badge badge-danger">Overdue ${Math.abs(d)} days</span>`;
+  if (d <= 7) return `<span class="badge badge-warn">${d} days</span>`;
+  return `<span class="badge badge-info">${d} days</span>`;
 }
 
 /* tanda di Daily Report untuk proyek yang belum memasuki Day One */
@@ -874,7 +874,7 @@ function notStartedBadge(r) {
   const start = m ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(s), today = new Date();
   today.setHours(0, 0, 0, 0); start.setHours(0, 0, 0, 0);
   const n = Math.round((start - today) / 86400000);
-  return s && n > 0 ? `<div><span class="badge badge-danger">Belum mulai · ${n} hari lagi</span></div>` : '';
+  return s && n > 0 ? `<div><span class="badge badge-danger">Not started · in ${n} day${n > 1 ? 's' : ''}</span></div>` : '';
 }
 
 function renderDashKpis() {
@@ -888,10 +888,10 @@ function renderDashKpis() {
   const late = rem.filter(d => d < 0).length;
   const card = (cls, label, value, sub) => `<div class="kpi ${cls}"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`;
   box.innerHTML =
-    card('k-navy', 'Proyek aktif', n, 'pesawat di hangar yang Anda lihat') +
-    card('k-green', 'Rata-rata % Closed', avg.toFixed(1) + '%', 'dari total task') +
-    card('k-amber', 'RTS dalam 7 hari', soon, 'perlu perhatian') +
-    card('k-red', 'Lewat RTS', late, 'melewati tanggal target');
+    card('k-navy', 'Active projects', n, 'aircraft in the hangars you can view') +
+    card('k-green', 'Average % Closed', avg.toFixed(1) + '%', 'of all tasks') +
+    card('k-amber', 'RTS within 7 days', soon, 'needs attention') +
+    card('k-red', 'Past RTS', late, 'beyond target date');
 }
 
 function renderDashboardTable() {
@@ -906,10 +906,10 @@ function renderDashboardTable() {
     return [r[COL.REV], r[COL.AC_REG], r[COL.CUST], r[COL.MAINT_TYPE], r[COL.LOC]].join(' ').toLowerCase().includes(q);
   });
   const cnt = document.getElementById('dashCount');
-  if (cnt) cnt.textContent = rows.length === globalData.length ? `${rows.length} proyek` : `${rows.length} dari ${globalData.length} proyek`;
+  if (cnt) cnt.textContent = rows.length === globalData.length ? `${rows.length} projects` : `${rows.length} of ${globalData.length} projects`;
 
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" class="table-empty">${globalData.length === 0 ? 'Belum ada data.' : 'Tidak ada proyek yang cocok dengan filter.'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="table-empty">${globalData.length === 0 ? 'No data yet.' : 'No projects match the filter.'}</td></tr>`;
     return;
   }
   let html = '';
@@ -928,7 +928,7 @@ function renderDashboardTable() {
       <td class="nw">${esc(r[COL.LOC] || '-')}${hangarSub}${window.parkingBadge ? parkingBadge(r[COL.AC_REG]) : ''}${notStartedBadge(r)}</td>
       <td>${remainBadge(r[COL.REMAIN_DAYS])}</td>
       <td><div class="progress"><div class="progress-track"><div class="progress-fill ${fill}" style="width:${pct}%"></div></div><span class="progress-num">${pctLabel}</span></div></td>
-      <td style="text-align:center;"><div class="upd-cell"><div class="upd-time">${esc(r[0] || '-')}</div><div class="upd-by">oleh ${esc(r[1] || 'Unknown')}</div></div></td>
+      <td style="text-align:center;"><div class="upd-cell"><div class="upd-time">${esc(r[0] || '-')}</div><div class="upd-by">by ${esc(r[1] || 'Unknown')}</div></div></td>
       <td style="text-align:center;">${getActionButtonsHTML(r[COL.REV], r[COL.AC_REG], 'dashboard')}</td>
     </tr>`;
   });
@@ -1185,7 +1185,7 @@ function showInputForm(dataIndex = null) {
     } else { 
         if (col.type === "date") val = formatDateForInput(val);
         if (col.name === "Hangar" && dataIndex === null && !isSuperAdmin && !isEditAll) { val = currentHangar; } 
-        document.getElementById("f_" + col.name).value = val; 
+        document.getElementById("f_" + col.name).value = val === "Belum Tiba di GMF" ? "Not Yet Arrived at GMF" : val; 
     }
     colIndexForData++;
   });
