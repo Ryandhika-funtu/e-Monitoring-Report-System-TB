@@ -1,7 +1,7 @@
 /* Parking Layout live (e-Monitoring TB) */
 (function(){
 'use strict';
-const D={names:{"RUB": "Run Up Bay", "H1L1A": "Hangar 1 - Line 1 - A", "H1L1B": "Hangar 1 - Line 1 - B", "H1L2A": "Hangar 1 - Line 2 - A", "H1L2B": "Hangar 1 - Line 2 - B", "H3L1A": "Hangar 3 - Line 1 - A", "H3L1B": "Hangar 3 - Line 1 - B", "H3L2A": "Hangar 3 - Line 2 - A", "H3L2B": "Hangar 3 - Line 2 - B", "H3L3A": "Hangar 3 - Line 3 - A", "H3L3B": "Hangar 3 - Line 3 - B", "SH-A": "Showroom - Hangar 1 - A", "SH-B": "Showroom - Hangar 1 - B", "SH-C": "Showroom - Hangar 1 - C", "SH-D": "Showroom - Hangar 1 - D", "SH-E": "Showroom - Hangar 1 - E", "SH-F": "Showroom - Hangar 1 - F", "SH-G": "Showroom - Hangar 1 - G", "SH-H": "Showroom - Hangar 1 - H", "SH-I": "Showroom - Hangar 1 - I", "SH3A": "Showroom - Hangar 3 - A", "SH3B": "Showroom - Hangar 3 - B", "SH3C": "Showroom - Hangar 3 - C", "SH3D": "Showroom - Hangar 3 - D", "WBA": "Washing Bay - A", "WBB": "Washing Bay - B", "WBC": "Washing Bay - C", "H2L1": "Hangar 2 - Line 1 - A", "H2L2": "Hangar 2 - Line 2 - A", "H2L3": "Hangar 2 - Line 3 - A", "H2L4": "Hangar 2 - Line 4 - A", "H2L5": "Hangar 2 - Line 5 - A", "H2L6": "Hangar 2 - Line 6 - A", "H2L7": "Hangar 2 - Line 7 - A", "H2L8": "Hangar 2 - Line 8 - A", "RWH3-1": "Runway Hangar 3 Line 1", "RWH3-2": "Runway Hangar 3 Line 2", "RWH3-3": "Runway Hangar 3 Line 3"},head:{"RUB": {"A330": 90, "B777": 90, "B747": 90, "A320": 90}, "H1L1A": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H1L1B": {"A330": -45, "B777": -45, "B747": -45, "A320": -45}, "H1L2A": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H1L2B": {"A330": 45, "B777": 45, "B747": 45, "A320": 45}, "H3L1A": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "H3L1B": {"A330": -135, "B777": -135, "B747": -135, "A320": -135}, "H3L2A": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "H3L2B": {"A330": -135, "B777": -135, "B747": -135, "A320": -135}, "H3L3A": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "H3L3B": {"A330": -135, "B777": -135, "B747": -135, "A320": -135}, "SH-A": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-B": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-C": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-D": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-E": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-F": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-G": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-H": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-I": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH3A": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "SH3B": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "SH3C": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "SH3D": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "WBA": {"A330": -90, "B777": -90, "B747": -90, "A320": -90}, "WBB": {"A330": -90, "B777": -90, "B747": -90, "A320": -90}, "WBC": {"A330": -90, "B777": -90, "B747": -90, "A320": -90}, "H2L1": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L2": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L3": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L4": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L5": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L6": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L7": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L8": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "RWH3-1": {"B747": -90, "B777": -90, "A330": -90, "A320": -90}, "RWH3-2": {"B747": -90, "B777": -90, "A330": -90, "A320": -90}, "RWH3-3": {"B747": -90, "B777": -90, "A330": -90, "A320": -90}}};
+const D={names:{"ARR":"Belum Tiba di GMF","RUB": "Run Up Bay", "H1L1A": "Hangar 1 - Line 1 - A", "H1L1B": "Hangar 1 - Line 1 - B", "H1L2A": "Hangar 1 - Line 2 - A", "H1L2B": "Hangar 1 - Line 2 - B", "H3L1A": "Hangar 3 - Line 1 - A", "H3L1B": "Hangar 3 - Line 1 - B", "H3L2A": "Hangar 3 - Line 2 - A", "H3L2B": "Hangar 3 - Line 2 - B", "H3L3A": "Hangar 3 - Line 3 - A", "H3L3B": "Hangar 3 - Line 3 - B", "SH-A": "Showroom - Hangar 1 - A", "SH-B": "Showroom - Hangar 1 - B", "SH-C": "Showroom - Hangar 1 - C", "SH-D": "Showroom - Hangar 1 - D", "SH-E": "Showroom - Hangar 1 - E", "SH-F": "Showroom - Hangar 1 - F", "SH-G": "Showroom - Hangar 1 - G", "SH-H": "Showroom - Hangar 1 - H", "SH-I": "Showroom - Hangar 1 - I", "SH3A": "Showroom - Hangar 3 - A", "SH3B": "Showroom - Hangar 3 - B", "SH3C": "Showroom - Hangar 3 - C", "SH3D": "Showroom - Hangar 3 - D", "WBA": "Washing Bay - A", "WBB": "Washing Bay - B", "WBC": "Washing Bay - C", "H2L1": "Hangar 2 - Line 1 - A", "H2L2": "Hangar 2 - Line 2 - A", "H2L3": "Hangar 2 - Line 3 - A", "H2L4": "Hangar 2 - Line 4 - A", "H2L5": "Hangar 2 - Line 5 - A", "H2L6": "Hangar 2 - Line 6 - A", "H2L7": "Hangar 2 - Line 7 - A", "H2L8": "Hangar 2 - Line 8 - A", "RWH3-1": "Runway Hangar 3 Line 1", "RWH3-2": "Runway Hangar 3 Line 2", "RWH3-3": "Runway Hangar 3 Line 3"},head:{"RUB": {"A330": 90, "B777": 90, "B747": 90, "A320": 90}, "H1L1A": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H1L1B": {"A330": -45, "B777": -45, "B747": -45, "A320": -45}, "H1L2A": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H1L2B": {"A330": 45, "B777": 45, "B747": 45, "A320": 45}, "H3L1A": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "H3L1B": {"A330": -135, "B777": -135, "B747": -135, "A320": -135}, "H3L2A": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "H3L2B": {"A330": -135, "B777": -135, "B747": -135, "A320": -135}, "H3L3A": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "H3L3B": {"A330": -135, "B777": -135, "B747": -135, "A320": -135}, "SH-A": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-B": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-C": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-D": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-E": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-F": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-G": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-H": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH-I": {"A330": 0, "B777": 0, "B747": 0, "A320": 0}, "SH3A": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "SH3B": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "SH3C": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "SH3D": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "WBA": {"A330": -90, "B777": -90, "B747": -90, "A320": -90}, "WBB": {"A330": -90, "B777": -90, "B747": -90, "A320": -90}, "WBC": {"A330": -90, "B777": -90, "B747": -90, "A320": -90}, "H2L1": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L2": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L3": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L4": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L5": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L6": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L7": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "H2L8": {"A330": 180, "B777": 180, "B747": 180, "A320": 180}, "RWH3-1": {"B747": -90, "B777": -90, "A330": -90, "A320": -90}, "RWH3-2": {"B747": -90, "B777": -90, "A330": -90, "A320": -90}, "RWH3-3": {"B747": -90, "B777": -90, "A330": -90, "A320": -90}}};
 const CSS=`:host{display:block;font:13px Arial,Helvetica,sans-serif;color:#1f2a3d}
 .wrap{background:#e7eaee;border:1px solid #d5dae3;border-radius:10px;overflow:hidden}
 :host(:fullscreen) .wrap{height:100vh;display:flex;flex-direction:column;border-radius:0}
@@ -25,10 +25,15 @@ const OPS={ga:['Garuda','#34628c','#4f9296','#2a557d'],qg:['Citilink','#4d7a58',
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=v=>(v*100).toFixed(2)+'%';
 const SPAN={A320:36,A330:51,B777:54,B747:56};
+/* garis luar siluet (koordinat gambar) untuk tanda pesawat belum mulai */
+const OUTLINE={"A330":"M177 -12L170 -10L163 -3L154 16L148 41L147 99L133 93L111 95L104 104L106 141L24 189L18 197L17 220L24 230L33 232L53 225L64 225L71 218L96 213L103 207L115 205L121 200L130 199L135 203L146 203L148 264L154 305L115 337L112 344L115 366L120 370L132 371L163 360L169 369L181 371L188 369L196 360L220 370L233 371L240 369L245 362L245 341L236 330L205 306L211 250L211 204L236 200L242 206L253 206L262 214L275 219L286 219L292 225L305 225L316 230L329 231L336 229L341 222L340 199L327 184L252 141L254 104L248 96L224 93L211 99L211 50L205 20L195 -3L188 -10Z","B747":"M175 -12L165 -7L153 26L153 41L150 46L150 100L134 114L108 114L101 125L102 142L90 154L81 150L67 150L57 155L54 161L56 185L19 221L19 253L27 262L39 262L52 249L82 230L101 221L112 221L122 211L149 201L150 274L156 296L114 334L110 349L113 362L119 367L129 368L162 359L168 369L178 371L185 369L190 359L194 358L234 368L241 366L247 358L247 338L232 321L225 318L203 297L206 288L206 202L211 201L216 205L225 206L244 221L255 221L263 227L274 229L311 253L318 261L325 263L334 261L340 253L340 224L334 213L324 203L314 199L302 184L305 179L305 164L298 153L289 150L267 152L256 142L257 122L251 114L224 114L206 98L206 30L194 -1L185 -10Z","B777":"M177 -12L170 -10L163 -3L152 27L152 115L135 110L115 113L109 121L109 150L90 166L47 191L21 210L10 227L10 234L16 242L27 244L79 225L91 224L104 216L125 209L137 213L151 209L152 298L155 309L117 340L115 362L120 369L132 371L166 360L172 365L184 365L191 359L219 370L232 371L239 369L244 362L244 345L232 331L202 307L207 295L207 210L231 209L240 215L251 215L330 244L339 243L345 238L347 225L315 194L268 166L247 150L247 121L242 114L221 110L207 115L206 28L195 -1L187 -10Z","A320":"M180 -12L171 -10L162 -2L150 21L144 60L144 112L137 117L128 105L119 102L99 105L91 115L88 141L7 180L1 187L-5 204L-2 217L3 221L12 222L44 212L52 216L62 216L71 205L82 202L100 205L109 195L125 203L143 196L144 247L150 288L101 323L96 346L103 355L110 357L160 346L166 363L178 370L185 368L192 361L197 345L245 357L254 355L260 347L260 330L256 323L208 289L213 251L214 196L230 204L237 202L243 195L249 195L256 203L273 201L284 204L294 215L304 215L311 211L346 222L355 220L361 212L360 194L350 180L268 139L268 118L260 106L239 102L229 105L220 116L213 111L213 58L208 24L197 0L187 -10Z"};
+const RED='#ff4d4f';
 let SIL=null,LOGO=null,planes=[],lost=[],statusMap={},sel=null,pending=null,drag=null,page=0,busy=0,seq=0,loading=false,loaded=false,stampText='';
 let host,root,svg;
 const $=s=>root.querySelector(s);
 const at=c=>planes.filter(p=>p.slot===c);
+/* zona ARR (belum tiba) tidak dibatasi; slot lain maksimal 2 pesawat */
+const room=(c,p)=>c==='ARR'||at(c).filter(x=>x!==p).length<2;
 const head=(s,t)=>(D.head[s]||{})[t]??0;
 const key=r=>String(r||'').trim().toUpperCase();
 const op=r=>(statusMap[key(r)]||{}).op||(planes.find(p=>p.reg===r)||{}).auto||'non';
@@ -48,6 +53,7 @@ const S={};
   'ABCDEFGHI'.split('').forEach((k,i)=>add('SH-'+k,634+i*108.2,782,105,106,'SH-'+k));
   ['A','B','C'].forEach((k,i)=>add('WB'+k,1668,330+i*136,150,130,k));
   add('RUB',446,706,130,108,'RUN UP BAY');
+  S.ARR=[20,88,604,318,'BELUM TIBA DI GMF'];
 })();
 const rect=(x,y,w,h,f,e='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${e}/>`;
 const text=(x,y,t,sz,f='#fff',e='')=>`<text x="${x}" y="${y}" font-size="${sz}" fill="${f}" ${e}>${esc(t)}</text>`;
@@ -79,7 +85,7 @@ function floor(){
     +text(X(1312),Y(88),'SHOWROOM HANGAR 3',14,'#cfd4da',`${mid} ${bold} letter-spacing="3"`)
     +text(X(1124),Y(906),'SHOWROOM HANGAR 1',14,'#cfd4da',`${mid} ${bold} letter-spacing="3"`);
   o+=guides();
-  for(const c in S){const[x,y,w,h]=S[c];o+=rect(x,y,w,h,SLOT,`rx="6" stroke="${EDGE}" stroke-width="1.5"`)+slotLabel(c)}
+  for(const c in S){const[x,y,w,h]=S[c];o+=(c==='ARR'?rect(x,y,w,h,'#3b3f46',`rx="10" stroke="#cfd4da" stroke-width="2" stroke-dasharray="10 7"`):rect(x,y,w,h,SLOT,`rx="6" stroke="${EDGE}" stroke-width="1.5"`))+slotLabel(c)}
   o+=road(`M${X(576)} ${Y(760)}H${X(462)}`);
   /* kepala halaman */
   o+=rect(12,8,230,58,'#fff','rx="8"')+`<image href="${LOGO.gmf}" x="22" y="15" width="210" height="44"/>`
@@ -87,6 +93,8 @@ function floor(){
   let x=VW-560;
   for(const k in OPS){const n=new Set(planes.filter(p=>op(p.reg)===k).map(p=>key(p.reg))).size;
     o+=`<circle cx="${x}" cy="38" r="10" fill="${OPS[k][1]}"/><path d="M${x} 28a10 10 0 0 1 0 20z" fill="${OPS[k][2]}"/>`+text(x+17,45,`${OPS[k][0]} (${n})`,20,'#1f2a3d');x+=150}
+  const wait=planes.filter(p=>p.slot&&p.pending).length;
+  o+=`<circle cx="1135" cy="38" r="11" fill="none" stroke="${RED}" stroke-width="2.5" stroke-dasharray="5 3"/>`+text(1154,45,`Belum mulai (${wait})`,20,'#1f2a3d');
   return o+`<circle cx="${VW-42}" cy="38" r="33" fill="#fff"/><image href="${LOGO.tb}" x="${VW-73}" y="7" width="62" height="62"/>`;
 }
 /* ---------- daftar pesawat ---------- */
@@ -99,23 +107,43 @@ function table(pg){
   if(pages>1)o+=text(px+w-16,108,`Halaman ${pg+1}/${pages}`,13,'#5f6b7a',end);
   list.forEach((p,i)=>{const y=122+i*h,n=p.events.length;let ev=p.events[0].name.trim();
     if(ev.length>30)ev=ev.slice(0,29)+'…';if(n>1)ev+=`  +${n-1}`;
+    if(p.pending&&ev.length>18)ev=ev.slice(0,17)+'…';if(p.pending)ev+=` · ${waitText(p)}`;
     o+=`<g data-i="${p.idx}" style="cursor:pointer" opacity="${match(p)?1:.25}">`+rect(px+8,y,w-16,h-4,sel===p.idx?'#f1e3b0':i%2?'#f3f5f7':'#e8ebef','rx="6"')+rect(px+14,y+6,3,h-16,gcol(p.reg))+rect(px+17,y+6,3,h-16,gcol2(p.reg))
-      +text(px+28,y+h*.44,p.reg,19,'#1f2a3d',bold)+text(px+150,y+h*.44,p.slot||'-',16,'#4b5768')+text(px+28,y+h*.82,ev,14,'#4b5768')
-      +text(px+w-20,y+h*.58,`${(avg(p)*100).toFixed(0)}%`,21,avg(p)>=.9999?'#2f7a4f':'#1f2a3d',`${bold} ${end}`)+'</g>';
+      +text(px+28,y+h*.44,p.reg,19,'#1f2a3d',bold)+text(px+150,y+h*.44,p.slot==='ARR'?'Belum tiba':p.slot||'-',16,'#4b5768')+text(px+28,y+h*.82,ev,14,'#4b5768')
+      +text(px+w-20,y+h*.58,p.pending?'—':`${(avg(p)*100).toFixed(0)}%`,21,avg(p)>=.9999?'#2f7a4f':'#1f2a3d',`${bold} ${end}`)+'</g>';
   });
   return o;
 }
 const match=p=>{const e=$('#q'),t=e?e.value.trim().toLowerCase():'';return !t||p.reg.toLowerCase().includes(t)};
 const CHIP=22;
-function where(p){const[x,y,w,h]=S[p.slot],g=at(p.slot),cw=w/g.length;return[x+cw*(g.indexOf(p)+.5),y+20+(h-20-CHIP-5)/2]}
+/* kotak milik satu pesawat di dalam slot: [x,y,lebar,tinggi] */
+/* susunan kartu zona ARR [kolom,baris]: dipilih yang terkecil yang cukup */
+function grid(n){return[[3,4],[4,6],[5,8],[6,10]].find(([c,r])=>c*r>=n)||[6,Math.ceil(n/6)]}
+function cell(p){const[x,y,w,h]=S[p.slot],g=at(p.slot);
+  if(p.slot!=='ARR'){const cw=w/g.length;return[x+cw*g.indexOf(p),y,cw,h]}
+  g.sort((a,b)=>(a.start||9e15)-(b.start||9e15)||a.reg.localeCompare(b.reg));
+  const[cols,rs]=grid(g.length),i=g.indexOf(p),cw=(w-12)/cols,ch=(h-36)/rs;
+  return[x+6+cw*(i%cols),y+30+ch*Math.floor(i/cols),cw,ch]}
+/* lebar ruang ikon pesawat pada kartu */
+const iconW=(w,h)=>Math.min(h,w*.34,62);
+function where(p){const[x,y,w,h]=cell(p);if(p.slot==='ARR')return[x+3+iconW(w,h)/2,y+h/2];return[x+w/2,y+20+(h-20-CHIP-5)/2]}
+function fit(p){if(p.slot!=='ARR')return 1;const[,,w,h]=cell(p);return Math.min(1,(Math.min(iconW(w,h),h-4)-5)/((SPAN[p.type]||80)*1.25))}
+function cards(){return at('ARR').map(p=>{const[x,y,w,h]=cell(p);
+  return `<g class="plane" data-i="${p.idx}" opacity="${match(p)?1:.15}">`+rect(x+2,y+2,w-4,h-4,sel===p.idx?'#5c5330':'#2d3036',`rx="6" stroke="${RED}" stroke-width="1" stroke-dasharray="4 3"`)+'</g>'}).join('')}
+function cardText(p){const[x,y,w,h]=cell(p),tx=x+iconW(w,h)+6,room=x+w-6-tx,fs=Math.max(8,Math.min(16,h*.28,room/4.8)),n=daysTo(p),
+  date=p.start?p.start.toLocaleDateString('id-ID',{day:'numeric',month:'short'}):'',sub=n>0?(room<80?`H-${n}`:`H-${n} · ${date}`):(date?`jadwal ${date}`:'belum tiba');
+  return `<g data-i="${p.idx}" class="plane" opacity="${match(p)?1:.15}">`+rect(x+4,y+5,3,h-10,gcol(p.reg))+text(tx,y+h*.46,p.reg,fs.toFixed(1),'#fff',bold)+text(tx,y+h*.8,sub,(fs*.78).toFixed(1),'#c9ced6')+'</g>'}
 function plane(p){
   const[cx,cy]=where(p),im=SIL[p.type]||SIL.A330,L=SPAN[p.type]||80,k=L/im.bw,m=`pk${p.idx}`;
   const img=`<image href="${im.uri}" x="${-im.cx*k}" y="${-im.cy*k}" width="${im.w*k}" height="${im.h*k}"/>`;
-  let o=`<g class="plane" data-i="${p.idx}" transform="translate(${cx} ${cy})" opacity="${match(p)?1:.15}"><mask id="${m}" maskUnits="userSpaceOnUse" x="-90" y="-90" width="180" height="180" style="mask-type:alpha">${img}</mask><circle r="${L*.5}" fill="#ffd44d" fill-opacity="${sel===p.idx?.3:0}"/><g transform="rotate(${p.deg})">`;
+  let o=`<g class="plane" data-i="${p.idx}" transform="translate(${cx} ${cy}) scale(${fit(p)})" opacity="${match(p)?1:.15}"><mask id="${m}" maskUnits="userSpaceOnUse" x="-90" y="-90" width="180" height="180" style="mask-type:alpha">${img}</mask><circle r="${L*.5}" fill="#ffd44d" fill-opacity="${sel===p.idx?.3:0}"/><g transform="rotate(${p.deg})">`;
   if(p.docking){const s=L/100;o+=`<g transform="scale(${s})" fill="#e9c877" stroke="#a9822f" stroke-width="1"><path d="M-17 -60H17V-30H11V-53H-11V-30H-17Z"/><path d="M-56 4L-14 -17V-8L-50 14Z"/><path d="M56 4L14 -17V-8L50 14Z"/><path d="M-38 26L-10 14V22L-34 39Z"/><path d="M38 26L10 14V22L34 39Z"/><path d="M-27 28H-20V52H20V28H27V60H-27Z"/></g>`}
   const H=im.h*k,t=H*.15,w=L*.24;
+  if(p.pending)o+='<g opacity=".4">';
   o+=`<rect x="-90" y="-90" width="180" height="180" fill="#fff" mask="url(#${m})"/><path d="M${-w} ${t+3}L${w} ${t-3}V90H${-w}Z" fill="${gcol(p.reg)}" mask="url(#${m})"/><path d="M${-w} ${t+H*.17+3}L${w} ${t+H*.17-3}V90H${-w}Z" fill="${gcol2(p.reg)}" mask="url(#${m})"/>`;
   if(p.jacking)o+=[[0,-.3],[-.24,.07],[.24,.07],[0,.33]].map(([x,y])=>`<circle cx="${x*L}" cy="${y*L}" r="3.2" fill="#d7263d" stroke="#fff" stroke-width="1"/>`).join('');
+  if(p.pending){const d=OUTLINE[p.type]||OUTLINE.A330;
+    o+=`</g><path d="${d}" transform="translate(${-im.cx*k} ${-im.cy*k}) scale(${k})" fill="none" stroke="${RED}" stroke-width="${1.3/(k*fit(p))}" stroke-dasharray="${3/(k*fit(p))} ${1.8/(k*fit(p))}" stroke-linejoin="round"/>`}
   o+=`<rect x="${-L/2}" y="${-L/2}" width="${L}" height="${L}" fill="#000" fill-opacity="0"/></g>`;
   const tag=[p.jacking&&'JACKING',p.docking&&'DOCKING'].filter(Boolean).join(' + ');
   if(tag){const tw=tag.length*5.8+8;o+=rect(-tw/2,-L/2-14,tw,13,p.docking?'#fff1c9':'#ffdfe3','rx="7" stroke="#a9822f" stroke-width=".6"')+text(0,-L/2-4.5,tag,8,'#5a3b00',`${mid} ${bold}`)}
@@ -125,8 +153,9 @@ function labels(){
   let o='';
   for(const c in S){const g=at(c),[x,y,w,h]=S[c];if(!g.length)continue;
     if(!c.startsWith('H2'))o+=slotLabel(c,true);
-    g.forEach(p=>{const cw=w/g.length,cx=where(p)[0],bw=Math.min(cw-8,128),a=cx-bw/2,b=y+h-CHIP-3,v=avg(p),vt=`${(v*100).toFixed(0)}%`;
-      o+=`<g data-i="${p.idx}" class="plane" opacity="${match(p)?1:.15}">`+rect(a,b,bw,CHIP,gcol(p.reg),'rx="5" stroke="#fff" stroke-opacity=".5"');
+    if(c==='ARR'){o+=text(x+w-12,y+19,`${g.length} pesawat`,13,'#e5e7eb',end)+g.map(cardText).join('');continue}
+    g.forEach(p=>{const[,ky,cw,kh]=cell(p),cx=where(p)[0],bw=Math.min(cw-8,128),a=cx-bw/2,b=ky+kh-CHIP-3,v=p.pending?0:avg(p),vt=p.pending?shortWait(p):`${(v*100).toFixed(0)}%`;
+      o+=`<g data-i="${p.idx}" class="plane" opacity="${match(p)?1:.15}">`+rect(a,b,bw,CHIP,gcol(p.reg),p.pending?`rx="5" stroke="${RED}" stroke-width="1.5" stroke-dasharray="4 3"`:'rx="5" stroke="#fff" stroke-opacity=".5"');
       if(bw<76)o+=text(cx,b+CHIP*.68,p.reg,Math.min(12,bw/5.6).toFixed(1),'#fff',`${mid} ${bold}`);
       else{const fs=bw<110?11:13;o+=text(a+5,b+CHIP*.68,p.reg,fs,'#fff',bold)+text(a+bw-4,b+CHIP*.68,vt,fs-1,'#fff',end)+rect(a+6,b+CHIP-4,(bw-12)*v,2,'#f4e3a1')}
       o+='</g>'});
@@ -134,11 +163,11 @@ function labels(){
   return o;
 }
 function handle(){
-  if(sel===null)return'';const p=by(sel);if(!p||!p.slot||!canMove(p))return'';const[cx,cy]=where(p),r=(SPAN[p.type]||80)*.72,a=p.deg*Math.PI/180,x=cx+Math.sin(a)*r,y=cy-Math.cos(a)*r;
+  if(sel===null)return'';const p=by(sel);if(!p||!p.slot||p.slot==='ARR'||!canMove(p))return'';const[cx,cy]=where(p),r=(SPAN[p.type]||80)*.72,a=p.deg*Math.PI/180,x=cx+Math.sin(a)*r,y=cy-Math.cos(a)*r;
   return `<g class="ui"><path d="M${cx} ${cy}L${x} ${y}" stroke="#ffd44d" stroke-width="1.5" stroke-dasharray="4 3"/><circle data-rot cx="${x}" cy="${y}" r="9" fill="#ffd44d" stroke="#7a5200" stroke-width="1.5" style="cursor:crosshair"/></g>`;
 }
 const stamp=()=>stampText;
-function content(pg){return floor()+table(pg)+planes.filter(p=>p.slot).map(plane).join('')+labels()}
+function content(pg){return floor()+table(pg)+cards()+planes.filter(p=>p.slot).map(plane).join('')+labels()}
 function render(){
   if(!svg||!SIL)return;
   const pages=Math.ceil(rows().length/PER)||1;page%=pages;
@@ -156,6 +185,15 @@ function typeOf(t){const s=String(t||'').toUpperCase();return /747/.test(s)?'B74
 function autoOp(r){const c=String(r.cust||'').toUpperCase(),g=String(r.ga||'').toUpperCase().trim();
   if(c.includes('CITILINK'))return 'qg';if(c.includes('GARUDA'))return 'ga';
   return g==='GARUDA'?(/^PK-G(L|Q|T|J|G)/.test(key(r.ac))?'qg':'ga'):'non'}
+function dayOf(v){const s=String(v==null?'':v).trim(),m=s.match(/^(\d{4})-(\d\d)-(\d\d)/),d=m?new Date(+m[1],m[2]-1,+m[3]):new Date(s);
+  if(!s||isNaN(d))return null;d.setHours(0,0,0,0);return d}
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+/* cadangan bila server belum mengirim Start Date */
+function startFromReport(r){try{const x=globalData.find(g=>key(g.fullRow[COL.AC_REG])===key(r.ac)&&String(g.fullRow[COL.REV])===String(r.rev));return x?x.fullRow[COL.START_DATE]:''}catch(e){return ''}}
+const daysTo=p=>p.start?Math.round((p.start-today())/864e5):null;
+const shortWait=p=>{const n=daysTo(p);return n>0?`H-${n}`:'—'};
+const waitText=p=>{const n=daysTo(p),t=p.start&&p.start.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+  return n>0?`mulai ${t}`:p.slot==='ARR'?'belum tiba':'belum mulai'};
 function canMove(p){return !isViewOnly&&(isSuperAdmin||isEditAll||p.hangar===currentHangar)}
 function setData(res){
   statusMap=res.st||{};
@@ -165,10 +203,13 @@ function setData(res){
     const slot=SLOT_OF[norm(r.loc)]||null,id=key(r.ac)+'@'+(slot||norm(r.loc));
     let p=map.get(id);
     if(!p){p={idx:map.size,id,reg:String(r.ac).trim(),type:typeOf(r.type),rawType:r.type,slot,loc:r.loc,hangar:r.hangar,rev:r.rev,auto:autoOp(r),events:[]};map.set(id,p)}
-    p.events.push({name:String(r.maint||r.rev||'-'),pct:toPct(r.pct),rev:r.rev});
+    p.events.push({name:String(r.maint||r.rev||'-'),pct:toPct(r.pct),rev:r.rev,start:dayOf(r.start||startFromReport(r))});
   });
   planes=[...map.values()];
-  planes.forEach(p=>{const s=statusMap[key(p.reg)]||{};p.deg=s.deg==null||isNaN(s.deg)?head(p.slot,p.type):s.deg;p.jacking=!!s.jk;p.docking=!!s.dk});
+  /* belum mulai: belum tiba, atau semua proyeknya baru mulai setelah hari ini */
+  planes.forEach(p=>{const d=p.events.map(e=>e.start),future=d.every(x=>x&&x>today());
+    p.start=d.filter(Boolean).sort((a,b)=>a-b)[0]||null;p.pending=p.slot==='ARR'||future});
+  planes.forEach(p=>{const s=statusMap[key(p.reg)]||{};p.deg=p.slot==='ARR'?0:s.deg==null||isNaN(s.deg)?head(p.slot,p.type):s.deg;p.jacking=!!s.jk;p.docking=!!s.dk});
   lost=planes.filter(p=>!p.slot);
   stampText='Data Daily Report per '+new Date().toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'});
 }
@@ -190,7 +231,7 @@ function load(manual){
 /* ---------- simpan ---------- */
 function move(p,to){
   const from=p.loc,loc=D.names[to],reg=p.reg;
-  busy++;seq++;p.slot=to;p.loc=loc;p.deg=head(to,p.type);if(statusMap[key(reg)])statusMap[key(reg)].deg=null;
+  busy++;seq++;p.slot=to;p.loc=loc;p.pending=to==='ARR'||p.events.every(e=>e.start&&e.start>today());p.deg=to==='ARR'?0:head(to,p.type);if(statusMap[key(reg)])statusMap[key(reg)].deg=null;
   lost=planes.filter(x=>!x.slot);warn();render();$('#info').textContent='Menyimpan posisi '+reg+'...';
   const done=(ok,msg)=>{busy--;say(msg,ok?undefined:'error');$('#info').textContent=ok?'Data live dari Daily Report':msg;if(!ok){sel=pending=null}load()};
   google.script.run.withFailureHandler(()=>done(false,'Koneksi gagal. Posisi '+reg+' belum tentu tersimpan.'))
@@ -223,7 +264,7 @@ function tool(){
   if(sel!==null){const p=by(sel),ed=canMove(p);
     const info=`<b style="color:${gcol(p.reg)}">${esc(p.reg)}</b>`;
     t.innerHTML=!ed?info+`<span>${esc(p.loc||'-')}. Anda tidak punya hak ubah untuk ${esc(p.hangar)}.</span><button data-a="close">Tutup</button>`:
-    info+`<select data-a="mv">${p.slot?'':'<option value="">Pilih lokasi</option>'}${Object.keys(S).filter(c=>c===p.slot||at(c).length<2).map(c=>`<option value="${c}"${c===p.slot?' selected':''}>${D.names[c]}</option>`).join('')}</select>`+(p.slot?
+    info+`<select data-a="mv">${p.slot?'':'<option value="">Pilih lokasi</option>'}${Object.keys(S).filter(c=>c===p.slot||room(c,p)).map(c=>`<option value="${c}"${c===p.slot?' selected':''}>${D.names[c]}</option>`).join('')}</select>`+(p.slot&&p.slot!=='ARR'?
     `<span>Arah</span><button data-a="l">-15°</button><input type="range" min="-180" max="180" step="5" value="${p.deg}" data-a="deg"><button data-a="r">+15°</button><input type="number" min="-180" max="180" value="${p.deg}" data-a="num"><small id="dir">${dirText(p.deg)}</small>
     <button data-a="jk" class="${p.jacking?'on':''}">AC Jacking</button><button data-a="dk" class="${p.docking?'on':''}">Docking</button><select data-a="op">${Object.entries(OPS).map(([k,v])=>`<option value="${k}"${op(p.reg)===k?' selected':''}>${v[0]}</option>`).join('')}</select>`:'')+'<button data-a="close">Selesai</button>'}
   t.style.display=sel!==null?'flex':'none';
@@ -255,7 +296,7 @@ function bind(){
     if(e.target.closest('[data-rot]')){drag={rot:true};svg.setPointerCapture(e.pointerId);return}
     const g=e.target.closest('[data-i]');
     if(g){e.preventDefault();drag={i:+g.dataset.i,from:pt(e),row:!g.classList.contains('plane'),moved:false};svg.setPointerCapture(e.pointerId);return}
-    const c=slotAt(pt(e));if(sel!==null&&c&&canMove(by(sel))&&c!==by(sel).slot&&at(c).length<2){pending={i:sel,to:c};tool()}else if(sel!==null){sel=pending=null;render()}});
+    const c=slotAt(pt(e));if(sel!==null&&c&&canMove(by(sel))&&c!==by(sel).slot&&room(c,by(sel))){pending={i:sel,to:c};tool()}else if(sel!==null){sel=pending=null;render()}});
   svg.addEventListener('pointermove',e=>{
     const q=pt(e),tip=$('#tip');
     if(drag){tip.style.display='none';
@@ -263,17 +304,17 @@ function bind(){
       const p=by(drag.i);if(drag.row||!canMove(p)||!p.slot)return;
       if(!drag.moved&&Math.hypot(q[0]-drag.from[0],q[1]-drag.from[1])<8)return;drag.moved=true;
       const el=svg.querySelector(`g.plane[data-i="${p.idx}"][transform]`);svg.appendChild(el);el.setAttribute('transform',`translate(${q[0]} ${q[1]})`);
-      const c=slotAt(q);svg.querySelector('#hl').innerHTML=c&&at(c).filter(x=>x!==p).length<2?rect2(c):'';return}
+      const c=slotAt(q);svg.querySelector('#hl').innerHTML=c&&room(c,p)?rect2(c):'';return}
     const g=e.target.closest('[data-i]');
     if(g&&e.pointerType==='mouse'){const p=by(g.dataset.i);
-      tip.innerHTML=`<b style="font-size:16px;color:${gcol(p.reg)}">${esc(p.reg)}</b> ${esc(p.rawType||p.type)} · ${OPS[op(p.reg)][0]}<br>${esc(p.loc||'-')} · ${dirText(p.deg)}<br>`+p.events.map(x=>`${esc(x.name)}: <b>${pct(x.pct)}</b>`).join('<br>')+(p.jacking?'<br>AC Jacking':'')+(p.docking?'<br>Docking':'');
+      tip.innerHTML=`<b style="font-size:16px;color:${gcol(p.reg)}">${esc(p.reg)}</b> ${esc(p.rawType||p.type)} · ${OPS[op(p.reg)][0]}<br>${esc(p.loc||'-')} · ${dirText(p.deg)}<br>${p.pending?`<b style="color:#b91c1c">${waitText(p)}</b><br>`:''}`+p.events.map(x=>`${esc(x.name)}: <b>${pct(x.pct)}</b>`).join('<br>')+(p.jacking?'<br>AC Jacking':'')+(p.docking?'<br>Docking':'');
       tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-6)+'px';tip.style.top=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-6)+'px'}
     else tip.style.display='none'});
   svg.addEventListener('pointerleave',()=>$('#tip').style.display='none');
   svg.addEventListener('pointercancel',()=>{drag=null;render()});
   svg.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.rot)return;
     if(!d.moved){sel=sel===d.i?null:d.i;pending=null}
-    else{const c=slotAt(pt(e)),p=by(d.i);if(c&&c!==p.slot&&at(c).length<2){sel=d.i;pending={i:d.i,to:c}}}
+    else{const c=slotAt(pt(e)),p=by(d.i);if(c&&c!==p.slot&&room(c,p)){sel=d.i;pending={i:d.i,to:c}}}
     render()});
 }
 /* ---------- PDF A3 landscape ---------- */
