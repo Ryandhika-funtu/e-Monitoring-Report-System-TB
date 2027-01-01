@@ -874,7 +874,7 @@ function notStartedBadge(r) {
   const start = m ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(s), today = new Date();
   today.setHours(0, 0, 0, 0); start.setHours(0, 0, 0, 0);
   const n = Math.round((start - today) / 86400000);
-  return s && n > 0 ? `<div><span class="badge badge-danger">Belum mulai · H-${n}</span></div>` : '';
+  return s && n > 0 ? `<div><span class="badge badge-danger">Belum mulai · ${n} hari lagi</span></div>` : '';
 }
 
 function renderDashKpis() {

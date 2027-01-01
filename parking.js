@@ -131,8 +131,10 @@ function fit(p){if(p.slot!=='ARR')return 1;const[,,w,h]=cell(p);return Math.min(
 function cards(){return at('ARR').map(p=>{const[x,y,w,h]=cell(p);
   return `<g class="plane" data-i="${p.idx}" opacity="${match(p)?1:.15}">`+rect(x+2,y+2,w-4,h-4,sel===p.idx?'#5c5330':'#2d3036',`rx="6" stroke="${RED}" stroke-width="1" stroke-dasharray="4 3"`)+'</g>'}).join('')}
 function cardText(p){const[x,y,w,h]=cell(p),tx=x+iconW(w,h)+6,room=x+w-6-tx,fs=Math.max(8,Math.min(16,h*.28,room/4.8)),n=daysTo(p),
-  date=p.start?p.start.toLocaleDateString('id-ID',{day:'numeric',month:'short'}):'',sub=n>0?(room<80?`H-${n}`:`H-${n} · ${date}`):(date?`jadwal ${date}`:'belum tiba');
-  return `<g data-i="${p.idx}" class="plane" opacity="${match(p)?1:.15}">`+rect(x+4,y+5,3,h-10,gcol(p.reg))+text(tx,y+h*.46,p.reg,fs.toFixed(1),'#fff',bold)+text(tx,y+h*.8,sub,(fs*.78).toFixed(1),'#c9ced6')+'</g>'}
+  date=p.start?p.start.toLocaleDateString('id-ID',{day:'numeric',month:'short'}):'',hg=String(p.hangar||'').replace(/^hangar/i,'Hangar'),
+  when=date?(n>0?`mulai ${date}`:`jadwal ${date}`):'belum tiba',sub=when.length*fs*.43<=room?when:date,tri=h>=40&&hg,
+  line=(t,f)=>text(tx,y+h*f,t,(fs*.75).toFixed(1),'#c9ced6');
+  return `<g data-i="${p.idx}" class="plane" opacity="${match(p)?1:.15}">`+rect(x+4,y+5,3,h-10,gcol(p.reg))+text(tx,y+h*(tri?.36:.46),p.reg,fs.toFixed(1),'#fff',bold)+(tri?line(hg,.62)+line(sub,.86):line(sub,.8))+'</g>'}
 function plane(p){
   const[cx,cy]=where(p),im=SIL[p.type]||SIL.A330,L=SPAN[p.type]||80,k=L/im.bw,m=`pk${p.idx}`;
   const img=`<image href="${im.uri}" x="${-im.cx*k}" y="${-im.cy*k}" width="${im.w*k}" height="${im.h*k}"/>`;
@@ -191,7 +193,7 @@ const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 /* cadangan bila server belum mengirim Start Date */
 function startFromReport(r){try{const x=globalData.find(g=>key(g.fullRow[COL.AC_REG])===key(r.ac)&&String(g.fullRow[COL.REV])===String(r.rev));return x?x.fullRow[COL.START_DATE]:''}catch(e){return ''}}
 const daysTo=p=>p.start?Math.round((p.start-today())/864e5):null;
-const shortWait=p=>{const n=daysTo(p);return n>0?`H-${n}`:'—'};
+const shortWait=p=>daysTo(p)>0?`mulai ${p.start.toLocaleDateString('id-ID',{day:'numeric',month:'short'})}`:'—';
 const waitText=p=>{const n=daysTo(p),t=p.start&&p.start.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
   return n>0?`mulai ${t}`:p.slot==='ARR'?'belum tiba':'belum mulai'};
 function canMove(p){return !isViewOnly&&(isSuperAdmin||isEditAll||p.hangar===currentHangar)}
