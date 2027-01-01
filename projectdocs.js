@@ -118,6 +118,8 @@
   @media (max-width:760px){.pd-person-form{flex-direction:column}.pd-lic{grid-template-columns:1fr;border:1px solid var(--line);border-radius:10px;padding:10px}}
   </style>`);
 
+  window.tbLogoSvg = logoSvg;
+
   /* ---------- data: dimuat saat proyek dipilih, lalu disimpan di memori ---------- */
   let pending = null;
   function fetchData() {
