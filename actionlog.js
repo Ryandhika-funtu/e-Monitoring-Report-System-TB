@@ -228,6 +228,7 @@
   .al-charts .section-card{margin:0!important;overflow:auto}.al-charts .al-full{grid-column:1/-1}
   .al-bar{position:sticky;bottom:0;z-index:20;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:12px}
   .al-bar .btn-small{margin:0;min-height:40px}.al-bar .al-state{margin-right:auto;align-self:center;font-size:12px;color:#b45309;font-weight:600}
+  .pd-bar .btn-small:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;transform:none}
   .al-pick{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px}
   .al-pick button{display:block;width:100%;text-align:left;background:#fff;color:#14233b;border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:9px 12px;font-weight:400;cursor:pointer}
   .al-pick button:hover{background:#f4f7fb}.al-pick small{display:block;color:var(--muted)}
@@ -297,15 +298,14 @@
     const p = proj(), exists = docOf(TYPE, p.key);
     view().innerHTML = `<div class="section-card"><div class="section-toolbar"><div><h2 class="section-title">Action Log : ${h(p.reg)}</h2>
         <span class="section-hint">${h(p.cust)} | ${h(p.maint)} | Revision ${h(p.key)}${exists ? ` | Diubah ${h(exists.updatedBy)}, ${h(exists.updatedAt)}` : ' | Belum dibuat'}</span></div></div>
-      <div class="pd-actions">${btn('data-back', IC.back + ' Kembali')}${canEdit(p) ? btn('data-add', IC.plus + ' Tambah item', 'btn-primary') : ''}</div>
+      <div class="pd-actions">${canEdit(p) ? btn('data-add', IC.plus + ' Tambah item', 'btn-primary') : ''}</div>
       ${woOf(p) ? '' : `<div class="al-warn">WO Number proyek ini belum diisi. Isi dulu di Daily Report. Sampai terisi, Action Log hanya bisa dilihat. ${btn('data-daily', 'Buka Daily Report', 'btn-primary')}</div>`}
       <div class="al-tabs" role="tablist">${[['info', 'Info Proyek'], ['list', 'Daftar'], ['pica', 'Dashboard PICA'], ['hand', 'Handover PPR & Checklist']].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>${body}${S.edit ? '' : actionBar(p)}`;
     const v = view();
-    v.querySelector('[data-back]').onclick = () => leave(list);
+    const back = v.querySelector('[data-back]'); if (back) back.onclick = () => leave(list);
     const daily = v.querySelector('[data-daily]'); if (daily) daily.onclick = () => leave(() => switchTab('dashboard'));
     v.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => exportDoc(b.dataset.exp, p.key));
     v.querySelectorAll('[data-add]').forEach(add => add.onclick = () => leave(() => editItem(null)));
-    const flush = v.querySelector('[data-flush]'); if (flush) flush.onclick = () => saveNow(p);
     v.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => leave(() => { S.tab = b.dataset.tab; render(); }));
   }
   function render() {
@@ -400,7 +400,7 @@
   function editItem(id) {
     const p = proj(), data = dataOf(p.key), old = data.items.find(i => i.id === id);
     S.edit = old ? clone(old) : { id: '', stage: 'Harian', date: today(), source: '', ref: '', problem: '', cat: '', detail: '', pic: '', action: '', start: '', due: '', ctrl: 'Belum Masuk', status: 'OPEN', done: '', impact: '', remarks: '', ppr: 'Yes', preventive: '' };
-    S.dirty = false; S.tab = 'list'; S.note = '';
+    S.dirty = false; S.tab = 'list'; S.note = ''; S.orig = JSON.stringify(S.edit);
     form();
     window.scrollTo(0, 0);
   }
@@ -423,15 +423,21 @@
       ${it.id ? changeCard(data.items.find(i => i.id === it.id) || it) : ''}
       <datalist id="alSources">${['Daily Report', 'MRM', 'MDR', 'Job Card', 'Query', 'CSP', 'Induction Meeting', 'Laporan Lapangan'].map(o => `<option>${o}</option>`).join('')}</datalist>
       <datalist id="alTeam">${names.map(n => `<option>${h(n)}</option>`).join('')}</datalist>
-      <div class="pd-bar">${it.id && !ro ? btn('data-del', 'Hapus item', 'btn-ghost') : ''}<span class="pd-state" id="alState"></span>${btn('data-cancel', ro ? 'Tutup' : 'Batal')}${ro ? '' : btn('data-save', IC.save + ' Simpan', 'btn-primary')}</div>`);
-    const v = view(), touch = () => { S.dirty = true; $('alState').textContent = 'Ada perubahan yang belum disimpan'; };
+      <div class="pd-bar">${it.id && !ro ? btn('data-del', 'Hapus item', 'btn-ghost') : ''}<span class="pd-state" id="alState"></span>${btn('data-cancel', IC.back + ' Kembali')}${ro ? '' : btn('data-save disabled', IC.save + ' Simpan', 'btn-primary')}</div>`);
+    const v = view(), touch = () => {
+      S.dirty = JSON.stringify(it) !== S.orig || !!S.note.trim();
+      const b = v.querySelector('[data-save]'); if (b) b.disabled = !S.dirty;
+      $('alState').textContent = S.dirty ? 'Ada perubahan yang belum disimpan' : '';
+    };
     v.querySelectorAll('[data-k]').forEach(el => el.oninput = el.onchange = () => {
       const k = el.dataset.k; if (it[k] === el.value) return;
-      it[k] = el.value; touch();
-      if (k === 'cat') { it.detail = ''; form(); $('alState').textContent = 'Ada perubahan yang belum disimpan'; return; }
+      it[k] = el.value;
+      if (k === 'cat') { it.detail = ''; form(); return; }
       if (k === 'status') { const d = v.querySelector('[data-k="done"]'); if (it.status === 'DONE' && !it.done) it.done = d.value = today(); if (it.status !== 'DONE') it.done = d.value = ''; }
       $('alDay').textContent = dayNo(it, p); const g = aging(it); $('alAging').textContent = g == null ? '' : g;
+      touch();
     });
+    if (!ro) touch();
     const note = v.querySelector('[data-note]'); if (note) note.oninput = () => { S.note = note.value; touch(); };
     v.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => picker(b.dataset.pick));
     v.querySelector('[data-cancel]').onclick = () => leave(render);
@@ -505,7 +511,7 @@
       box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
         const x = items[b.dataset.i];
         Object.assign(it, { source: x.source, ref: x.ref || it.ref, problem: x.problem });
-        S.dirty = true; close(); form(); $('alState').textContent = 'Ada perubahan yang belum disimpan';
+        close(); form();
       });
     };
     box.querySelector('[data-q]').oninput = draw;
@@ -516,24 +522,22 @@
   function actionBar(p) {
     const doc = docOf(TYPE, p.key);
     return `<div class="pd-bar"><span class="pd-state" id="alState">${doc ? 'Tersimpan ' + h(doc.updatedAt) : 'Belum pernah disimpan'}</span>
-      ${btn('data-exp="pdf"', IC.pdf + ' Ekspor PDF')}${btn('data-exp="xlsx"', IC.xls + ' Ekspor Excel')}${canEdit(p) ? btn(S.tab === 'hand' ? 'data-save' : 'data-flush', IC.save + ' Simpan', 'btn-primary') : ''}</div>`;
+      ${btn('data-exp="pdf"', IC.pdf + ' Ekspor PDF')}${btn('data-exp="xlsx"', IC.xls + ' Ekspor Excel')}${btn('data-back', IC.back + ' Kembali')}${canEdit(p) ? btn((S.tab === 'hand' ? 'data-save' : 'data-flush') + ' disabled', IC.save + ' Simpan', 'btn-primary') : ''}</div>`;
   }
-  // isian Info Proyek sudah tersimpan saat pindah field; tombol ini memastikan semuanya terkirim
-  function saveNow(p) {
-    if (document.activeElement && view().contains(document.activeElement)) document.activeElement.blur();
-    autoSave(p, d => d);
-    queue.then(() => { const el = $('alState'), doc = docOf(TYPE, p.key); if (el && doc && S.key === p.key && !S.saving && el.textContent !== 'Gagal menyimpan') { el.textContent = 'Tersimpan ' + doc.updatedAt; showToast('Action Log tersimpan.'); } });
-  }
+  // bentuk baku isian Handover: kosong, false, dan "Open" dianggap sama dengan belum diisi
+  const handNorm = d => JSON.stringify([[0, 1, 2, 3].map(i => { const q = d.qp[i] || {}; return [q.status && q.status !== 'Open' ? q.status : '', q.date || '', q.note || '']; }),
+    CHECKS.map((c, i) => !!(d.hand.checks || [])[i]), SIGN.map((r, i) => (d.hand.dates || [])[i] || '')]);
   function bindDraft(p, draft, apply) {
-    const v = view();
+    const v = view(), orig = handNorm(draft), save = v.querySelector('[data-save]');
     v.querySelectorAll('[data-set]').forEach(el => el.oninput = el.onchange = () => {
       const path = el.dataset.set.split('|'), last = path.pop();
       let o = draft; path.forEach(k => o = o[k] || (o[k] = {}));
       const val = el.type === 'checkbox' ? el.checked : el.value;
       if (o[last] === val) return;
-      o[last] = val; S.dirty = true; $('alState').textContent = 'Ada perubahan yang belum disimpan';
+      o[last] = val; S.dirty = handNorm(draft) !== orig;
+      if (save) save.disabled = !S.dirty;
+      $('alState').textContent = S.dirty ? 'Ada perubahan yang belum disimpan' : 'Tidak ada perubahan';
     });
-    const save = v.querySelector('[data-save]');
     if (save) save.onclick = async () => {
       save.disabled = true; save.textContent = 'Menyimpan...';
       const doc = docOf(TYPE, p.key), at = doc ? doc.updatedAt : '';
@@ -548,12 +552,12 @@
   }
   /* setiap isian langsung tersimpan saat pengguna meninggalkan field; antre agar tidak saling menimpa */
   let queue = Promise.resolve();
-  function autoSave(p, apply, contacts) {
+  function autoSave(p, apply, contacts, done) {
     const say = t => { const el = $('alState'); if (el && S.key === p.key) el.textContent = t; };
     S.saving++; say('Menyimpan...');
     queue = queue.then(() => commit(p, apply, true, contacts)).then(
-      () => { S.saving--; if (!S.saving) say('Semua perubahan tersimpan'); },
-      e => { S.saving--; say('Gagal menyimpan'); showToast('Gagal menyimpan: ' + e.message); });
+      () => { S.saving--; if (!S.saving) say('Semua perubahan tersimpan'); if (done) done(true); },
+      e => { S.saving--; say('Gagal menyimpan'); showToast('Gagal menyimpan: ' + e.message); if (done) done(false); });
   }
   window.addEventListener('beforeunload', e => { if (S.saving) { e.preventDefault(); e.returnValue = ''; } });
   function infoTab() {
@@ -574,11 +578,32 @@
       ${card('Kontrol dokumen (QP 209-05)', `<div class="al-grid"><label class="al-f al-wide"><span>Referensi prosedur${lockTag}</span>${area('info|ref', refText(data), 'Referensi prosedur')}</label><label class="al-f al-wide"><span>Catatan arsip Drive${lockTag}</span>${area('info|archive', archiveText(data), 'Catatan arsip Drive')}</label><div class="al-f"><span>Pemegang dokumen<span class="al-tag">Otomatis</span></span><div class="al-v">${h([who(p, data, 'Project Owner'), who(p, data, 'Project Leader')].filter(Boolean).join(', '))}</div></div></div>`)}
       ${card('Tautan referensi file proyek', `<div class="table-container"><table class="adm-table"><thead><tr><th>Dokumen / folder</th><th>Tautan</th></tr></thead><tbody>${LINKS.map(linkRow).join('')}</tbody></table></div>`, `<span id="alMiss">${miss ? miss + ' tautan wajib belum diisi.' : 'Semua tautan sudah terisi.'}</span>`)}
 `);
+    // isian tersimpan sendiri saat pindah field; Simpan aktif hanya selama masih ada yang belum terkirim
+    const flush = view().querySelector('[data-flush]'), typing = new Set(), invalid = new Set(), failed = new Map();
+    const sync = () => {
+      if (!flush || !flush.isConnected) return;
+      S.dirty = !!(typing.size || invalid.size || failed.size);
+      flush.disabled = !S.dirty && !S.saving;
+      if (S.dirty && !S.saving) $('alState').textContent = failed.size ? 'Gagal menyimpan' : 'Ada perubahan yang belum disimpan';
+    };
+    const send = (id, apply, contacts) => {
+      failed.delete(id);
+      autoSave(p, apply, contacts, ok => { if (!ok) failed.set(id, [apply, contacts]); sync(); });
+      sync();
+    };
+    if (flush) flush.onclick = () => {
+      if (document.activeElement && view().contains(document.activeElement)) document.activeElement.blur();
+      if (invalid.size) { showToast('Tautan harus diawali https:// dan tanpa spasi.'); return; }
+      [...failed].forEach(([id, [apply, contacts]]) => send(id, apply, contacts));
+      queue.then(() => { if (!failed.size) showToast('Action Log tersimpan.'); });
+    };
+    view().querySelectorAll('[data-set]').forEach(el => el.oninput = () => { typing.add(el.dataset.set); sync(); });
     view().querySelectorAll('[data-set]').forEach(el => el.onchange = () => {
       const path = el.dataset.set.split('|'), val = el.value.trim(), contacts = [];
+      typing.delete(el.dataset.set); invalid.delete(el.dataset.set);
       let apply;
       if (path[1] === 'links') {
-        if (val && !/^https?:\/\/\S+$/.test(val)) { el.classList.add('al-missing'); showToast('Tautan harus diawali https:// dan tanpa spasi.'); return; }
+        if (val && !/^https?:\/\/\S+$/.test(val)) { el.classList.add('al-missing'); invalid.add(el.dataset.set); sync(); showToast('Tautan harus diawali https:// dan tanpa spasi.'); return; }
         el.classList.toggle('al-missing', !val);
         data.info.links[path[2]] = val;
         const n = missingLinks(p, data); $('alMiss').textContent = n ? n + ' tautan wajib belum diisi.' : 'Semua tautan sudah terisi.';
@@ -591,7 +616,7 @@
         if (path[3] === 'phone' && rec.name && rec.phone) contacts.push({ key: contactKey(rec.name), name: rec.name, phone: rec.phone });
         apply = d => { d.info.roles[key] = rec; };
       } else apply = d => { d.info[path[1]] = val; };
-      autoSave(p, apply, contacts);
+      send(el.dataset.set, apply, contacts);
     });
   }
   const solveStats = items => { const n = items.map(solveDays).filter(v => v != null); return { done: n.length, avg: n.length ? (n.reduce((a, b) => a + b, 0) / n.length).toFixed(1) : '-', max: n.length ? Math.max(...n) : '-' }; };
