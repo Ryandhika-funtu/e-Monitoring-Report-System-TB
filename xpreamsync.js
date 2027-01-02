@@ -74,14 +74,10 @@
     if (!isOwner() || running) return;
     try { await ask({ type: 'PING' }, 3000); }
     catch (e) { return showToast('Ekstensi "e-Monitoring Sync Xpream" belum terpasang atau halaman belum di-refresh.'); }
-    const only = prompt('Sync Xpream\n\nKetik registrasi untuk satu project saja (contoh: PK-GPV), atau kosongkan untuk semua project aktif.', '');
-    if (only === null) return;
-    const pick = only.trim().toUpperCase();
-    const list = plan().filter(p => !pick || p.ac.toUpperCase() === pick);
-    if (pick && !list.length) return showToast(`${pick} tidak ada di daftar project aktif.`);
-    const total = list.reduce((n, p) => n + p.types.length, 0);
+    const list = plan(), total = list.reduce((n, p) => n + p.types.length, 0);
     if (!total) return showToast('Tidak ada project aktif yang bersumber Xpream.');
-    if (!confirm(`Sync Xpream: ${total} data dari ${list.filter(p => p.types.length).length} project aktif akan ditimpa. Sumber Google Sheet dilewati.\n\nJangan tutup halaman ini selama proses. Lanjutkan?`)) return;
+    const go = await window.tbConfirm({ title: 'Sync Xpream semua project?', text: `${total} data dari ${list.filter(p => p.types.length).length} project aktif akan diperbarui satu per satu. Sumber Google Sheet dilewati. Jangan tutup halaman selama proses.`, yes: 'Mulai Sync', no: 'Batal', yesValue: true });
+    if (!go || running) return;
 
     running = true; stopped = false;
     const ui = panel(), count = { ok: 0, skip: 0, fail: 0 };
@@ -131,5 +127,4 @@
   anchor.insertAdjacentElement('afterend', button);
   const toggle = () => { button.style.display = isOwner() ? '' : 'none'; };
   toggle(); setInterval(toggle, 1000);
-  window.addEventListener('beforeunload', e => { if (running) { e.preventDefault(); e.returnValue = ''; } });
 })();
