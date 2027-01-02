@@ -1643,8 +1643,52 @@ function createAddBtn(name) { let b = document.createElement("button"); b.classN
 // ==========================================
 // 6. MRM / MATERIAL DATA & CHART LOGIC
 // ==========================================
+// Kosongkan pilihan file Excel supaya file project sebelumnya tidak terbawa. Isian Google Sheet sengaja dibiarkan.
+function resetUploadModal(modalId) {
+  document.getElementById(modalId).querySelectorAll('input[type="file"]').forEach(input => {
+    input.value = "";
+    const label = document.getElementById((input.getAttribute("onchange").match(/'([^']+)'/) || [])[1]);
+    if (!label) return;
+    if (label.dataset.defaultText === undefined) label.dataset.defaultText = label.innerText;
+    label.innerText = label.dataset.defaultText; label.style.color = "";
+  });
+}
+
+// Isi file Xpream tidak memuat nomor revisi, jadi kecocokan project dicek dari nama file aslinya.
+function checkXpreamFileName(file, type, rev) {
+  const tag = type === "JOBCARD" ? "JC" : type;
+  const m = file.name.match(/_(JC|MDR|MRM)_TRACKING_(\d+)/i);
+  if (!m) return `Nama file "${file.name}" bukan nama asli export Xpream. Gunakan file hasil download tanpa mengganti namanya.`;
+  if (m[1].toUpperCase() !== tag) return `File "${file.name}" adalah file ${m[1].toUpperCase()}, bukan ${tag}.`;
+  if (Number(m[2]) !== Number(rev)) return `File "${file.name}" milik revisi ${Number(m[2])}, bukan revisi ${rev}.`;
+  return "";
+}
+
+// Notifikasi di bawah field link jika spreadsheet yang sama sudah dipakai project lain (tidak memblokir).
+function showGsLinkNotice(inputId, configMap, rev, acReg) {
+  const input = document.getElementById(inputId);
+  let note = document.getElementById(inputId + "Note");
+  if (!note) {
+    note = document.createElement("div"); note.id = inputId + "Note";
+    note.style.cssText = "color:#b45309; font-size:12px; margin-top:4px;";
+    input.insertAdjacentElement("afterend", note);
+    input.addEventListener("input", () => input.refreshNotice());
+  }
+  input.refreshNotice = () => {
+    const sheetId = link => (String(link || "").match(/\/d\/([\w-]+)/) || [])[1];
+    const id = sheetId(input.value), own = rev + "_" + acReg;
+    const others = !id ? [] : Object.keys(configMap).filter(key => {
+      const c = configMap[key];
+      return key.split("_").slice(0, 2).join("_") !== own && c.platform === "Google Sheet" && sheetId(c.gsLink) === id;
+    }).map(key => { const parts = key.split("_"); return `${parts[1]} (${parts[0]})`; });
+    note.textContent = others.length ? `Perhatian: link ini sudah digunakan oleh ${[...new Set(others)].join(", ")}.` : "";
+  };
+  input.refreshNotice();
+}
+
 function openMrmModal(index) {
   let row = globalData[index].fullRow;
+  resetUploadModal("mrmUpdateModal");
   document.getElementById("mrmRev").value = row[10] || ""; 
   document.getElementById("mrmAcReg").value = row[3] || ""; 
   document.getElementById("mrmType").value = row[9] || "";
@@ -1677,6 +1721,7 @@ function openMrmModal(index) {
 
       toggleMrmFields();
   }
+  showGsLinkNotice("mrmGsLink", materialConfigMap, row[10] || "", row[3] || "");
   document.getElementById("mrmUpdateModal").style.display = "flex";
 }
 
@@ -1756,6 +1801,8 @@ function processMrmUpdate() {
   } else { 
       let fileInput = document.getElementById("mrmExcelFile");
       if(!fileInput.files || fileInput.files.length === 0) return showToast("Please upload Excel!");
+      const nameError = checkXpreamFileName(fileInput.files[0], "MRM", payload.rev);
+      if(nameError) return showToast(nameError);
       
       setLoading("btnProcessMrm", "mrmSpin", true); 
       showToast("Reading Excel file...");
@@ -2024,6 +2071,7 @@ function closeChart() {
 // ==========================================
 function openTrackingModal(index) {
   let row = globalData[index].fullRow;
+  resetUploadModal("trackingUpdateModal");
   document.getElementById("trkRev").value = row[10] || "";
   document.getElementById("trkAcReg").value = row[3] || ""; 
   document.getElementById("trkType").value = row[9] || "";
@@ -2042,6 +2090,7 @@ function toggleTrackingFields() {
 }
 
 function toggleTrackingGsDataType() {
+  setTimeout(() => showGsLinkNotice("trkGsLink", trackingConfigMap, document.getElementById("trkRev").value, document.getElementById("trkAcReg").value), 0);
   let dt = document.getElementById("trkGsDataType").value;
   document.getElementById("trkGsJobcardFields").style.display = dt === "JOBCARD" ? "grid" : "none";
   document.getElementById("trkGsMdrFields").style.display = dt === "MDR" ? "grid" : "none";
@@ -2110,6 +2159,8 @@ function processTrackingUpdate() {
   } else {
     let fileJc = document.getElementById("trkExcelJc").files[0], fileMdr = document.getElementById("trkExcelMdr").files[0];
     if(!fileJc && !fileMdr) return showToast("Upload at least one Excel file (JC or MDR)!");
+    const nameError = (fileJc && checkXpreamFileName(fileJc, "JOBCARD", payload.rev)) || (fileMdr && checkXpreamFileName(fileMdr, "MDR", payload.rev));
+    if(nameError) return showToast(nameError);
     // v10.3: MDR baru dikirim setelah JC berhasil, supaya keduanya tidak berebut antrean.
     if(fileJc && fileMdr) processXpreamTracking(fileJc, "JOBCARD", payload, () => processXpreamTracking(fileMdr, "MDR", payload));
     else if(fileJc) processXpreamTracking(fileJc, "JOBCARD", payload);
