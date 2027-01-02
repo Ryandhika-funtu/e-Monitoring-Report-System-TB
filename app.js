@@ -1689,6 +1689,35 @@ function toggleMrmFields() {
   document.getElementById("btnProcessMrm").style.display = plat ? "block" : "none";
 }
 
+// Kolom Xpream dicari berdasarkan NAMA di baris judul, bukan urutan, karena susunan export bisa berbeda.
+const XPREAM_COLS = {
+  JOBCARD: { seq: "Seq", seqGa: "Seq GA", order: "Order No", desc: "Description", planMh: "Pmhrs", skill: "Skill", area: "Zone / Area", phase: "Phase", status: "Jobcard Track", dateClose: "Date Done", remark: "Remark", free: "Shop Remark" },
+  MDR: { seq: "Seq", order: "Order No", orig: "Originating", desc: "Description", planMh: "Pmhrs", skill: "Skill", area: "Zone / Area", status: "MDR Track", dateClose: "Date Done", remark: "Remark", free: "Shop Remark" },
+  MRM: { order: "Order", pn: "Part Number", altPn: "Alternate Part Number", desc: "Material Description", type: "Type", qty: "Qty Req", uom: "UOM", status: ["Material Fullfilment Status", "Material Fulfillment Status"], sto: "STO Number", dn: "DN Number", toBatch: "TO Number", poNum: "Purchase Order", poDate: "Date of PO", poVal: "PO Net Value", awb: "AWB Number", eta: "ETA" }
+};
+// Kolom yang boleh tidak ada (misalnya disembunyikan untuk akun tertentu); selain ini file ditolak.
+const XPREAM_OPTIONAL = ["free", "altPn", "sto", "dn", "toBatch", "poNum", "poDate", "poVal", "awb", "eta"];
+
+function parseXpreamRows(json, type) {
+  const norm = v => String(v == null ? "" : v).trim().replace(/\s+/g, " ").toUpperCase();
+  const header = Array.from(json[0] || [], norm);
+  const cols = XPREAM_COLS[type], idx = {}, missing = [];
+  Object.keys(cols).forEach(key => {
+    const names = [].concat(cols[key]);
+    const found = names.map(n => header.indexOf(norm(n))).find(i => i >= 0);
+    if (found !== undefined) idx[key] = found;
+    else if (!XPREAM_OPTIONAL.includes(key)) missing.push(names[0]);
+  });
+  if (missing.length) throw new Error(`File ${type} tidak sesuai. Kolom tidak ditemukan: ${missing.join(", ")}`);
+
+  return json.slice(1).filter(row => row && row.length).map(row => {
+    const item = {};
+    Object.keys(cols).forEach(key => item[key] = (key in idx && row[idx[key]]) || "");
+    if (type === "JOBCARD") item.interval = "DATA NOT HANDLED ON XPREAM";
+    return item;
+  });
+}
+
 function processMrmUpdate() {
   let platform = document.getElementById("mrmPlatform").value;
   let payload = { 
@@ -1737,20 +1766,7 @@ function processMrmUpdate() {
               const workbook = XLSX.read(new Uint8Array(e.target.result), {type: 'array'});
               const worksheet = workbook.Sheets[workbook.SheetNames.includes("MRM Tracking") ? "MRM Tracking" : workbook.SheetNames[0]];
               const json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
-              let extracted = [];
-
-              for(let i = 1; i < json.length; i++) { 
-                  if(!json[i] || json[i].length === 0) continue;
-                  extracted.push({ 
-                      order: json[i][7]||"", pn: json[i][3]||"", altPn: json[i][4]||"", desc: json[i][5]||"", 
-                      type: json[i][6]||"", qty: json[i][16]||"", uom: json[i][18]||"", status: json[i][2]||"",
-                      sto: json[i][36]||"", dn: json[i][37]||"", toBatch: json[i][38]||"", 
-                      poNum: json[i][30]||"", poDate: json[i][31]||"", poVal: json[i][20]||"", 
-                      awb: json[i][32]||"", eta: json[i][33]||"" 
-                  });
-              }
-              
-              payload.parsedData = extracted;
+              payload.parsedData = parseXpreamRows(json, "MRM");
               sendMrmToBackend(payload);
           } catch(err) { 
               setLoading("btnProcessMrm", "mrmSpin", false);
@@ -2113,17 +2129,7 @@ function processXpreamTracking(file, type, basePayload, next) {
       const wb = XLSX.read(new Uint8Array(e.target.result), {type: 'array'});
       const wsName = wb.SheetNames.find(n => n.toUpperCase().includes(type)) || wb.SheetNames[0];
       const json = XLSX.utils.sheet_to_json(wb.Sheets[wsName], {header: 1});
-      let extracted = [];
-      
-      for(let i=1; i<json.length; i++) {
-        let row = json[i]; if(!row || row.length===0) continue;
-        if(type === "JOBCARD") {
-          extracted.push({ seq: row[5]||"", seqGa: row[6]||"", order: row[7]||"", desc: row[8]||"", planMh: row[17]||"", skill: row[15]||"", area: row[13]||"", phase: row[14]||"", interval: "DATA NOT HANDLED ON XPREAM", status: row[19]||"", dateClose: row[20]||"", remark: row[21]||"", free: row[22]||"" });
-        } else {
-          extracted.push({ seq: row[5]||"", order: row[7]||"", orig: row[6]||"", desc: row[8]||"", planMh: row[13]||"", skill: row[11]||"", area: row[10]||"", status: row[16]||"", dateClose: row[17]||"", remark: row[18]||"", free: row[19]||"" });
-        }
-      }
-      payload.parsedData = extracted; 
+      payload.parsedData = parseXpreamRows(json, type); 
       sendTrackingToBackend(payload, next);
     } catch(err) { 
       setLoading("btnProcessTracking", "trkSpin", false); 
